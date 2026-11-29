@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "torso_heavy"
+display_name = "VK-T08 重装砲塔胴体"
+part_type = 0
+manufacturer_id = "valkyria"
+manufacturer_name = "ヴァルキリア重機 (VALKYRIA ORDNANCE WORKS)"
+description = "増加装甲と大型ラジエーターを備えた重装甲砲塔型胴体。大口径砲の反動を吸収する高剛性設計。"
+model_path = "res://assets/models/at/torso_heavy.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_valkyria.png"
+base_albedo = Color(0.22, 0.24, 0.26, 1)
+sensor_color = Color(0.95, 0.58, 0.12, 1)
+weight = 24.0
+armor_bonus = 90.0
+mobility_modifier = 0.88
+head_mount_offset = Vector3(0, 0.88, -0.12)
+left_arm_mount_offset = Vector3(-0.98, 0.66, -0.06)
+right_arm_mount_offset = Vector3(0.98, 0.66, -0.06)

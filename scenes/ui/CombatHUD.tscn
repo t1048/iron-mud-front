@@ -1,0 +1,413 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/CombatHUD.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/PartStatusWidget.tscn" id="2_part_widget"]
+[ext_resource type="PackedScene" path="res://scenes/ui/BattleStatusHUD.tscn" id="3_battle_status"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TacticalMinimap.tscn" id="4_minimap"]
+[ext_resource type="PackedScene" path="res://scenes/ui/RadioLogHUD.tscn" id="5_radio_log"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.72)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.12, 0.13, 0.1, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 0.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
+bg_color = Color(0.95, 0.68, 0.18, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lock_fill"]
+bg_color = Color(0.28, 0.94, 0.56, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_missile_warning"]
+bg_color = Color(0.42, 0.04, 0.04, 0.88)
+border_width_left = 3
+border_width_top = 2
+border_width_right = 3
+border_width_bottom = 2
+border_color = Color(1, 0.22, 0.16, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[node name="CombatHUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="StatusBackdrop" type="Panel" parent="."]
+mouse_filter = 2
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 316.0
+offset_bottom = 54.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="StatusLabel" type="Label" parent="."]
+mouse_filter = 2
+offset_left = 26.0
+offset_top = 18.0
+offset_right = 306.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 15
+text = "IRON MUD FRONT // STANDBY"
+vertical_alignment = 1
+clip_text = true
+
+[node name="BattleStatusHUD" parent="." instance=ExtResource("3_battle_status")]
+
+[node name="TacticalMinimap" parent="." instance=ExtResource("4_minimap")]
+
+[node name="RadioLogHUD" parent="." instance=ExtResource("5_radio_log")]
+
+[node name="ControlsPanel" type="Panel" parent="."]
+mouse_filter = 2
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -54.0
+offset_right = 290.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="ControlsLabel" type="Label" parent="ControlsPanel"]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 4.0
+offset_right = -10.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.75, 0.78, 0.66, 0.95)
+theme_override_font_sizes/font_size = 11
+text = "WASD: Move | Mouse: Aim | LMB: Fire | R: Reload | Shift/RMB: Anchor
+Tab/B: Loadout | Q/E/F: Gadget | X: Flare | 1-4: Radio | Esc: Cursor"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GadgetHotbarPanel" type="Panel" parent="."]
+mouse_filter = 2
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -290.0
+offset_top = -146.0
+offset_right = 290.0
+offset_bottom = -58.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="HotbarVBox" type="VBoxContainer" parent="GadgetHotbarPanel"]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = -8.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 3
+
+[node name="GadgetFeedbackLabel" type="Label" parent="GadgetHotbarPanel/HotbarVBox"]
+visible = false
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+
+[node name="GadgetSlotsHBox" type="HBoxContainer" parent="GadgetHotbarPanel/HotbarVBox"]
+mouse_filter = 2
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="MissileWarningPanel" type="Panel" parent="."]
+visible = false
+mouse_filter = 2
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 110.0
+offset_right = 260.0
+offset_bottom = 156.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_missile_warning")
+
+[node name="MissileWarningLabel" type="Label" parent="MissileWarningPanel"]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.9, 1)
+theme_override_font_sizes/font_size = 17
+text = "MISSILE INCOMING — PRESS [X] FLARE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CrosshairRoot" type="Control" parent="."]
+mouse_filter = 2
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterDot" type="ColorRect" parent="CrosshairRoot"]
+mouse_filter = 2
+offset_left = -1.0
+offset_top = -1.0
+offset_right = 1.0
+offset_bottom = 1.0
+color = Color(0.95, 0.68, 0.18, 0.95)
+
+[node name="TopTick" type="ColorRect" parent="CrosshairRoot"]
+mouse_filter = 2
+offset_left = -1.0
+offset_top = -26.0
+offset_right = 1.0
+offset_bottom = -14.0
+color = Color(0.92, 0.94, 0.82, 0.9)
+
+[node name="BottomTick" type="ColorRect" parent="CrosshairRoot"]
+mouse_filter = 2
+offset_left = -1.0
+offset_top = 14.0
+offset_right = 1.0
+offset_bottom = 26.0
+color = Color(0.92, 0.94, 0.82, 0.9)
+
+[node name="LeftTick" type="ColorRect" parent="CrosshairRoot"]
+mouse_filter = 2
+offset_left = -26.0
+offset_top = -1.0
+offset_right = -14.0
+offset_bottom = 1.0
+color = Color(0.92, 0.94, 0.82, 0.9)
+
+[node name="RightTick" type="ColorRect" parent="CrosshairRoot"]
+mouse_filter = 2
+offset_left = 14.0
+offset_top = -1.0
+offset_right = 26.0
+offset_bottom = 1.0
+color = Color(0.92, 0.94, 0.82, 0.9)
+
+[node name="ReloadContainer" type="VBoxContainer" parent="CrosshairRoot"]
+visible = false
+mouse_filter = 2
+offset_left = -80.0
+offset_top = 38.0
+offset_right = 80.0
+offset_bottom = 74.0
+theme_override_constants/separation = 4
+
+[node name="ReloadLabel" type="Label" parent="CrosshairRoot/ReloadContainer"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "RELOADING..."
+horizontal_alignment = 1
+
+[node name="ReloadBar" type="ProgressBar" parent="CrosshairRoot/ReloadContainer"]
+mouse_filter = 2
+custom_minimum_size = Vector2(160, 8)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+max_value = 1.0
+show_percentage = false
+
+[node name="OutOfAmmoLabel" type="Label" parent="CrosshairRoot"]
+visible = false
+mouse_filter = 2
+offset_left = -110.0
+offset_top = 40.0
+offset_right = 110.0
+offset_bottom = 68.0
+theme_override_colors/font_color = Color(0.92, 0.24, 0.18, 1)
+theme_override_font_sizes/font_size = 16
+text = "[ OUT OF AMMO ]"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="JavelinLockContainer" type="VBoxContainer" parent="CrosshairRoot"]
+visible = false
+mouse_filter = 2
+offset_left = -115.0
+offset_top = -94.0
+offset_right = 115.0
+offset_bottom = -44.0
+theme_override_constants/separation = 3
+
+[node name="LockLabel" type="Label" parent="CrosshairRoot/JavelinLockContainer"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 12
+text = "JAVELIN LOCKING..."
+horizontal_alignment = 1
+
+[node name="LockBar" type="ProgressBar" parent="CrosshairRoot/JavelinLockContainer"]
+mouse_filter = 2
+custom_minimum_size = Vector2(210, 8)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_lock_fill")
+max_value = 1.0
+show_percentage = false
+
+[node name="PartStatusWidget" parent="." instance=ExtResource("2_part_widget")]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -264.0
+offset_right = 296.0
+offset_bottom = -116.0
+grow_vertical = 0
+
+[node name="SpeedPanel" type="Panel" parent="."]
+mouse_filter = 2
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -104.0
+offset_right = 316.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="SpeedVBox" type="VBoxContainer" parent="SpeedPanel"]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="SpeedLabel" type="Label" parent="SpeedPanel/SpeedVBox"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 22
+text = "SPD: 0.0 m/s"
+
+[node name="StateBadges" type="HBoxContainer" parent="SpeedPanel/SpeedVBox"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DriftBadge" type="Label" parent="SpeedPanel/SpeedVBox/StateBadges"]
+visible = false
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "[DRIFT]"
+
+[node name="AnchorBadge" type="Label" parent="SpeedPanel/SpeedVBox/StateBadges"]
+visible = false
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "[ANCHOR LOCKED]"
+
+[node name="AmmoPanel" type="Panel" parent="."]
+mouse_filter = 2
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -112.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="AmmoVBox" type="VBoxContainer" parent="AmmoPanel"]
+mouse_filter = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 8.0
+offset_right = -12.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 2
+
+[node name="WeaponNameLabel" type="Label" parent="AmmoPanel/AmmoVBox"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 14
+text = "MAIN WEAPON"
+horizontal_alignment = 2
+
+[node name="AmmoCountLabel" type="Label" parent="AmmoPanel/AmmoVBox"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 28
+text = "0 / 0"
+horizontal_alignment = 2
+
+[node name="AmmoStateLabel" type="Label" parent="AmmoPanel/AmmoVBox"]
+mouse_filter = 2
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "READY"
+horizontal_alignment = 2

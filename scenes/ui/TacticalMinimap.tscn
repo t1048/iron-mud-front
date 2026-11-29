@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/TacticalMinimap.gd" id="1_tactical_minimap"]
+
+[node name="TacticalMinimap" type="Control"]
+custom_minimum_size = Vector2(180, 220)
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -192.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 232.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("1_tactical_minimap")

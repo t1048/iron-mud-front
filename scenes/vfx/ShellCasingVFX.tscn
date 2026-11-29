@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/ShellCasingVFX.gd" id="1_shell_casing_vfx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brass"]
+albedo_color = Color(0.86, 0.68, 0.24, 1)
+metallic = 0.88
+roughness = 0.28
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_casing"]
+material = SubResource("StandardMaterial3D_brass")
+top_radius = 0.032
+bottom_radius = 0.036
+height = 0.16
+radial_segments = 6
+rings = 1
+
+[node name="ShellCasingVFX" type="Node3D"]
+script = ExtResource("1_shell_casing_vfx")
+lifetime = 1.1
+eject_speed_min = 2.6
+eject_speed_max = 4.8
+upward_loft = 0.45
+
+[node name="CasingParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 3
+lifetime = 0.95
+one_shot = true
+explosiveness = 0.92
+mesh = SubResource("CylinderMesh_casing")
+direction = Vector3(1, 0.45, 0)
+spread = 18.0
+gravity = Vector3(0, -14.0, 0)
+initial_velocity_min = 2.6
+initial_velocity_max = 4.8
+angular_velocity_min = -420.0
+angular_velocity_max = 420.0
+damping_min = 0.35
+damping_max = 0.85
+scale_amount_min = 0.85
+scale_amount_max = 1.15

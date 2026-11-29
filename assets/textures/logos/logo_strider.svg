@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- STRIDER DYNAMICS - Reverse-Joint Leg & Tactical Sensor Stencil Logo -->
+  <g fill="none" stroke="none">
+    <!-- Diamond tactical frame backing -->
+    <polygon points="256,32 456,220 256,408 56,220" fill="#1D2227" fill-opacity="0.72"/>
+
+    <!-- Stencil diamond outer brackets -->
+    <path d="M 244,44 L 68,208" stroke="#EAE6DC" stroke-width="12"/>
+    <path d="M 268,44 L 444,208" stroke="#EAE6DC" stroke-width="12"/>
+    <path d="M 68,232 L 244,396" stroke="#E5A924" stroke-width="12"/>
+    <path d="M 444,232 L 268,396" stroke="#E5A924" stroke-width="12"/>
+
+    <!-- Sensor / Radar arcs -->
+    <path d="M 164,132 A 128,128 0 0,1 348,132" stroke="#E5A924" stroke-width="6" stroke-dasharray="18 10"/>
+    <circle cx="256" cy="112" r="10" fill="#E5A924"/>
+
+    <!-- Reverse-Joint Mechanical Stride Silhouette ("S"-chevron) -->
+    <!-- Upper hip & thigh leaning forward -->
+    <polygon points="196,144 334,144 316,178 232,178 192,226 146,226" fill="#EAE6DC"/>
+    <!-- Reverse knee joint pivot -->
+    <circle cx="176" cy="226" r="16" fill="#E5A924"/>
+    <circle cx="176" cy="226" r="6" fill="#1D2227"/>
+    <!-- Mid reverse shin sweeping back-down -->
+    <polygon points="184,218 228,218 338,286 292,286" fill="#E5A924"/>
+    <!-- Lower ankle & gliding foot -->
+    <polygon points="282,286 340,286 266,348 164,348 184,322 252,322" fill="#EAE6DC"/>
+    <!-- Forward velocity chevrons -->
+    <polygon points="348,196 382,220 348,244 332,244 364,220 332,196" fill="#E5A924"/>
+
+    <!-- Corporate Stencil Typography -->
+    <text x="256" y="458" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+          font-size="42" font-weight="900" letter-spacing="6" fill="#EAE6DC">STRIDER</text>
+    <text x="256" y="492" text-anchor="middle" font-family="Consolas, 'Courier New', monospace"
+          font-size="22" font-weight="700" letter-spacing="8" fill="#E5A924">DYNAMICS</text>
+  </g>
+</svg>

@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/JavelinMissile.gd" id="1_javelin_missile"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+albedo_color = Color(0.28, 0.31, 0.22, 1)
+metallic = 0.35
+roughness = 0.62
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_body"]
+material = SubResource("StandardMaterial3D_body")
+top_radius = 0.11
+bottom_radius = 0.11
+height = 1.45
+radial_segments = 10
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_warhead"]
+albedo_color = Color(0.18, 0.18, 0.16, 1)
+metallic = 0.45
+roughness = 0.5
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nose"]
+material = SubResource("StandardMaterial3D_warhead")
+top_radius = 0.02
+bottom_radius = 0.11
+height = 0.34
+radial_segments = 10
+
+[sub_resource type="BoxMesh" id="BoxMesh_fin"]
+material = SubResource("StandardMaterial3D_warhead")
+size = Vector3(0.46, 0.03, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_booster"]
+shading_mode = 0
+albedo_color = Color(1, 0.92, 0.65, 1)
+emission_enabled = true
+emission = Color(1, 0.62, 0.14, 1)
+emission_energy_multiplier = 7.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_booster"]
+material = SubResource("StandardMaterial3D_booster")
+radius = 0.18
+height = 0.36
+radial_segments = 8
+rings = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_smoke"]
+material = SubResource("StandardMaterial3D_smoke")
+size = Vector3(0.42, 0.42, 0.42)
+
+[sub_resource type="Gradient" id="Gradient_smoke"]
+offsets = PackedFloat32Array(0, 0.28, 1)
+colors = PackedColorArray(0.95, 0.95, 0.92, 0.9, 0.8, 0.8, 0.78, 0.52, 0.65, 0.65, 0.62, 0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_spark"]
+material = SubResource("StandardMaterial3D_booster")
+size = Vector3(0.06, 0.06, 0.26)
+
+[node name="JavelinMissile" type="Node3D"]
+script = ExtResource("1_javelin_missile")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0)
+mesh = SubResource("CylinderMesh_body")
+
+[node name="NoseMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, -0.88)
+mesh = SubResource("CylinderMesh_nose")
+
+[node name="FinH" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.56)
+mesh = SubResource("BoxMesh_fin")
+
+[node name="FinV" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0.56)
+mesh = SubResource("BoxMesh_fin")
+
+[node name="BoosterGlow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.82)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_booster")
+
+[node name="BoosterLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
+light_color = Color(1, 0.72, 0.25, 1)
+light_energy = 5.5
+omni_range = 14.0
+
+[node name="SmokeTrail" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.88)
+amount = 48
+lifetime = 1.65
+local_coords = false
+mesh = SubResource("BoxMesh_smoke")
+direction = Vector3(0, 0, 1)
+spread = 18.0
+gravity = Vector3(0, 0.45, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 3.2
+scale_amount_min = 0.65
+scale_amount_max = 2.1
+color_ramp = SubResource("Gradient_smoke")
+
+[node name="BoosterSparks" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.86)
+amount = 22
+lifetime = 0.22
+local_coords = false
+mesh = SubResource("BoxMesh_spark")
+direction = Vector3(0, 0, 1)
+spread = 28.0
+gravity = Vector3(0, -3.0, 0)
+initial_velocity_min = 6.0
+initial_velocity_max = 12.0
+scale_amount_min = 0.5
+scale_amount_max = 1.15

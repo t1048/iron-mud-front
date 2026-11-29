@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[sub_resource type="GDScript" id="GDScript_flare_decoy"]
+script/source = "extends Node3D
+
+@export var velocity: Vector3 = Vector3(0.0, 5.0, 4.0)
+@export var gravity: float = 7.2
+@export var air_drag: float = 1.45
+@export var lifetime: float = 4.5
+@export var decoy_radius: float = 30.0
+@export var team_id: int = -1
+
+var owner_body: Node = null
+var _age: float = 0.0
+var _light: OmniLight3D = null
+var _core_mesh: MeshInstance3D = null
+
+
+func _ready() -> void:
+	if not is_in_group(\"flare_decoy\"):
+		add_to_group(\"flare_decoy\")
+	_light = get_node_or_null(\"FlareLight\") as OmniLight3D
+	_core_mesh = get_node_or_null(\"CoreMesh\") as MeshInstance3D
+
+
+func _physics_process(delta: float) -> void:
+	step_flare(delta)
+
+
+func step_flare(delta: float) -> void:
+	var dt: float = maxf(0.0, delta)
+	if dt <= 0.0:
+		return
+	_age += dt
+	if _age >= lifetime:
+		if is_in_group(\"flare_decoy\"):
+			remove_from_group(\"flare_decoy\")
+		queue_free()
+		return
+
+	velocity.y -= gravity * dt
+	var drag_factor: float = clampf(1.0 - air_drag * dt, 0.25, 1.0)
+	velocity.x *= drag_factor
+	velocity.z *= drag_factor
+
+	var next_pos: Vector3 = (global_position if is_inside_tree() else position) + velocity * dt
+	if next_pos.y < 0.22:
+		next_pos.y = 0.22
+		velocity.y = absf(velocity.y) * 0.28
+		velocity.x *= 0.65
+		velocity.z *= 0.65
+
+	if is_inside_tree():
+		global_position = next_pos
+	else:
+		position = next_pos
+
+	var life_ratio: float = clampf(1.0 - (_age / maxf(lifetime, 0.01)), 0.0, 1.0)
+	var flicker: float = 0.85 + 0.15 * sin(_age * 42.0)
+	if _light != null:
+		_light.light_energy = 4.6 * life_ratio * flicker
+	if _core_mesh != null:
+		var s: float = lerpf(0.35, 1.15, life_ratio) * flicker
+		_core_mesh.scale = Vector3(s, s, s)
+
+
+func is_active_decoy() -> bool:
+	return _age < lifetime and is_in_group(\"flare_decoy\")
+"
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flare_core"]
+shading_mode = 0
+albedo_color = Color(1, 0.98, 0.86, 1)
+emission_enabled = true
+emission = Color(1, 0.92, 0.68, 1)
+emission_energy_multiplier = 6.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_flare_core"]
+material = SubResource("StandardMaterial3D_flare_core")
+radius = 0.22
+height = 0.44
+radial_segments = 8
+rings = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flare_smoke"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="BoxMesh_flare_smoke"]
+material = SubResource("StandardMaterial3D_flare_smoke")
+size = Vector3(0.36, 0.36, 0.36)
+
+[sub_resource type="Gradient" id="Gradient_flare_smoke"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(0.96, 0.95, 0.9, 0.82, 0.78, 0.78, 0.75, 0.45, 0.62, 0.62, 0.6, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flare_spark"]
+shading_mode = 0
+albedo_color = Color(1, 0.92, 0.56, 1)
+emission_enabled = true
+emission = Color(1, 0.76, 0.28, 1)
+emission_energy_multiplier = 5.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_flare_spark"]
+material = SubResource("StandardMaterial3D_flare_spark")
+size = Vector3(0.06, 0.06, 0.22)
+
+[node name="FlareDecoy" type="Node3D"]
+script = SubResource("GDScript_flare_decoy")
+
+[node name="CoreMesh" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_flare_core")
+
+[node name="FlareLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.92, 0.72, 1)
+light_energy = 4.6
+omni_range = 12.0
+
+[node name="SmokeTrail" type="CPUParticles3D" parent="."]
+amount = 22
+lifetime = 1.15
+local_coords = false
+mesh = SubResource("BoxMesh_flare_smoke")
+direction = Vector3(0, 1, 0)
+spread = 32.0
+gravity = Vector3(0, 0.75, 0)
+initial_velocity_min = 0.4
+initial_velocity_max = 1.4
+scale_amount_min = 0.55
+scale_amount_max = 1.55
+color_ramp = SubResource("Gradient_flare_smoke")
+
+[node name="SparkParticles" type="CPUParticles3D" parent="."]
+amount = 16
+lifetime = 0.32
+local_coords = false
+mesh = SubResource("BoxMesh_flare_spark")
+direction = Vector3(0, 1, 0)
+spread = 180.0
+gravity = Vector3(0, -8.5, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 5.5
+scale_amount_min = 0.5
+scale_amount_max = 1.1

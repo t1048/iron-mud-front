@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/SmokeCloud.gd" id="1_smoke_script"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_cloud"]
+radius = 6.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke_core"]
+transparency = 1
+albedo_color = Color(0.26, 0.27, 0.25, 0.92)
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_core"]
+material = SubResource("StandardMaterial3D_smoke_core")
+radius = 3.8
+height = 6.2
+radial_segments = 8
+rings = 4
+
+[sub_resource type="SphereMesh" id="SphereMesh_lobe"]
+material = SubResource("StandardMaterial3D_smoke_core")
+radius = 2.9
+height = 4.6
+radial_segments = 7
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke_puff"]
+transparency = 1
+albedo_color = Color(0.34, 0.35, 0.32, 0.78)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_puff"]
+material = SubResource("StandardMaterial3D_smoke_puff")
+size = Vector3(1.1, 1.1, 1.1)
+
+[node name="SmokeCloud" type="Area3D"]
+monitoring = false
+monitorable = true
+script = ExtResource("1_smoke_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("SphereShape3D_cloud")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="CoreMesh" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_core")
+
+[node name="LobeA" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 1.8, 1.2)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_lobe")
+
+[node name="LobeB" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 2.0, -1.3)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_lobe")
+
+[node name="LobeC" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1, 1.7, 2.7)
+cast_shadow = 0
+mesh = SubResource("SphereMesh_lobe")
+
+[node name="SmokeParticles" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+amount = 24
+lifetime = 2.4
+local_coords = false
+mesh = SubResource("BoxMesh_puff")
+emission_shape = 1
+emission_sphere_radius = 3.2
+direction = Vector3(0, 1, 0)
+spread = 65.0
+gravity = Vector3(0, 0.35, 0)
+initial_velocity_min = 0.6
+initial_velocity_max = 1.6
+damping_min = 0.6
+damping_max = 1.2
+scale_amount_min = 0.9
+scale_amount_max = 2.1

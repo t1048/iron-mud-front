@@ -1,0 +1,115 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/ImpactVFX.gd" id="1_impact_vfx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dust"]
+albedo_color = Color(0.36, 0.29, 0.21, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_dust"]
+material = SubResource("StandardMaterial3D_dust")
+size = Vector3(0.32, 0.32, 0.32)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plume"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.97
+
+[sub_resource type="BoxMesh" id="BoxMesh_plume"]
+material = SubResource("StandardMaterial3D_plume")
+size = Vector3(0.46, 0.46, 0.46)
+
+[sub_resource type="Gradient" id="Gradient_dirt_plume"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(0.42, 0.35, 0.27, 0.85, 0.32, 0.28, 0.23, 0.5, 0.22, 0.2, 0.18, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
+shading_mode = 0
+albedo_color = Color(1, 0.82, 0.3, 1)
+emission_enabled = true
+emission = Color(1, 0.58, 0.1, 1)
+emission_energy_multiplier = 4.4
+
+[sub_resource type="BoxMesh" id="BoxMesh_spark"]
+material = SubResource("StandardMaterial3D_spark")
+size = Vector3(0.08, 0.08, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
+shading_mode = 0
+albedo_color = Color(1, 0.9, 0.52, 1)
+emission_enabled = true
+emission = Color(1, 0.68, 0.18, 1)
+emission_energy_multiplier = 4.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_flash"]
+material = SubResource("StandardMaterial3D_flash")
+size = Vector3(0.42, 0.42, 0.42)
+
+[node name="ImpactVFX" type="Node3D"]
+script = ExtResource("1_impact_vfx")
+lifetime = 0.85
+flash_duration = 0.075
+
+[node name="DustParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 16
+lifetime = 0.7
+one_shot = true
+explosiveness = 0.92
+mesh = SubResource("BoxMesh_dust")
+direction = Vector3(0, 1, 0)
+spread = 58.0
+gravity = Vector3(0, -8.5, 0)
+initial_velocity_min = 3.0
+initial_velocity_max = 7.5
+angular_velocity_min = -180.0
+angular_velocity_max = 180.0
+damping_min = 2.2
+damping_max = 4.0
+scale_amount_min = 0.35
+scale_amount_max = 1.15
+
+[node name="DirtPlumeParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 14
+lifetime = 0.82
+one_shot = true
+explosiveness = 0.86
+mesh = SubResource("BoxMesh_plume")
+direction = Vector3(0, 1, 0)
+spread = 36.0
+gravity = Vector3(0, 0.6, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 5.4
+angular_velocity_min = -80.0
+angular_velocity_max = 80.0
+damping_min = 3.2
+damping_max = 5.2
+scale_amount_min = 0.55
+scale_amount_max = 1.65
+color_ramp = SubResource("Gradient_dirt_plume")
+
+[node name="SparkParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 18
+lifetime = 0.42
+one_shot = true
+explosiveness = 0.96
+mesh = SubResource("BoxMesh_spark")
+direction = Vector3(0, 1, 0)
+spread = 52.0
+gravity = Vector3(0, -15.5, 0)
+initial_velocity_min = 7.0
+initial_velocity_max = 16.5
+scale_amount_min = 0.45
+scale_amount_max = 1.1
+
+[node name="FlashMesh" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_flash")
+
+[node name="FlashLight" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.68, 0.24, 1)
+light_energy = 3.5
+omni_range = 7.0

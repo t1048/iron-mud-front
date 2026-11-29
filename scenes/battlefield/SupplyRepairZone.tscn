@@ -1,0 +1,183 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battlefield/SupplyRepairZone.gd" id="1_supply_zone"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_zone"]
+height = 4.0
+radius = 8.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pad"]
+resource_name = "mat_env_concrete"
+albedo_color = Color(0.26, 0.27, 0.25, 1)
+metallic = 0.16
+roughness = 0.9
+uv1_scale = Vector3(0.25, 0.25, 0.25)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steel"]
+resource_name = "mat_env_steel"
+albedo_color = Color(0.24, 0.26, 0.27, 1)
+metallic = 0.6
+roughness = 0.62
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crate"]
+resource_name = "mat_env_rust"
+albedo_color = Color(0.27, 0.32, 0.22, 1)
+metallic = 0.25
+roughness = 0.82
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hazard"]
+resource_name = "mat_env_hazard"
+albedo_color = Color(0.84, 0.62, 0.12, 1)
+roughness = 0.72
+emission_enabled = true
+emission = Color(0.42, 0.31, 0.05, 1)
+emission_energy_multiplier = 0.35
+uv1_scale = Vector3(0.65, 0.65, 0.65)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lamp"]
+albedo_color = Color(0.98, 0.84, 0.56, 1)
+roughness = 0.3
+emission_enabled = true
+emission = Color(0.98, 0.78, 0.42, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pad"]
+material = SubResource("StandardMaterial3D_pad")
+top_radius = 7.8
+bottom_radius = 8.0
+height = 0.16
+radial_segments = 16
+
+[sub_resource type="BoxMesh" id="BoxMesh_cross_bar"]
+material = SubResource("StandardMaterial3D_hazard")
+size = Vector3(4.6, 0.04, 0.9)
+
+[sub_resource type="BoxMesh" id="BoxMesh_beacon"]
+material = SubResource("StandardMaterial3D_hazard")
+size = Vector3(0.36, 1.8, 0.36)
+
+[sub_resource type="BoxMesh" id="BoxMesh_curb_hazard"]
+material = SubResource("StandardMaterial3D_hazard")
+size = Vector3(5.2, 0.16, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_post"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.45, 7.2, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_beam"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(11.6, 0.55, 0.55)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lamp_head"]
+material = SubResource("StandardMaterial3D_lamp")
+size = Vector3(1.1, 0.16, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ammo_rack"]
+material = SubResource("StandardMaterial3D_crate")
+size = Vector3(2.2, 1.15, 1.1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fuel_tank"]
+material = SubResource("StandardMaterial3D_steel")
+top_radius = 0.52
+bottom_radius = 0.52
+height = 2.1
+radial_segments = 10
+
+[node name="SupplyRepairZone" type="Area3D"]
+monitoring = true
+monitorable = true
+script = ExtResource("1_supply_zone")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+shape = SubResource("CylinderShape3D_zone")
+
+[node name="PadMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 0)
+mesh = SubResource("CylinderMesh_pad")
+
+[node name="CrossBarA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+mesh = SubResource("BoxMesh_cross_bar")
+
+[node name="CrossBarB" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0.17, 0)
+mesh = SubResource("BoxMesh_cross_bar")
+
+[node name="BeaconNE" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.9, 5.4)
+mesh = SubResource("BoxMesh_beacon")
+
+[node name="BeaconNW" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 0.9, 5.4)
+mesh = SubResource("BoxMesh_beacon")
+
+[node name="BeaconSE" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.9, -5.4)
+mesh = SubResource("BoxMesh_beacon")
+
+[node name="BeaconSW" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 0.9, -5.4)
+mesh = SubResource("BoxMesh_beacon")
+
+[node name="IndustrialDetails" type="Node3D" parent="."]
+
+[node name="HazardCurbN" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, -7.2)
+mesh = SubResource("BoxMesh_curb_hazard")
+
+[node name="HazardCurbS" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 7.2)
+mesh = SubResource("BoxMesh_curb_hazard")
+
+[node name="HazardCurbE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.2, 0.18, 0)
+mesh = SubResource("BoxMesh_curb_hazard")
+
+[node name="HazardCurbW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -7.2, 0.18, 0)
+mesh = SubResource("BoxMesh_curb_hazard")
+
+[node name="RepairGantryPostW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 3.6, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="RepairGantryPostE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 3.6, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="RepairGantryBeam" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
+mesh = SubResource("BoxMesh_gantry_beam")
+
+[node name="WorkLampW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 6.85, 0)
+mesh = SubResource("BoxMesh_lamp_head")
+
+[node name="WorkLampE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 6.85, 0)
+mesh = SubResource("BoxMesh_lamp_head")
+
+[node name="AmmoSupplyRack" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0.72, -3.4)
+mesh = SubResource("BoxMesh_ammo_rack")
+
+[node name="HydraulicTank" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 6.2, 0.72, -3.4)
+mesh = SubResource("CylinderMesh_fuel_tank")
+
+[node name="ServiceLight" type="OmniLight3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, 0)
+light_color = Color(0.98, 0.80, 0.50, 1)
+light_energy = 2.0
+omni_range = 15.0

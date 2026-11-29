@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- KUROGANE HEAVY INDUSTRIES - Rugged Industrial Military Stencil Logo -->
+  <g fill="none" stroke="none">
+    <!-- Outer chamfered octagonal armor plate frame with stencil breaks -->
+    <polygon points="154,38 358,38 456,136 456,340 358,438 154,438 56,340 56,136"
+             fill="#1E221D" fill-opacity="0.72"/>
+    <!-- Stencil border segments (broken at corners for authentic military stencil look) -->
+    <path d="M 164,48 L 348,48" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 372,58 L 444,130" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 446,154 L 446,322" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 436,346 L 364,418" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 348,428 L 164,428" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 140,418 L 68,346" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 66,322 L 66,154" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+    <path d="M 76,130 L 148,58" stroke="#E6E2D6" stroke-width="14" stroke-linecap="butt"/>
+
+    <!-- Corner hex bolts -->
+    <circle cx="164" cy="84" r="9" fill="#B88428"/>
+    <circle cx="348" cy="84" r="9" fill="#B88428"/>
+    <circle cx="164" cy="392" r="9" fill="#B88428"/>
+    <circle cx="348" cy="392" r="9" fill="#B88428"/>
+
+    <!-- Top serial code -->
+    <text x="256" y="92" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+          font-size="22" font-weight="900" letter-spacing="6" fill="#B88428">KHI-01</text>
+
+    <!-- Heavy Industrial Anvil + Angular "K" Monogram -->
+    <!-- Vertical armor pillar -->
+    <polygon points="148,124 204,124 204,316 148,316" fill="#E6E2D6"/>
+    <!-- Upper diagonal armor arm -->
+    <polygon points="218,208 312,124 374,124 268,218" fill="#E6E2D6"/>
+    <!-- Lower heavy kick / anvil base -->
+    <polygon points="218,224 274,224 374,316 306,316 244,256 218,256" fill="#E6E2D6"/>
+    <!-- Forged anvil bar accent -->
+    <polygon points="116,204 140,204 140,236 116,236" fill="#B88428"/>
+    <polygon points="372,204 396,204 396,236 372,236" fill="#B88428"/>
+
+    <!-- Divider bars -->
+    <rect x="128" y="336" width="256" height="6" fill="#B88428"/>
+
+    <!-- Corporate Stencil Typography -->
+    <text x="256" y="378" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+          font-size="38" font-weight="900" letter-spacing="4" fill="#E6E2D6">KUROGANE</text>
+    <text x="256" y="482" text-anchor="middle" font-family="Consolas, 'Courier New', monospace"
+          font-size="22" font-weight="700" letter-spacing="5" fill="#E6E2D6">HEAVY INDUSTRIES</text>
+  </g>
+</svg>

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "smoothbore_cannon"
+display_name = "120mm 大口径滑腔砲"
+role_tag = "heavy"
+damage = 145.0
+fire_rate = 0.55
+muzzle_velocity = 140.0
+gravity_scale = 1.35
+spread_deg = 0.9
+mag_size = 4
+reserve_ammo = 24
+reload_time = 3.8
+recoil_pitch = 1.85
+recoil_yaw = 0.35
+projectile_color = Color(1, 0.38, 0.12, 1)
+is_explosive = true
+blast_radius = 4.5

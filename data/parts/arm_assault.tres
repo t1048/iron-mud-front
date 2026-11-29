@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "arm_assault"
+display_name = "KG-A01 突撃装甲腕部"
+part_type = 2
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "無骨な肩アーマーと前腕シールド・油圧マニピュレータを備えた汎用AT腕部。"
+model_path = "res://assets/models/at/arm_assault.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.33, 0.22, 1)
+weight = 6.5
+armor_bonus = 15.0
+mobility_modifier = 1.0
+weapon_mount_offset = Vector3(0.04, -0.48, -0.56)

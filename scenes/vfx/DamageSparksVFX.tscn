@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_damage_spark"]
+shading_mode = 0
+albedo_color = Color(1.0, 0.72, 0.22, 1.0)
+emission_enabled = true
+emission = Color(1.0, 0.52, 0.1, 1.0)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_damage_spark"]
+material = SubResource("StandardMaterial3D_damage_spark")
+size = Vector3(0.06, 0.06, 0.16)
+
+[node name="DamageSparksVFX" type="Node3D"]
+
+[node name="SparkParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 18
+lifetime = 0.35
+explosiveness = 0.35
+randomness = 0.4
+local_coords = false
+mesh = SubResource("BoxMesh_damage_spark")
+emission_shape = 3
+emission_box_extents = Vector3(0.35, 0.2, 0.35)
+direction = Vector3(0, 1, 0)
+spread = 85.0
+gravity = Vector3(0, -11.0, 0)
+initial_velocity_min = 2.8
+initial_velocity_max = 6.2
+scale_amount_min = 0.55
+scale_amount_max = 1.15

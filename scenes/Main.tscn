@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/core/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/ui/LoadoutSelectUI.tscn" id="2_loadout_ui"]
+[ext_resource type="PackedScene" path="res://scenes/ui/MatchResultUI.tscn" id="3_match_result_ui"]
+[ext_resource type="Script" path="res://scripts/battlefield/MatchManager.gd" id="4_match_manager"]
+[ext_resource type="Script" path="res://scripts/battlefield/SquadRosterManager.gd" id="5_squad_roster"]
+[ext_resource type="Script" path="res://scripts/battlefield/RadioCommandSystem.gd" id="6_radio_system"]
+[ext_resource type="Script" path="res://scripts/audio/AudioManager.gd" id="7_audio_manager"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 4, 8)
+
+[node name="AudioManager" type="Node" parent="."]
+script = ExtResource("7_audio_manager")
+
+[node name="MatchManager" type="Node" parent="."]
+script = ExtResource("4_match_manager")
+
+[node name="SquadRosterManager" type="Node" parent="."]
+script = ExtResource("5_squad_roster")
+
+[node name="RadioCommandSystem" type="Node" parent="."]
+script = ExtResource("6_radio_system")
+
+[node name="SquadMechs" type="Node3D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="StatusLabel" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 480.0
+offset_bottom = 48.0
+text = "IRON MUD FRONT"
+
+[node name="LoadoutLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="LoadoutSelectUI" parent="LoadoutLayer" instance=ExtResource("2_loadout_ui")]
+visible = false
+
+[node name="ResultLayer" type="CanvasLayer" parent="."]
+layer = 25
+
+[node name="MatchResultUI" parent="ResultLayer" instance=ExtResource("3_match_result_ui")]
+visible = false

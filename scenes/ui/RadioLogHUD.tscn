@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/RadioLogHUD.gd" id="1_radio_log_hud"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.72)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_divider"]
+color = Color(0.45, 0.48, 0.36, 0.5)
+thickness = 1
+
+[node name="RadioLogHUD" type="Control"]
+custom_minimum_size = Vector2(320, 176)
+layout_mode = 3
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 16.0
+offset_top = -100.0
+offset_right = 336.0
+offset_bottom = 76.0
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_radio_log_hud")
+
+[node name="Panel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "RADIO // 戦術無線"
+clip_text = true
+
+[node name="TopDivider" type="HSeparator" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/separator = SubResource("StyleBoxLine_divider")
+
+[node name="LogList" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="LogLine1" type="Label" parent="Panel/VBox/LogList"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true
+
+[node name="LogLine2" type="Label" parent="Panel/VBox/LogList"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true
+
+[node name="LogLine3" type="Label" parent="Panel/VBox/LogList"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true
+
+[node name="LogLine4" type="Label" parent="Panel/VBox/LogList"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true
+
+[node name="LogLine5" type="Label" parent="Panel/VBox/LogList"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true
+
+[node name="BottomDivider" type="HSeparator" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/separator = SubResource("StyleBoxLine_divider")
+
+[node name="FooterHintLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.78, 0.66, 0.95)
+theme_override_font_sizes/font_size = 11
+text = "[1]攻撃 [2]集合 [3]修理 [4]防衛"
+horizontal_alignment = 1
+clip_text = true

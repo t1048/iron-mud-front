@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "arm_support"
+display_name = "SD-A03 軽量整備腕部"
+part_type = 2
+manufacturer_id = "strider"
+manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
+description = "軽量トラスフレーム腕部。リペアトーチ用アタッチメントと高応答サーボを搭載。"
+model_path = "res://assets/models/at/arm_support.glb"
+armor_texture_path = "res://assets/textures/at_armor_sand.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_strider.png"
+base_albedo = Color(0.45, 0.41, 0.29, 1)
+weight = 4.8
+armor_bonus = -5.0
+mobility_modifier = 1.05
+weapon_mount_offset = Vector3(0.04, -0.46, -0.52)

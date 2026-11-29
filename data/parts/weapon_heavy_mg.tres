@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "weapon_heavy_mg"
+display_name = "IC-W30 30mm 重機関銃"
+part_type = 4
+manufacturer_id = "ironclad"
+manufacturer_name = "アイアンクラッド兵器廠 (IRONCLAD ARSENAL)"
+description = "大容量ドラムマガジンと放熱ジャケットバレルを備えた主力実弾重機関銃。"
+model_path = "res://assets/models/at/weapon_heavy_mg.glb"
+armor_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_ironclad.png"
+base_albedo = Color(0.2, 0.22, 0.24, 1)
+weight = 5.4
+armor_bonus = 0.0
+mobility_modifier = 1.0
+muzzle_offset = Vector3(0, 0.1, -1.66)
+weapon_id = "heavy_mg"

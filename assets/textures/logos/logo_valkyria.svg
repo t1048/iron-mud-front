@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- VALKYRIA ORDNANCE WORKS - Artillery Reticle & Armored Wing Stencil Logo -->
+  <g fill="none" stroke="none">
+    <!-- Dark gun-shield backing -->
+    <circle cx="256" cy="236" r="196" fill="#1C2024" fill-opacity="0.72"/>
+
+    <!-- Broken artillery reticle outer ring (4 stencil arcs) -->
+    <path d="M 118,98 A 196,196 0 0,1 394,98" stroke="#E8E4DA" stroke-width="14" stroke-dasharray="110 24 110"/>
+    <path d="M 394,374 A 196,196 0 0,1 118,374" stroke="#E8E4DA" stroke-width="14" stroke-dasharray="110 24 110"/>
+    <path d="M 60,236 L 96,236" stroke="#C94A29" stroke-width="14"/>
+    <path d="M 416,236 L 452,236" stroke="#C94A29" stroke-width="14"/>
+    <path d="M 256,40 L 256,74" stroke="#C94A29" stroke-width="14"/>
+    <path d="M 256,398 L 256,432" stroke="#C94A29" stroke-width="14"/>
+
+    <!-- Inner sight ring -->
+    <circle cx="256" cy="236" r="150" stroke="#E8E4DA" stroke-width="4" stroke-opacity="0.55" stroke-dasharray="22 14"/>
+
+    <!-- Angular Armored Twin-Wings + Heavy V-Chevron -->
+    <!-- Left armored wing slats -->
+    <polygon points="88,154 202,154 226,184 112,184" fill="#E8E4DA"/>
+    <polygon points="108,196 218,196 236,222 132,222" fill="#E8E4DA"/>
+    <polygon points="134,234 226,234 242,258 158,258" fill="#C94A29"/>
+
+    <!-- Right armored wing slats -->
+    <polygon points="424,154 310,154 286,184 400,184" fill="#E8E4DA"/>
+    <polygon points="404,196 294,196 276,222 380,222" fill="#E8E4DA"/>
+    <polygon points="378,234 286,234 270,258 354,258" fill="#C94A29"/>
+
+    <!-- Central Heavy Cannon Barrel / V-Core -->
+    <polygon points="242,102 270,102 276,282 256,336 236,282" fill="#E8E4DA"/>
+    <rect x="234" y="122" width="44" height="14" fill="#C94A29"/>
+    <polygon points="194,274 234,274 256,332 278,274 318,274 256,374" fill="#C94A29"/>
+
+    <!-- Bottom Stencil Typography -->
+    <text x="256" y="472" text-anchor="middle" font-family="'Arial Black', Impact, sans-serif"
+          font-size="40" font-weight="900" letter-spacing="5" fill="#E8E4DA">VALKYRIA</text>
+    <text x="256" y="500" text-anchor="middle" font-family="Consolas, 'Courier New', monospace"
+          font-size="20" font-weight="700" letter-spacing="6" fill="#C94A29">ORDNANCE WORKS</text>
+  </g>
+</svg>

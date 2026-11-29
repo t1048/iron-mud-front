@@ -1,0 +1,180 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/PartStatusWidget.gd" id="1_part_widget"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.72)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.12, 0.13, 0.1, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 0.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_fill"]
+bg_color = Color(0.38, 0.76, 0.34, 0.95)
+
+[node name="PartStatusWidget" type="Control"]
+custom_minimum_size = Vector2(280, 148)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 280.0
+offset_bottom = 148.0
+mouse_filter = 2
+script = ExtResource("1_part_widget")
+
+[node name="Panel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="HeaderLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "部位耐久 // PART INTEGRITY"
+
+[node name="TorsoRow" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Header" type="HBoxContainer" parent="Panel/VBox/TorsoRow"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PartNameLabel" type="Label" parent="Panel/VBox/TorsoRow/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "胴体 (TORSO)"
+
+[node name="PartValueLabel" type="Label" parent="Panel/VBox/TorsoRow/Header"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.38, 0.76, 0.34, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HPBar" type="ProgressBar" parent="Panel/VBox/TorsoRow"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="LegsRow" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Header" type="HBoxContainer" parent="Panel/VBox/LegsRow"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PartNameLabel" type="Label" parent="Panel/VBox/LegsRow/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "脚部 (LEGS)"
+
+[node name="PartValueLabel" type="Label" parent="Panel/VBox/LegsRow/Header"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.38, 0.76, 0.34, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HPBar" type="ProgressBar" parent="Panel/VBox/LegsRow"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="ArmsRow" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Header" type="HBoxContainer" parent="Panel/VBox/ArmsRow"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PartNameLabel" type="Label" parent="Panel/VBox/ArmsRow/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "腕/砲塔 (ARMS)"
+
+[node name="PartValueLabel" type="Label" parent="Panel/VBox/ArmsRow/Header"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.38, 0.76, 0.34, 0.95)
+theme_override_font_sizes/font_size = 12
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HPBar" type="ProgressBar" parent="Panel/VBox/ArmsRow"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_bar_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="SupplyStatusLabel" type="Label" parent="Panel/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.42, 0.86, 0.62, 1)
+theme_override_font_sizes/font_size = 11
+text = ""
+clip_text = true

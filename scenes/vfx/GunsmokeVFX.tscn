@@ -1,0 +1,71 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vfx/GunsmokeVFX.gd" id="1_gunsmoke_vfx"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cordite"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.96
+
+[sub_resource type="BoxMesh" id="BoxMesh_cordite_puff"]
+material = SubResource("StandardMaterial3D_cordite")
+size = Vector3(0.42, 0.42, 0.42)
+
+[sub_resource type="Gradient" id="Gradient_cordite_fade"]
+offsets = PackedFloat32Array(0, 0.28, 1)
+colors = PackedColorArray(0.42, 0.39, 0.34, 0.85, 0.24, 0.23, 0.21, 0.52, 0.16, 0.16, 0.15, 0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cordite_wisp"]
+material = SubResource("StandardMaterial3D_cordite")
+size = Vector3(0.28, 0.28, 0.28)
+
+[sub_resource type="Gradient" id="Gradient_wisp_fade"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(0.28, 0.26, 0.24, 0.72, 0.18, 0.17, 0.16, 0.36, 0.12, 0.12, 0.12, 0)
+
+[node name="GunsmokeVFX" type="Node3D"]
+script = ExtResource("1_gunsmoke_vfx")
+lifetime = 1.25
+forward_speed_min = 1.8
+forward_speed_max = 5.2
+
+[node name="CoreSmokeParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 14
+lifetime = 1.15
+one_shot = true
+explosiveness = 0.85
+mesh = SubResource("BoxMesh_cordite_puff")
+direction = Vector3(0, 0.22, -1)
+spread = 34.0
+gravity = Vector3(0, 0.95, 0)
+initial_velocity_min = 1.8
+initial_velocity_max = 5.2
+angular_velocity_min = -95.0
+angular_velocity_max = 95.0
+damping_min = 3.2
+damping_max = 5.6
+scale_amount_min = 0.65
+scale_amount_max = 1.75
+color_ramp = SubResource("Gradient_cordite_fade")
+
+[node name="LingeringWispParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 8
+lifetime = 1.25
+one_shot = true
+explosiveness = 0.65
+mesh = SubResource("BoxMesh_cordite_wisp")
+direction = Vector3(0, 0.35, -1)
+spread = 48.0
+gravity = Vector3(0, 1.35, 0)
+initial_velocity_min = 0.9
+initial_velocity_max = 2.6
+angular_velocity_min = -60.0
+angular_velocity_max = 60.0
+damping_min = 2.0
+damping_max = 3.8
+scale_amount_min = 0.55
+scale_amount_max = 1.45
+color_ramp = SubResource("Gradient_wisp_fade")

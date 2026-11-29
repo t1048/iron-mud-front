@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "smg"
+display_name = "20mm サブマシンガン"
+role_tag = "support"
+damage = 11.0
+fire_rate = 11.5
+muzzle_velocity = 95.0
+gravity_scale = 0.7
+spread_deg = 3.1
+mag_size = 50
+reserve_ammo = 300
+reload_time = 1.7
+recoil_pitch = 0.22
+recoil_yaw = 0.16
+projectile_color = Color(1, 0.85, 0.35, 1)
+is_explosive = false
+blast_radius = 0.0

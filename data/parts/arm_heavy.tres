@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "arm_heavy"
+display_name = "VK-A07 重装砲架腕部"
+part_type = 2
+manufacturer_id = "valkyria"
+manufacturer_name = "ヴァルキリア重機 (VALKYRIA ORDNANCE WORKS)"
+description = "重装甲肩ガードと大出力油圧シリンダー、砲架マウントを備えた重火力仕様腕部。"
+model_path = "res://assets/models/at/arm_heavy.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_valkyria.png"
+base_albedo = Color(0.22, 0.24, 0.26, 1)
+weight = 10.2
+armor_bonus = 45.0
+mobility_modifier = 0.93
+weapon_mount_offset = Vector3(0.04, -0.48, -0.38)

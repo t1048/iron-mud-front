@@ -1,0 +1,370 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/mech/QuadTankMech.gd" id="1_quad"]
+[ext_resource type="Script" path="res://scripts/weapons/WeaponController.gd" id="2_weapon"]
+[ext_resource type="PackedScene" path="res://scenes/vfx/DustTrailVFX.tscn" id="3_dust"]
+[ext_resource type="Script" path="res://scripts/mech/PartDamageComponent.gd" id="4_part_damage"]
+[ext_resource type="Script" path="res://scripts/mech/PartHitbox.gd" id="5_part_hitbox"]
+[ext_resource type="Script" path="res://scripts/mech/DamageStatusVFX.gd" id="6_damage_vfx"]
+[ext_resource type="Script" path="res://scripts/mech/LegSuspensionAnimator.gd" id="7_leg_anim"]
+[ext_resource type="Shader" path="res://assets/shaders/gritty_military_armor.gdshader" id="8_armor_shader"]
+[ext_resource type="Script" path="res://scripts/mech/ATAssembler.gd" id="9_at_assembler"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 1.25
+height = 2.6
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox_legs"]
+size = Vector3(2.8, 1.15, 2.75)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox_torso"]
+size = Vector3(1.85, 0.95, 2.35)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox_arms"]
+size = Vector3(1.1, 0.75, 2.2)
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_gunmetal"]
+render_priority = 0
+shader = ExtResource("8_armor_shader")
+shader_parameter/base_albedo = Color(0.2, 0.22, 0.24, 1)
+shader_parameter/rust_color = Color(0.4, 0.19, 0.08, 1)
+shader_parameter/rust_amount = 0.3
+shader_parameter/mud_color = Color(0.24, 0.18, 0.12, 1)
+shader_parameter/mud_height = 1.05
+shader_parameter/grime_strength = 0.36
+shader_parameter/base_roughness = 0.72
+shader_parameter/base_metallic = 0.48
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_rust"]
+render_priority = 0
+shader = ExtResource("8_armor_shader")
+shader_parameter/base_albedo = Color(0.38, 0.22, 0.14, 1)
+shader_parameter/rust_color = Color(0.46, 0.2, 0.08, 1)
+shader_parameter/rust_amount = 0.48
+shader_parameter/mud_color = Color(0.24, 0.18, 0.12, 1)
+shader_parameter/mud_height = 1.0
+shader_parameter/grime_strength = 0.4
+shader_parameter/base_roughness = 0.88
+shader_parameter/base_metallic = 0.24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iron"]
+albedo_color = Color(0.13, 0.14, 0.15, 1.0)
+metallic = 0.72
+roughness = 0.55
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_olive"]
+render_priority = 0
+shader = ExtResource("8_armor_shader")
+shader_parameter/base_albedo = Color(0.26, 0.3, 0.2, 1)
+shader_parameter/rust_color = Color(0.42, 0.19, 0.08, 1)
+shader_parameter/rust_amount = 0.26
+shader_parameter/mud_color = Color(0.24, 0.18, 0.12, 1)
+shader_parameter/mud_height = 0.9
+shader_parameter/grime_strength = 0.34
+shader_parameter/base_roughness = 0.84
+shader_parameter/base_metallic = 0.22
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sensor"]
+albedo_color = Color(0.95, 0.58, 0.12, 1.0)
+emission_enabled = true
+emission = Color(0.95, 0.52, 0.1, 1.0)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+material = SubResource("StandardMaterial3D_gunmetal")
+size = Vector3(2.0, 0.72, 2.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_glacis"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(1.72, 0.46, 0.52)
+
+[sub_resource type="BoxMesh" id="BoxMesh_upper_strut"]
+material = SubResource("StandardMaterial3D_gunmetal")
+size = Vector3(0.58, 0.28, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_knee_joint"]
+material = SubResource("StandardMaterial3D_iron")
+size = Vector3(0.34, 0.34, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lower_strut"]
+material = SubResource("StandardMaterial3D_gunmetal")
+size = Vector3(0.38, 0.92, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_footpad"]
+material = SubResource("StandardMaterial3D_iron")
+size = Vector3(0.66, 0.24, 0.72)
+
+[sub_resource type="BoxMesh" id="BoxMesh_turret"]
+material = SubResource("StandardMaterial3D_gunmetal")
+size = Vector3(1.66, 0.76, 1.86)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bustle"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(1.42, 0.56, 0.76)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sensor_pod"]
+material = SubResource("StandardMaterial3D_olive")
+size = Vector3(0.42, 0.32, 0.48)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sensor_lens"]
+material = SubResource("StandardMaterial3D_sensor")
+size = Vector3(0.32, 0.14, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mantlet"]
+material = SubResource("StandardMaterial3D_iron")
+size = Vector3(0.86, 0.56, 0.56)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_cannon"]
+material = SubResource("StandardMaterial3D_iron")
+top_radius = 0.12
+bottom_radius = 0.14
+height = 2.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_muzzle_brake"]
+material = SubResource("StandardMaterial3D_iron")
+size = Vector3(0.34, 0.3, 0.42)
+
+[node name="QuadTankMech" type="CharacterBody3D"]
+floor_stop_on_slope = true
+floor_constant_speed = true
+floor_max_angle = 0.872665
+floor_snap_length = 0.6
+script = ExtResource("1_quad")
+mech_type = "quad_tank"
+mech_display_name = "Quadruped Tank AT (Heavy)"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="CameraPivot" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
+
+[node name="PartDamageComponent" type="Node" parent="."]
+script = ExtResource("4_part_damage")
+max_torso_hp = 520.0
+max_legs_hp = 320.0
+max_arms_hp = 260.0
+
+[node name="DamageStatusVFX" type="Node3D" parent="."]
+script = ExtResource("6_damage_vfx")
+torso_offset = Vector3(0, 1.9, 0.3)
+legs_offset = Vector3(0, 0.55, 0)
+arms_offset = Vector3(0, 1.92, -1.6)
+
+[node name="LegSuspensionAnimator" type="Node" parent="."]
+script = ExtResource("7_leg_anim")
+mode = "quad_tank"
+spring_stiffness = 62.0
+spring_damping = 12.0
+max_pelvis_drop = 0.24
+max_knee_bend_deg = 28.0
+rest_knee_angle_deg = 12.0
+
+[node name="ATAssembler" type="Node3D" parent="."]
+script = ExtResource("9_at_assembler")
+torso_part_path = "res://data/parts/torso_heavy.tres"
+head_part_path = "res://data/parts/head_heavy.tres"
+arm_part_path = "res://data/parts/arm_heavy.tres"
+leg_part_path = "res://data/parts/leg_quad_tank.tres"
+weapon_part_path = "res://data/parts/weapon_smoothbore.tres"
+
+[node name="LowerBody" type="Node3D" parent="."]
+
+[node name="ChassisHull" type="MeshInstance3D" parent="LowerBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+mesh = SubResource("BoxMesh_hull")
+
+[node name="FrontGlacis" type="MeshInstance3D" parent="LowerBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, -1.2)
+mesh = SubResource("BoxMesh_glacis")
+
+[node name="LegFL" type="Node3D" parent="LowerBody"]
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, -0.92, 0.92, -0.82)
+
+[node name="UpperStrut" type="Node3D" parent="LowerBody/LegFL"]
+
+[node name="UpperStrutMesh" type="MeshInstance3D" parent="LowerBody/LegFL/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("BoxMesh_upper_strut")
+
+[node name="KneePivot" type="Node3D" parent="LowerBody/LegFL/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0, 0)
+
+[node name="KneeJointMesh" type="MeshInstance3D" parent="LowerBody/LegFL/UpperStrut/KneePivot"]
+mesh = SubResource("BoxMesh_knee_joint")
+
+[node name="LowerStrut" type="Node3D" parent="LowerBody/LegFL/UpperStrut/KneePivot"]
+
+[node name="LowerStrutMesh" type="MeshInstance3D" parent="LowerBody/LegFL/UpperStrut/KneePivot/LowerStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.46, 0)
+mesh = SubResource("BoxMesh_lower_strut")
+
+[node name="FootPad" type="Node3D" parent="LowerBody/LegFL/UpperStrut/KneePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.92, 0)
+
+[node name="FootPadMesh" type="MeshInstance3D" parent="LowerBody/LegFL/UpperStrut/KneePivot/FootPad"]
+mesh = SubResource("BoxMesh_footpad")
+
+[node name="LegFR" type="Node3D" parent="LowerBody"]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0.92, 0.92, -0.82)
+
+[node name="UpperStrut" type="Node3D" parent="LowerBody/LegFR"]
+
+[node name="UpperStrutMesh" type="MeshInstance3D" parent="LowerBody/LegFR/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("BoxMesh_upper_strut")
+
+[node name="KneePivot" type="Node3D" parent="LowerBody/LegFR/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0, 0)
+
+[node name="KneeJointMesh" type="MeshInstance3D" parent="LowerBody/LegFR/UpperStrut/KneePivot"]
+mesh = SubResource("BoxMesh_knee_joint")
+
+[node name="LowerStrut" type="Node3D" parent="LowerBody/LegFR/UpperStrut/KneePivot"]
+
+[node name="LowerStrutMesh" type="MeshInstance3D" parent="LowerBody/LegFR/UpperStrut/KneePivot/LowerStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.46, 0)
+mesh = SubResource("BoxMesh_lower_strut")
+
+[node name="FootPad" type="Node3D" parent="LowerBody/LegFR/UpperStrut/KneePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.92, 0)
+
+[node name="FootPadMesh" type="MeshInstance3D" parent="LowerBody/LegFR/UpperStrut/KneePivot/FootPad"]
+mesh = SubResource("BoxMesh_footpad")
+
+[node name="LegRL" type="Node3D" parent="LowerBody"]
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, -0.92, 0.92, 0.82)
+
+[node name="UpperStrut" type="Node3D" parent="LowerBody/LegRL"]
+
+[node name="UpperStrutMesh" type="MeshInstance3D" parent="LowerBody/LegRL/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("BoxMesh_upper_strut")
+
+[node name="KneePivot" type="Node3D" parent="LowerBody/LegRL/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0, 0)
+
+[node name="KneeJointMesh" type="MeshInstance3D" parent="LowerBody/LegRL/UpperStrut/KneePivot"]
+mesh = SubResource("BoxMesh_knee_joint")
+
+[node name="LowerStrut" type="Node3D" parent="LowerBody/LegRL/UpperStrut/KneePivot"]
+
+[node name="LowerStrutMesh" type="MeshInstance3D" parent="LowerBody/LegRL/UpperStrut/KneePivot/LowerStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.46, 0)
+mesh = SubResource("BoxMesh_lower_strut")
+
+[node name="FootPad" type="Node3D" parent="LowerBody/LegRL/UpperStrut/KneePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.92, 0)
+
+[node name="FootPadMesh" type="MeshInstance3D" parent="LowerBody/LegRL/UpperStrut/KneePivot/FootPad"]
+mesh = SubResource("BoxMesh_footpad")
+
+[node name="LegRR" type="Node3D" parent="LowerBody"]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 0.92, 0.92, 0.82)
+
+[node name="UpperStrut" type="Node3D" parent="LowerBody/LegRR"]
+
+[node name="UpperStrutMesh" type="MeshInstance3D" parent="LowerBody/LegRR/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("BoxMesh_upper_strut")
+
+[node name="KneePivot" type="Node3D" parent="LowerBody/LegRR/UpperStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 0, 0)
+
+[node name="KneeJointMesh" type="MeshInstance3D" parent="LowerBody/LegRR/UpperStrut/KneePivot"]
+mesh = SubResource("BoxMesh_knee_joint")
+
+[node name="LowerStrut" type="Node3D" parent="LowerBody/LegRR/UpperStrut/KneePivot"]
+
+[node name="LowerStrutMesh" type="MeshInstance3D" parent="LowerBody/LegRR/UpperStrut/KneePivot/LowerStrut"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.46, 0)
+mesh = SubResource("BoxMesh_lower_strut")
+
+[node name="FootPad" type="Node3D" parent="LowerBody/LegRR/UpperStrut/KneePivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.92, 0)
+
+[node name="FootPadMesh" type="MeshInstance3D" parent="LowerBody/LegRR/UpperStrut/KneePivot/FootPad"]
+mesh = SubResource("BoxMesh_footpad")
+
+[node name="DustTrailVFX" parent="LowerBody" instance=ExtResource("3_dust")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+
+[node name="LegsHitbox" type="Area3D" parent="LowerBody"]
+monitoring = false
+script = ExtResource("5_part_hitbox")
+part_name = "legs"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LowerBody/LegsHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
+shape = SubResource("BoxShape3D_hitbox_legs")
+
+[node name="UpperBody" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.46, 0)
+
+[node name="TurretBase" type="MeshInstance3D" parent="UpperBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0.1)
+mesh = SubResource("BoxMesh_turret")
+
+[node name="TurretBustle" type="MeshInstance3D" parent="UpperBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 1.26)
+mesh = SubResource("BoxMesh_bustle")
+
+[node name="SensorPod" type="MeshInstance3D" parent="UpperBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.56, 0.88, -0.35)
+mesh = SubResource("BoxMesh_sensor_pod")
+
+[node name="SensorLens" type="MeshInstance3D" parent="UpperBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.56, 0.88, -0.6)
+mesh = SubResource("BoxMesh_sensor_lens")
+
+[node name="WeaponMount" type="Node3D" parent="UpperBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, -0.76)
+
+[node name="Mantlet" type="MeshInstance3D" parent="UpperBody/WeaponMount"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.14)
+mesh = SubResource("BoxMesh_mantlet")
+
+[node name="CannonBarrel" type="MeshInstance3D" parent="UpperBody/WeaponMount"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -1.7)
+mesh = SubResource("CylinderMesh_cannon")
+
+[node name="MuzzleBrake" type="MeshInstance3D" parent="UpperBody/WeaponMount"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.14)
+mesh = SubResource("BoxMesh_muzzle_brake")
+
+[node name="MuzzlePoint" type="Marker3D" parent="UpperBody/WeaponMount"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.45)
+
+[node name="WeaponController" type="Node3D" parent="UpperBody"]
+script = ExtResource("2_weapon")
+weapon_name = "105mm Smoothbore Cannon"
+fire_rate = 1.2
+muzzle_velocity = 145.0
+projectile_gravity = 12.0
+mag_size = 8
+reserve_ammo = 40
+reload_time = 3.2
+base_spread_deg = 2.8
+anchored_spread_multiplier = 0.2
+recoil_kick = 0.85
+damage = 75.0
+muzzle_path = NodePath("../WeaponMount/MuzzlePoint")
+
+[node name="TorsoHitbox" type="Area3D" parent="UpperBody"]
+monitoring = false
+script = ExtResource("5_part_hitbox")
+part_name = "torso"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="UpperBody/TorsoHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0.45)
+shape = SubResource("BoxShape3D_hitbox_torso")
+
+[node name="ArmsHitbox" type="Area3D" parent="UpperBody"]
+monitoring = false
+script = ExtResource("5_part_hitbox")
+part_name = "arms"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="UpperBody/ArmsHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, -1.75)
+shape = SubResource("BoxShape3D_hitbox_arms")

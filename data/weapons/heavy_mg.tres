@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "heavy_mg"
+display_name = "30mm 重機関銃"
+role_tag = "assault"
+damage = 18.0
+fire_rate = 7.5
+muzzle_velocity = 115.0
+gravity_scale = 0.85
+spread_deg = 2.2
+mag_size = 40
+reserve_ammo = 240
+reload_time = 2.2
+recoil_pitch = 0.35
+recoil_yaw = 0.14
+projectile_color = Color(1, 0.72, 0.25, 1)
+is_explosive = false
+blast_radius = 0.0

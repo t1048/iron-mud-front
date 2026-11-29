@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "torso_assault"
+display_name = "KG-T01 突撃胴体"
+part_type = 0
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "角張った主力AT胴体。前面傾斜装甲とコックピットハッチ、大型排気ダクトを備えた高耐久汎用フレーム。"
+model_path = "res://assets/models/at/torso_assault.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.33, 0.22, 1)
+sensor_color = Color(0.95, 0.48, 0.1, 1)
+weight = 14.0
+armor_bonus = 20.0
+mobility_modifier = 1.0
+head_mount_offset = Vector3(0, 1.02, -0.04)
+left_arm_mount_offset = Vector3(-0.82, 0.8, 0)
+right_arm_mount_offset = Vector3(0.82, 0.8, 0)

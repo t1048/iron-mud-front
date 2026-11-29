@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "auto_cannon"
+display_name = "40mm 短砲身オートキャノン"
+role_tag = "assault"
+damage = 42.0
+fire_rate = 2.8
+muzzle_velocity = 105.0
+gravity_scale = 1.15
+spread_deg = 1.6
+mag_size = 16
+reserve_ammo = 96
+reload_time = 2.8
+recoil_pitch = 0.75
+recoil_yaw = 0.22
+projectile_color = Color(1, 0.55, 0.15, 1)
+is_explosive = true
+blast_radius = 2.2

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MechPresetData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MechPresetData.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+role_id = "heavy"
+display_name = "重火力 (Heavy)"
+chassis_type = "quad"
+mech_scene_path = "res://scenes/mechs/QuadTankMech.tscn"
+max_torso_hp = 520.0
+max_legs_hp = 340.0
+max_arms_hp = 280.0
+move_speed = 7.5
+turn_speed = 3.5
+primary_weapon_paths = Array[String](["res://data/weapons/smoothbore_cannon.tres", "res://data/weapons/auto_cannon.tres"])
+default_weapon_path = "res://data/weapons/smoothbore_cannon.tres"
+support_equipment = Array[String]([])

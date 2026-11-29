@@ -1,0 +1,1021 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battlefield/IndustrialRuinsMap.gd" id="1_map_script"]
+[ext_resource type="PackedScene" path="res://scenes/battlefield/SupplyRepairZone.tscn" id="2_supply_zone"]
+[ext_resource type="PackedScene" path="res://scenes/battlefield/RelayPlant.tscn" id="3_relay_plant"]
+[ext_resource type="PackedScene" path="res://scenes/battlefield/BaseCore.tscn" id="4_base_core"]
+[ext_resource type="Script" path="res://scripts/ai/TacticalNavGraph.gd" id="5_nav_graph"]
+[ext_resource type="Shader" path="res://assets/shaders/battlefield_concrete.gdshader" id="6_concrete_shader"]
+[ext_resource type="PackedScene" path="res://scenes/battlefield/DefenseTurret.tscn" id="7_defense_turret"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
+sky_top_color = Color(0.24, 0.28, 0.32, 1)
+sky_horizon_color = Color(0.56, 0.48, 0.38, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.16, 0.15, 0.13, 1)
+ground_horizon_color = Color(0.44, 0.39, 0.33, 1)
+sun_angle_max = 18.0
+sun_curve = 0.18
+
+[sub_resource type="Sky" id="Sky_industrial"]
+sky_material = SubResource("ProceduralSkyMaterial_overcast")
+
+[sub_resource type="Environment" id="Environment_ruins"]
+background_mode = 2
+sky = SubResource("Sky_industrial")
+ambient_light_source = 3
+ambient_light_color = Color(0.46, 0.44, 0.40, 1)
+ambient_light_energy = 0.62
+tonemap_mode = 3
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 1.8
+ssao_intensity = 1.35
+glow_enabled = true
+glow_intensity = 0.45
+glow_strength = 0.65
+glow_bloom = 0.08
+fog_enabled = true
+fog_light_color = Color(0.48, 0.43, 0.36, 1)
+fog_sun_scatter = 0.25
+fog_density = 0.0055
+fog_aerial_perspective = 0.42
+fog_sky_affect = 0.55
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_mud"]
+resource_name = "mat_env_mud"
+render_priority = 0
+shader = ExtResource("6_concrete_shader")
+shader_parameter/concrete_color = Color(0.29, 0.26, 0.21, 1)
+shader_parameter/stain_color = Color(0.17, 0.15, 0.12, 1)
+shader_parameter/crack_color = Color(0.11, 0.10, 0.08, 1)
+shader_parameter/mud_edge_color = Color(0.23, 0.18, 0.12, 1)
+shader_parameter/world_scale = 0.22
+shader_parameter/grime_strength = 0.55
+shader_parameter/crack_strength = 0.25
+shader_parameter/mud_height = 0.35
+shader_parameter/mud_strength = 0.72
+shader_parameter/base_roughness = 0.96
+shader_parameter/tex_scale = 0.16
+shader_parameter/tex_blend = 0.85
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_asphalt"]
+resource_name = "mat_env_asphalt"
+render_priority = 0
+shader = ExtResource("6_concrete_shader")
+shader_parameter/concrete_color = Color(0.24, 0.24, 0.23, 1)
+shader_parameter/stain_color = Color(0.13, 0.13, 0.12, 1)
+shader_parameter/crack_color = Color(0.08, 0.08, 0.08, 1)
+shader_parameter/mud_edge_color = Color(0.24, 0.19, 0.13, 1)
+shader_parameter/world_scale = 0.3
+shader_parameter/grime_strength = 0.48
+shader_parameter/crack_strength = 0.58
+shader_parameter/mud_height = 0.25
+shader_parameter/mud_strength = 0.45
+shader_parameter/base_roughness = 0.92
+shader_parameter/tex_scale = 0.22
+shader_parameter/tex_blend = 0.85
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_concrete"]
+resource_name = "mat_env_concrete"
+render_priority = 0
+shader = ExtResource("6_concrete_shader")
+shader_parameter/concrete_color = Color(0.46, 0.45, 0.41, 1)
+shader_parameter/stain_color = Color(0.22, 0.21, 0.19, 1)
+shader_parameter/crack_color = Color(0.13, 0.12, 0.11, 1)
+shader_parameter/mud_edge_color = Color(0.25, 0.19, 0.13, 1)
+shader_parameter/world_scale = 0.35
+shader_parameter/grime_strength = 0.45
+shader_parameter/crack_strength = 0.55
+shader_parameter/mud_height = 0.7
+shader_parameter/mud_strength = 0.62
+shader_parameter/base_roughness = 0.9
+shader_parameter/tex_scale = 0.2
+shader_parameter/tex_blend = 0.85
+
+[sub_resource type="ShaderMaterial" id="StandardMaterial3D_concrete_dark"]
+resource_name = "mat_env_concrete_dark"
+render_priority = 0
+shader = ExtResource("6_concrete_shader")
+shader_parameter/concrete_color = Color(0.35, 0.34, 0.32, 1)
+shader_parameter/stain_color = Color(0.18, 0.18, 0.16, 1)
+shader_parameter/crack_color = Color(0.1, 0.1, 0.09, 1)
+shader_parameter/mud_edge_color = Color(0.24, 0.18, 0.12, 1)
+shader_parameter/world_scale = 0.32
+shader_parameter/grime_strength = 0.52
+shader_parameter/crack_strength = 0.6
+shader_parameter/mud_height = 0.8
+shader_parameter/mud_strength = 0.65
+shader_parameter/base_roughness = 0.92
+shader_parameter/tex_scale = 0.18
+shader_parameter/tex_blend = 0.85
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_olive"]
+resource_name = "mat_env_container_olive"
+albedo_color = Color(0.56, 0.64, 0.46, 1)
+roughness = 0.78
+metallic = 0.22
+uv1_scale = Vector3(0.32, 0.32, 0.32)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rust"]
+resource_name = "mat_env_container_rust"
+albedo_color = Color(0.84, 0.68, 0.58, 1)
+roughness = 0.82
+metallic = 0.28
+uv1_scale = Vector3(0.32, 0.32, 0.32)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steel"]
+resource_name = "mat_env_steel"
+albedo_color = Color(0.68, 0.70, 0.72, 1)
+roughness = 0.64
+metallic = 0.55
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sandbag"]
+resource_name = "mat_env_sandbag"
+albedo_color = Color(0.82, 0.76, 0.64, 1)
+roughness = 0.95
+uv1_scale = Vector3(0.55, 0.55, 0.55)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(90, 2, 220)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("StandardMaterial3D_mud")
+size = Vector3(90, 2, 220)
+
+[sub_resource type="BoxMesh" id="BoxMesh_main_road"]
+material = SubResource("StandardMaterial3D_asphalt")
+size = Vector3(14, 0.03, 180)
+
+[sub_resource type="BoxMesh" id="BoxMesh_flank_road"]
+material = SubResource("StandardMaterial3D_asphalt")
+size = Vector3(8, 0.03, 152)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plaza_pad"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(30, 0.03, 30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_depot_pad"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(26, 0.03, 24)
+
+[sub_resource type="BoxMesh" id="BoxMesh_base_pad"]
+material = SubResource("StandardMaterial3D_asphalt")
+size = Vector3(72, 0.03, 34)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_x"]
+size = Vector3(94, 6, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_perimeter_x"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(94, 6, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_z"]
+size = Vector3(2, 6, 220)
+
+[sub_resource type="BoxMesh" id="BoxMesh_perimeter_z"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(2, 6, 220)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_blast_outer"]
+size = Vector3(8, 5.5, 2.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blast_outer"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(8, 5.5, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_blast_mid"]
+size = Vector3(18, 5.5, 2.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blast_mid"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(18, 5.5, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_divider_long"]
+size = Vector3(5, 8, 18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_divider_long"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(5, 8, 18)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_divider_mid"]
+size = Vector3(5, 8, 16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_divider_mid"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(5, 8, 16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ruin_large"]
+size = Vector3(8, 9, 18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ruin_large"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(8, 9, 18)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ruin_mid"]
+size = Vector3(7, 9, 16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ruin_mid"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(7, 9, 16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ruin_block"]
+size = Vector3(6, 6, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ruin_block"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(6, 6, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_alley_wall"]
+size = Vector3(8, 4.4, 1.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_alley_wall"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(8, 4.4, 1.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_container"]
+size = Vector3(3.2, 3.0, 8.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_container_rust"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(3.2, 3.0, 8.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_container_olive"]
+material = SubResource("StandardMaterial3D_olive")
+size = Vector3(3.2, 3.0, 8.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sandbag"]
+size = Vector3(8, 1.8, 1.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sandbag"]
+material = SubResource("StandardMaterial3D_sandbag")
+size = Vector3(8, 1.8, 1.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_overpass_deck"]
+size = Vector3(14, 0.8, 32)
+
+[sub_resource type="BoxMesh" id="BoxMesh_overpass_deck"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(14, 0.8, 32)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_overpass_ramp"]
+size = Vector3(12, 0.8, 16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_overpass_ramp"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(12, 0.8, 16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_steel_pillar"]
+size = Vector3(1.4, 2.7, 1.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_steel_pillar"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(1.4, 2.7, 1.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_parapet"]
+size = Vector3(1.0, 1.1, 10.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_parapet"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(1.0, 1.1, 10.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_beam"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(14.5, 0.8, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_post"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.8, 6.4, 0.8)
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_industrial"]
+geometry_parsed_geometry_type = 1
+cell_size = 0.5
+cell_height = 0.25
+agent_height = 3.0
+agent_radius = 1.4
+agent_max_climb = 0.6
+agent_max_slope = 35.0
+
+[node name="IndustrialRuinsMap" type="Node3D"]
+script = ExtResource("1_map_script")
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_industrial")
+
+[node name="TacticalNavGraph" type="Node" parent="."]
+script = ExtResource("5_nav_graph")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_ruins")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, -0.32899, 0.470108, 0, 0.819152, 0.573576, -0.573576, -0.469846, 0.67101, 0, 48, 0)
+light_color = Color(0.95, 0.81, 0.66, 1)
+light_energy = 1.28
+shadow_enabled = true
+shadow_blur = 1.4
+
+[node name="FillLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.766044, 0.321394, -0.55667, 0, 0.866025, 0.5, 0.642788, 0.383022, -0.663414, 0, 36, 0)
+light_color = Color(0.54, 0.62, 0.72, 1)
+light_energy = 0.32
+shadow_enabled = false
+
+[node name="Anchors" type="Node3D" parent="."]
+
+[node name="FriendlyBaseSpawn" type="Marker3D" parent="Anchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 86)
+
+[node name="EnemyBaseSpawn" type="Marker3D" parent="Anchors"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, -86)
+
+[node name="FriendlyCoreAnchor" type="Marker3D" parent="Anchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+
+[node name="EnemyCoreAnchor" type="Marker3D" parent="Anchors"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -98)
+
+[node name="PlantAAnchor" type="Marker3D" parent="Anchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 44)
+
+[node name="PlantBAnchor" type="Marker3D" parent="Anchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="PlantCAnchor" type="Marker3D" parent="Anchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -44)
+
+[node name="SupplyZones" type="Node3D" parent="."]
+
+[node name="FriendlySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 90)
+team_id = 0
+
+[node name="EnemySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -90)
+team_id = 1
+
+[node name="RelayPlants" type="Node3D" parent="."]
+
+[node name="RelayPlantA" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 44)
+plant_id = "A"
+
+[node name="RelayPlantB" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+plant_id = "B"
+
+[node name="RelayPlantC" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -44)
+plant_id = "C"
+
+[node name="BaseCores" type="Node3D" parent="."]
+
+[node name="FriendlyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+team_id = 0
+
+[node name="EnemyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -98)
+team_id = 1
+
+[node name="DefenseTurrets" type="Node3D" parent="."]
+
+[node name="FriendlyPlantATurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, 56)
+team_id = 0
+turret_tier = "autocannon"
+
+[node name="FriendlyPlantATurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 56)
+team_id = 0
+turret_tier = "autocannon"
+
+[node name="FriendlyGateTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 74)
+team_id = 0
+turret_tier = "heavy_mg"
+
+[node name="FriendlyGateTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 74)
+team_id = 0
+turret_tier = "heavy_mg"
+
+[node name="FriendlyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 96)
+team_id = 0
+turret_tier = "heavy_cannon"
+
+[node name="FriendlyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 96)
+team_id = 0
+turret_tier = "heavy_cannon"
+
+[node name="EnemyPlantCTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -16, 0, -56)
+team_id = 1
+turret_tier = "autocannon"
+
+[node name="EnemyPlantCTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18, 0, -56)
+team_id = 1
+turret_tier = "autocannon"
+
+[node name="EnemyGateTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -12, 0, -74)
+team_id = 1
+turret_tier = "heavy_mg"
+
+[node name="EnemyGateTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 0, -74)
+team_id = 1
+turret_tier = "heavy_mg"
+
+[node name="EnemyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -14, 0, -96)
+team_id = 1
+turret_tier = "heavy_cannon"
+
+[node name="EnemyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 0, -96)
+team_id = 1
+turret_tier = "heavy_cannon"
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="RoadMarkings" type="Node3D" parent="."]
+
+[node name="WestRoad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.015, 0)
+mesh = SubResource("BoxMesh_flank_road")
+
+[node name="CenterRoad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+mesh = SubResource("BoxMesh_main_road")
+
+[node name="EastRoad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 0.015, 0)
+mesh = SubResource("BoxMesh_flank_road")
+
+[node name="PlantADepotPad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.02, 44)
+mesh = SubResource("BoxMesh_depot_pad")
+
+[node name="CenterPlazaPad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+mesh = SubResource("BoxMesh_plaza_pad")
+
+[node name="PlantCDepotPad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.02, -44)
+mesh = SubResource("BoxMesh_depot_pad")
+
+[node name="FriendlyBasePad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 90)
+mesh = SubResource("BoxMesh_base_pad")
+
+[node name="EnemyBasePad" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, -90)
+mesh = SubResource("BoxMesh_base_pad")
+
+[node name="Perimeter" type="Node3D" parent="."]
+
+[node name="WallNorth" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -111)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallNorth"]
+shape = SubResource("BoxShape3D_perimeter_x")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallNorth"]
+mesh = SubResource("BoxMesh_perimeter_x")
+
+[node name="WallSouth" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 111)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallSouth"]
+shape = SubResource("BoxShape3D_perimeter_x")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallSouth"]
+mesh = SubResource("BoxMesh_perimeter_x")
+
+[node name="WallEast" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 3, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallEast"]
+shape = SubResource("BoxShape3D_perimeter_z")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallEast"]
+mesh = SubResource("BoxMesh_perimeter_z")
+
+[node name="WallWest" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 3, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallWest"]
+shape = SubResource("BoxShape3D_perimeter_z")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallWest"]
+mesh = SubResource("BoxMesh_perimeter_z")
+
+[node name="Bases" type="Node3D" parent="."]
+
+[node name="FriendlyBlastWestOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 2.75, 70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastWestOuter"]
+shape = SubResource("BoxShape3D_blast_outer")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyBlastWestOuter"]
+mesh = SubResource("BoxMesh_blast_outer")
+
+[node name="FriendlyBlastWestMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 2.75, 70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastWestMid"]
+shape = SubResource("BoxShape3D_blast_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyBlastWestMid"]
+mesh = SubResource("BoxMesh_blast_mid")
+
+[node name="FriendlyBlastEastMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2.75, 70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastEastMid"]
+shape = SubResource("BoxShape3D_blast_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyBlastEastMid"]
+mesh = SubResource("BoxMesh_blast_mid")
+
+[node name="FriendlyBlastEastOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 2.75, 70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastEastOuter"]
+shape = SubResource("BoxShape3D_blast_outer")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyBlastEastOuter"]
+mesh = SubResource("BoxMesh_blast_outer")
+
+[node name="FriendlyCoreBunkerLeft" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, 98)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreBunkerLeft"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreBunkerLeft"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="FriendlyCoreBunkerRight" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, 98)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreBunkerRight"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreBunkerRight"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="EnemyBlastWestOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 2.75, -70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastWestOuter"]
+shape = SubResource("BoxShape3D_blast_outer")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyBlastWestOuter"]
+mesh = SubResource("BoxMesh_blast_outer")
+
+[node name="EnemyBlastWestMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 2.75, -70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastWestMid"]
+shape = SubResource("BoxShape3D_blast_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyBlastWestMid"]
+mesh = SubResource("BoxMesh_blast_mid")
+
+[node name="EnemyBlastEastMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2.75, -70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastEastMid"]
+shape = SubResource("BoxShape3D_blast_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyBlastEastMid"]
+mesh = SubResource("BoxMesh_blast_mid")
+
+[node name="EnemyBlastEastOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 2.75, -70)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastEastOuter"]
+shape = SubResource("BoxShape3D_blast_outer")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyBlastEastOuter"]
+mesh = SubResource("BoxMesh_blast_outer")
+
+[node name="EnemyCoreBunkerLeft" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, -98)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreBunkerLeft"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreBunkerLeft"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="EnemyCoreBunkerRight" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -98)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreBunkerRight"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreBunkerRight"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="LaneDividers" type="Node3D" parent="."]
+
+[node name="DividerWC_North" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, -36)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_North"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_North"]
+mesh = SubResource("BoxMesh_divider_long")
+
+[node name="DividerWC_Center" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_Center"]
+shape = SubResource("BoxShape3D_divider_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_Center"]
+mesh = SubResource("BoxMesh_divider_mid")
+
+[node name="DividerWC_South" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, 36)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_South"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_South"]
+mesh = SubResource("BoxMesh_divider_long")
+
+[node name="DividerCE_North" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, -36)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_North"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_North"]
+mesh = SubResource("BoxMesh_divider_long")
+
+[node name="DividerCE_Center" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_Center"]
+shape = SubResource("BoxShape3D_divider_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_Center"]
+mesh = SubResource("BoxMesh_divider_mid")
+
+[node name="DividerCE_South" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, 36)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_South"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_South"]
+mesh = SubResource("BoxMesh_divider_long")
+
+[node name="WestLane" type="Node3D" parent="."]
+
+[node name="RuinOuterNorth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 4.5, -40)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterNorth"]
+shape = SubResource("BoxShape3D_ruin_large")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/RuinOuterNorth"]
+mesh = SubResource("BoxMesh_ruin_large")
+
+[node name="RuinOuterMid" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40.5, 4.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterMid"]
+shape = SubResource("BoxShape3D_ruin_mid")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/RuinOuterMid"]
+mesh = SubResource("BoxMesh_ruin_mid")
+
+[node name="RuinOuterSouth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 4.5, 40)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterSouth"]
+shape = SubResource("BoxShape3D_ruin_large")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/RuinOuterSouth"]
+mesh = SubResource("BoxMesh_ruin_large")
+
+[node name="AlleyWallNorthWest" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33, 2.2, -16)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallNorthWest"]
+shape = SubResource("BoxShape3D_alley_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyWallNorthWest"]
+mesh = SubResource("BoxMesh_alley_wall")
+
+[node name="AlleyWallSouthEast" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29, 2.2, 16)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallSouthEast"]
+shape = SubResource("BoxShape3D_alley_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyWallSouthEast"]
+mesh = SubResource("BoxMesh_alley_wall")
+
+[node name="AlleyBlockNorth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 3, -58)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyBlockNorth"]
+shape = SubResource("BoxShape3D_ruin_block")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyBlockNorth"]
+mesh = SubResource("BoxMesh_ruin_block")
+
+[node name="AlleyBlockSouth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 3, 58)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyBlockSouth"]
+shape = SubResource("BoxShape3D_ruin_block")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyBlockSouth"]
+mesh = SubResource("BoxMesh_ruin_block")
+
+[node name="CenterLane" type="Node3D" parent="."]
+
+[node name="ContainerNW" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -11, 1.5, -14)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerNW"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerNW"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="ContainerNE" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 11, 1.5, -14)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerNE"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerNE"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="ContainerSW" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, -11, 1.5, 14)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerSW"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerSW"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="ContainerSE" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 11, 1.5, 14)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerSE"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerSE"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="ContainerFarNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 1.5, -42)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerFarNorth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerFarNorth"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="ContainerFarSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8, 1.5, 42)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerFarSouth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerFarSouth"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="SandbagNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -18)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagNorth"]
+shape = SubResource("BoxShape3D_sandbag")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagNorth"]
+mesh = SubResource("BoxMesh_sandbag")
+
+[node name="SandbagSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 18)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagSouth"]
+shape = SubResource("BoxShape3D_sandbag")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagSouth"]
+mesh = SubResource("BoxMesh_sandbag")
+
+[node name="SandbagWest" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.9, 32)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagWest"]
+shape = SubResource("BoxShape3D_sandbag")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagWest"]
+mesh = SubResource("BoxMesh_sandbag")
+
+[node name="SandbagEast" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.9, -32)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagEast"]
+shape = SubResource("BoxShape3D_sandbag")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagEast"]
+mesh = SubResource("BoxMesh_sandbag")
+
+[node name="EastLane" type="Node3D" parent="."]
+
+[node name="OverpassDeck" type="StaticBody3D" parent="EastLane" groups=["overpass_deck"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/OverpassDeck"]
+shape = SubResource("BoxShape3D_overpass_deck")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/OverpassDeck"]
+mesh = SubResource("BoxMesh_overpass_deck")
+
+[node name="RampSouth" type="StaticBody3D" parent="EastLane" groups=["ramps"]]
+transform = Transform3D(1, 0, 0, 0, 0.970296, -0.241922, 0, 0.241922, 0.970296, 32, 1.1765, 23.6656)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/RampSouth"]
+shape = SubResource("BoxShape3D_overpass_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/RampSouth"]
+mesh = SubResource("BoxMesh_overpass_ramp")
+
+[node name="RampNorth" type="StaticBody3D" parent="EastLane" groups=["ramps"]]
+transform = Transform3D(1, 0, 0, 0, 0.970296, 0.241922, 0, -0.241922, 0.970296, 32, 1.1765, -23.6656)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/RampNorth"]
+shape = SubResource("BoxShape3D_overpass_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/RampNorth"]
+mesh = SubResource("BoxMesh_overpass_ramp")
+
+[node name="PillarNW" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, -13)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarNW"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarNW"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="PillarNE" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, -13)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarNE"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarNE"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="PillarMidW" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarMidW"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarMidW"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="PillarMidE" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarMidE"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarMidE"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="PillarSW" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, 13)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarSW"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarSW"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="PillarSE" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, 13)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarSE"]
+shape = SubResource("BoxShape3D_steel_pillar")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/PillarSE"]
+mesh = SubResource("BoxMesh_steel_pillar")
+
+[node name="ParapetWestNorth" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.05, -10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetWestNorth"]
+shape = SubResource("BoxShape3D_parapet")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/ParapetWestNorth"]
+mesh = SubResource("BoxMesh_parapet")
+
+[node name="ParapetWestSouth" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.05, 10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetWestSouth"]
+shape = SubResource("BoxShape3D_parapet")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/ParapetWestSouth"]
+mesh = SubResource("BoxMesh_parapet")
+
+[node name="ParapetEastNorth" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.5, 4.05, -10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetEastNorth"]
+shape = SubResource("BoxShape3D_parapet")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/ParapetEastNorth"]
+mesh = SubResource("BoxMesh_parapet")
+
+[node name="ParapetEastSouth" type="StaticBody3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.5, 4.05, 10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetEastSouth"]
+shape = SubResource("BoxShape3D_parapet")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/ParapetEastSouth"]
+mesh = SubResource("BoxMesh_parapet")
+
+[node name="GantryArchNorth" type="Node3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.5, -15)
+
+[node name="Beam" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+mesh = SubResource("BoxMesh_gantry_beam")
+
+[node name="PostW" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 3.2, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="PostE" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.2, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="GantryArchSouth" type="Node3D" parent="EastLane"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.5, 15)
+
+[node name="Beam" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
+mesh = SubResource("BoxMesh_gantry_beam")
+
+[node name="PostW" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 3.2, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="PostE" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.2, 0)
+mesh = SubResource("BoxMesh_gantry_post")
+
+[node name="EastApproachCoverNorth" type="StaticBody3D" parent="EastLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 35, 1.5, -52)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/EastApproachCoverNorth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/EastApproachCoverNorth"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="EastApproachCoverSouth" type="StaticBody3D" parent="EastLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 35, 1.5, 52)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/EastApproachCoverSouth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="EastLane/EastApproachCoverSouth"]
+mesh = SubResource("BoxMesh_container_olive")

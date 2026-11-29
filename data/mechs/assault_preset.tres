@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MechPresetData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MechPresetData.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+role_id = "assault"
+display_name = "突撃 (Assault)"
+chassis_type = "biped"
+mech_scene_path = "res://scenes/mechs/BipedRollerMech.tscn"
+max_torso_hp = 320.0
+max_legs_hp = 200.0
+max_arms_hp = 180.0
+move_speed = 14.0
+turn_speed = 6.5
+primary_weapon_paths = Array[String](["res://data/weapons/heavy_mg.tres", "res://data/weapons/auto_cannon.tres"])
+default_weapon_path = "res://data/weapons/heavy_mg.tres"
+support_equipment = Array[String]([])

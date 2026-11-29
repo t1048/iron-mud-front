@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_black_smoke"]
+transparency = 1
+albedo_color = Color(0.12, 0.11, 0.1, 0.72)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_black_smoke"]
+material = SubResource("StandardMaterial3D_black_smoke")
+size = Vector3(0.38, 0.38, 0.38)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_white_smoke"]
+transparency = 1
+albedo_color = Color(0.76, 0.78, 0.76, 0.58)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_white_smoke"]
+material = SubResource("StandardMaterial3D_white_smoke")
+size = Vector3(0.3, 0.3, 0.3)
+
+[node name="DamageSmokeVFX" type="Node3D"]
+
+[node name="BlackSmokeParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 24
+lifetime = 1.25
+randomness = 0.3
+local_coords = false
+mesh = SubResource("BoxMesh_black_smoke")
+emission_shape = 3
+emission_box_extents = Vector3(0.32, 0.18, 0.32)
+direction = Vector3(0, 1, 0)
+spread = 28.0
+gravity = Vector3(0, 0.9, 0)
+initial_velocity_min = 1.2
+initial_velocity_max = 2.6
+damping_min = 0.5
+damping_max = 1.2
+scale_amount_min = 0.75
+scale_amount_max = 1.85
+
+[node name="WhiteSmokeParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 20
+lifetime = 1.0
+randomness = 0.25
+local_coords = false
+mesh = SubResource("BoxMesh_white_smoke")
+emission_shape = 3
+emission_box_extents = Vector3(0.28, 0.16, 0.28)
+direction = Vector3(0, 1, 0)
+spread = 35.0
+gravity = Vector3(0, 1.1, 0)
+initial_velocity_min = 1.0
+initial_velocity_max = 2.2
+damping_min = 0.6
+damping_max = 1.4
+scale_amount_min = 0.6
+scale_amount_max = 1.45

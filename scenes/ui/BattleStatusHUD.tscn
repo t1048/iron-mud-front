@@ -1,0 +1,352 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/BattleStatusHUD.gd" id="1_battle_status"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.78)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.88)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
+bg_color = Color(0.11, 0.12, 0.1, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.41, 0.32, 0.8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ally_fill"]
+bg_color = Color(0.36, 0.72, 0.66, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ally_core_fill"]
+bg_color = Color(0.44, 0.82, 0.56, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_enemy_fill"]
+bg_color = Color(0.88, 0.3, 0.22, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_enemy_core_fill"]
+bg_color = Color(0.92, 0.42, 0.2, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_plant_bg"]
+bg_color = Color(0.14, 0.15, 0.13, 0.88)
+border_width_left = 2
+border_width_top = 1
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.52, 0.48, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_plant_bar_fill"]
+bg_color = Color(0.5, 0.52, 0.48, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_core_alert"]
+bg_color = Color(0.52, 0.06, 0.05, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.98, 0.24, 0.16, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="BattleStatusHUD" type="Control"]
+custom_minimum_size = Vector2(600, 78)
+layout_mode = 3
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 8.0
+offset_right = 300.0
+offset_bottom = 86.0
+grow_horizontal = 2
+mouse_filter = 2
+script = ExtResource("1_battle_status")
+
+[node name="Panel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="MainHBox" type="HBoxContainer" parent="Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 6.0
+offset_right = -10.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="FriendlyVBox" type="VBoxContainer" parent="Panel/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="GaugeHeader" type="HBoxContainer" parent="Panel/MainHBox/FriendlyVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="TeamLabel" type="Label" parent="Panel/MainHBox/FriendlyVBox/GaugeHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.36, 0.72, 0.66, 1)
+theme_override_font_sizes/font_size = 11
+text = "ALLY // 自軍戦力"
+
+[node name="FriendlyGaugeLabel" type="Label" parent="Panel/MainHBox/FriendlyVBox/GaugeHeader"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "1000"
+horizontal_alignment = 2
+
+[node name="FriendlyGaugeBar" type="ProgressBar" parent="Panel/MainHBox/FriendlyVBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_ally_fill")
+max_value = 1.0
+value = 1.0
+fill_mode = 1
+show_percentage = false
+
+[node name="CoreRow" type="HBoxContainer" parent="Panel/MainHBox/FriendlyVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="FriendlyCoreLabel" type="Label" parent="Panel/MainHBox/FriendlyVBox/CoreRow"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "CORE 100%"
+
+[node name="FriendlyCoreBar" type="ProgressBar" parent="Panel/MainHBox/FriendlyVBox/CoreRow"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_ally_core_fill")
+max_value = 1.0
+value = 1.0
+fill_mode = 1
+show_percentage = false
+
+[node name="CenterVBox" type="VBoxContainer" parent="Panel/MainHBox"]
+custom_minimum_size = Vector2(146, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="TimerLabel" type="Label" parent="Panel/MainHBox/CenterVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+text = "08:00"
+horizontal_alignment = 1
+
+[node name="PlantRow" type="HBoxContainer" parent="Panel/MainHBox/CenterVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="PlantBadgeA" type="PanelContainer" parent="Panel/MainHBox/CenterVBox/PlantRow"]
+custom_minimum_size = Vector2(40, 30)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_plant_bg")
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeA"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="PlantLabel" type="Label" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeA/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "A"
+horizontal_alignment = 1
+
+[node name="CaptureBar" type="ProgressBar" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeA/VBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_plant_bar_fill")
+max_value = 1.0
+show_percentage = false
+
+[node name="PlantBadgeB" type="PanelContainer" parent="Panel/MainHBox/CenterVBox/PlantRow"]
+custom_minimum_size = Vector2(40, 30)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_plant_bg")
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeB"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="PlantLabel" type="Label" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeB/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "B"
+horizontal_alignment = 1
+
+[node name="CaptureBar" type="ProgressBar" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeB/VBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_plant_bar_fill")
+max_value = 1.0
+show_percentage = false
+
+[node name="PlantBadgeC" type="PanelContainer" parent="Panel/MainHBox/CenterVBox/PlantRow"]
+custom_minimum_size = Vector2(40, 30)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_plant_bg")
+
+[node name="VBox" type="VBoxContainer" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeC"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="PlantLabel" type="Label" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeC/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "C"
+horizontal_alignment = 1
+
+[node name="CaptureBar" type="ProgressBar" parent="Panel/MainHBox/CenterVBox/PlantRow/PlantBadgeC/VBox"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_plant_bar_fill")
+max_value = 1.0
+show_percentage = false
+
+[node name="EnemyVBox" type="VBoxContainer" parent="Panel/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="GaugeHeader" type="HBoxContainer" parent="Panel/MainHBox/EnemyVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="EnemyGaugeLabel" type="Label" parent="Panel/MainHBox/EnemyVBox/GaugeHeader"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "1000"
+
+[node name="TeamLabel" type="Label" parent="Panel/MainHBox/EnemyVBox/GaugeHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.3, 0.22, 1)
+theme_override_font_sizes/font_size = 11
+text = "敵軍戦力 // ENEMY"
+horizontal_alignment = 2
+
+[node name="EnemyGaugeBar" type="ProgressBar" parent="Panel/MainHBox/EnemyVBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_enemy_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="CoreRow" type="HBoxContainer" parent="Panel/MainHBox/EnemyVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="EnemyCoreBar" type="ProgressBar" parent="Panel/MainHBox/EnemyVBox/CoreRow"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_enemy_core_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="EnemyCoreLabel" type="Label" parent="Panel/MainHBox/EnemyVBox/CoreRow"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "CORE 100%"
+horizontal_alignment = 2
+
+[node name="CoreAlertBanner" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -240.0
+offset_top = 84.0
+offset_right = 240.0
+offset_bottom = 114.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_core_alert")
+
+[node name="CoreAlertLabel" type="Label" parent="CoreAlertBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "WARNING: BASE CORE UNDER ATTACK!"
+horizontal_alignment = 1
+vertical_alignment = 1

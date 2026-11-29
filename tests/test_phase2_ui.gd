@@ -1,0 +1,200 @@
+extends RefCounted
+
+const LOADOUT_UI_SCENE_PATH := "res://scenes/ui/LoadoutSelectUI.tscn"
+const PART_WIDGET_SCENE_PATH := "res://scenes/ui/PartStatusWidget.tscn"
+
+
+func test_loadout_select_ui_instantiates_switches_and_deploys(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(LOADOUT_UI_SCENE_PATH) as PackedScene
+	check.call(packed != null, "LoadoutSelectUI.tscn loads")
+	if packed == null:
+		return
+
+	var ui := packed.instantiate() as LoadoutSelectUI
+	check.call(ui != null, "LoadoutSelectUI instantiates as LoadoutSelectUI")
+	if ui == null:
+		return
+
+	tree.root.add_child(ui)
+	await tree.process_frame
+
+	check.call(ui.get_presets_count() == 3, "Default presets contain 3 roles (assault, heavy, support)")
+
+	ui.open_menu("heavy")
+	check.call(ui.is_menu_open(), "open_menu makes LoadoutSelectUI visible")
+	check.call(ui.get_selected_role_id() == "heavy", "open_menu('heavy') selects heavy role")
+	check.call(ui.get_selected_weapon_id() == "smoothbore_cannon", "Heavy role defaults to smoothbore_cannon")
+
+	ui.select_role("support")
+	check.call(ui.get_selected_role_id() == "support", "select_role('support') updates selected role")
+	check.call(ui.get_selected_weapon_id() == "smg", "Support role defaults to smg")
+
+	ui.select_weapon("heavy_mg")
+	check.call(ui.get_selected_weapon_id() == "heavy_mg", "select_weapon('heavy_mg') updates selected weapon")
+
+	var emitted: Array = []
+	ui.deploy_requested.connect(func(role_id: String, weapon_id: String) -> void:
+		emitted.append({"role_id": role_id, "weapon_id": weapon_id})
+	)
+
+	ui.request_deploy()
+	check.call(emitted.size() == 1, "request_deploy emits deploy_requested once")
+	if emitted.size() == 1:
+		var payload: Dictionary = emitted[0]
+		check.call(str(payload.get("role_id", "")) == "support", "deploy_requested role_id matches 'support'")
+		check.call(str(payload.get("weapon_id", "")) == "heavy_mg", "deploy_requested weapon_id matches 'heavy_mg'")
+	check.call(not ui.is_menu_open(), "request_deploy closes menu overlay")
+
+	ui.open_menu("assault")
+	var closed_flags: Array = []
+	ui.menu_closed.connect(func() -> void:
+		closed_flags.append(true)
+	)
+	ui.close_menu()
+	check.call(not ui.is_menu_open(), "close_menu hides LoadoutSelectUI")
+	check.call(closed_flags.size() == 1, "close_menu emits menu_closed")
+
+	ui.queue_free()
+	await tree.process_frame
+
+
+func test_loadout_select_ui_hotkeys_and_custom_presets(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(LOADOUT_UI_SCENE_PATH) as PackedScene
+	check.call(packed != null, "LoadoutSelectUI.tscn loads for hotkey test")
+	if packed == null:
+		return
+
+	var ui := packed.instantiate() as LoadoutSelectUI
+	tree.root.add_child(ui)
+	await tree.process_frame
+
+	var custom_presets: Array = [
+		{
+			"role_id": "assault",
+			"display_name": "突撃 (TEST)",
+			"default_weapon_id": "heavy_mg",
+			"weapons": [
+				{"weapon_id": "heavy_mg", "display_name": "Heavy MG"},
+				{"weapon_id": "auto_cannon", "display_name": "Auto Cannon"},
+			],
+		},
+		{
+			"role_id": "heavy",
+			"display_name": "重火力 (TEST)",
+			"default_weapon_id": "smoothbore_cannon",
+			"weapons": [
+				{"weapon_id": "smoothbore_cannon", "display_name": "Smoothbore"},
+			],
+		},
+		{
+			"role_id": "support",
+			"display_name": "支援 (TEST)",
+			"default_weapon_id": "smg",
+			"weapons": [
+				{"weapon_id": "smg", "display_name": "SMG"},
+			],
+		},
+	]
+	ui.set_presets(custom_presets)
+	ui.open_menu("assault")
+	check.call(ui.get_selected_role_id() == "assault", "set_presets keeps assault selected")
+
+	var emitted: Array = []
+	ui.deploy_requested.connect(func(role_id: String, weapon_id: String) -> void:
+		emitted.append({"role_id": role_id, "weapon_id": weapon_id})
+	)
+
+	var key_2 := InputEventKey.new()
+	key_2.keycode = KEY_2
+	key_2.pressed = true
+	ui._unhandled_input(key_2)
+	check.call(ui.get_selected_role_id() == "heavy", "Hotkey 2 switches to heavy preset")
+
+	var key_3 := InputEventKey.new()
+	key_3.keycode = KEY_3
+	key_3.pressed = true
+	ui._unhandled_input(key_3)
+	check.call(ui.get_selected_role_id() == "support", "Hotkey 3 switches to support preset")
+
+	var key_enter := InputEventKey.new()
+	key_enter.keycode = KEY_ENTER
+	key_enter.pressed = true
+	ui._unhandled_input(key_enter)
+	check.call(emitted.size() == 1, "Enter hotkey triggers deploy_requested")
+	if emitted.size() == 1:
+		var payload: Dictionary = emitted[0]
+		check.call(str(payload.get("role_id", "")) == "support", "Enter deploys selected support role")
+		check.call(str(payload.get("weapon_id", "")) == "smg", "Enter deploys default smg weapon")
+
+	ui.open_menu("assault")
+	var key_esc := InputEventKey.new()
+	key_esc.keycode = KEY_ESCAPE
+	key_esc.pressed = true
+	ui._unhandled_input(key_esc)
+	check.call(not ui.is_menu_open(), "Escape hotkey closes menu")
+
+	ui.queue_free()
+	await tree.process_frame
+
+
+func test_part_status_widget_instantiates_and_updates_states(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(PART_WIDGET_SCENE_PATH) as PackedScene
+	check.call(packed != null, "PartStatusWidget.tscn loads")
+	if packed == null:
+		return
+
+	var widget := packed.instantiate() as PartStatusWidget
+	check.call(widget != null, "PartStatusWidget instantiates as PartStatusWidget")
+	if widget == null:
+		return
+
+	tree.root.add_child(widget)
+	await tree.process_frame
+
+	# Healthy state
+	widget.update_part_status("torso", 300.0, 300.0, false)
+	check.call(is_equal_approx(widget.get_part_ratio("torso"), 1.0), "Torso ratio is 1.0 at full HP")
+	check.call(not widget.is_part_broken("torso"), "Torso is not broken at full HP")
+
+	# Damaged (amber) state
+	widget.update_part_status("legs", 90.0, 180.0, false)
+	check.call(is_equal_approx(widget.get_part_ratio("legs"), 0.5), "Legs ratio is 0.5 at half HP")
+	check.call(not widget.is_part_broken("legs"), "Legs is not broken at half HP")
+
+	# Broken (red warning) state
+	widget.update_part_status("arms", 0.0, 160.0, true)
+	check.call(is_equal_approx(widget.get_part_ratio("arms"), 0.0), "Arms ratio is 0.0 when broken")
+	check.call(widget.is_part_broken("arms"), "Arms is marked broken")
+
+	var arms_value_label := widget.get_node_or_null("Panel/VBox/ArmsRow/Header/PartValueLabel") as Label
+	check.call(arms_value_label != null, "Arms PartValueLabel exists")
+	if arms_value_label != null:
+		check.call(arms_value_label.text.contains("BROKEN"), "Arms label shows BROKEN warning")
+
+	# Repaired recovery
+	widget.update_part_status("arms", 80.0, 160.0, false)
+	check.call(not widget.is_part_broken("arms"), "Arms broken flag clears after repair")
+	if arms_value_label != null:
+		check.call(arms_value_label.text == "50%", "Arms label updates to 50% after repair")
+
+	# Unknown part name ignored gracefully
+	widget.update_part_status("unknown_part", 10.0, 100.0, false)
+	check.call(is_equal_approx(widget.get_part_ratio("unknown_part"), 0.0), "Unknown part name handled safely")
+
+	# Supply / repair zone indicator
+	widget.set_supply_status("REPAIR & RESUPPLY ACTIVE", true)
+	check.call(widget.is_supply_active(), "Supply indicator reports active")
+	check.call(widget.get_supply_text() == "REPAIR & RESUPPLY ACTIVE", "Supply text stored accurately")
+	var supply_label := widget.get_node_or_null("Panel/VBox/SupplyStatusLabel") as Label
+	check.call(supply_label != null and supply_label.visible, "SupplyStatusLabel becomes visible when active")
+
+	widget.set_supply_status("", false)
+	check.call(not widget.is_supply_active(), "Supply indicator reports inactive")
+	if supply_label != null:
+		check.call(not supply_label.visible, "SupplyStatusLabel hides when inactive with empty text")
+
+	widget.queue_free()
+	await tree.process_frame

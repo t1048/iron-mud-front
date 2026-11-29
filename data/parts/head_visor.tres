@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "head_visor"
+display_name = "KG-H01 3連ターレットバイザー"
+part_type = 1
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "無骨な3連回転ターレットレンズを搭載した標準AT頭部。泥塵環境下でも高い照準信頼性を発揮。"
+model_path = "res://assets/models/at/head_visor.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.33, 0.22, 1)
+sensor_color = Color(0.95, 0.48, 0.1, 1)
+weight = 2.6
+armor_bonus = 10.0
+mobility_modifier = 1.0

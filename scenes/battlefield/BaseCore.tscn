@@ -1,0 +1,226 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battlefield/BaseCore.gd" id="1_base_core"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(4.2, 5.2, 4.2)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_hitbox"]
+height = 5.0
+radius = 2.35
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+resource_name = "mat_env_steel"
+albedo_color = Color(0.22, 0.23, 0.24, 1)
+metallic = 0.72
+roughness = 0.62
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rust"]
+resource_name = "mat_env_rust"
+albedo_color = Color(0.36, 0.24, 0.17, 1)
+metallic = 0.45
+roughness = 0.82
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_concrete"]
+resource_name = "mat_env_concrete"
+albedo_color = Color(0.34, 0.34, 0.31, 1)
+metallic = 0.08
+roughness = 0.92
+uv1_scale = Vector3(0.3, 0.3, 0.3)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hazard"]
+resource_name = "mat_env_hazard"
+albedo_color = Color(0.84, 0.62, 0.12, 1)
+roughness = 0.74
+uv1_scale = Vector3(0.6, 0.6, 0.6)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_reactor_glow"]
+albedo_color = Color(0.22, 0.72, 0.92, 1)
+roughness = 0.3
+emission_enabled = true
+emission = Color(0.22, 0.72, 0.92, 1)
+emission_energy_multiplier = 2.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_foundation"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(6.4, 0.32, 6.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hazard_trim"]
+material = SubResource("StandardMaterial3D_hazard")
+size = Vector3(5.2, 0.28, 5.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_base"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(4.6, 1.0, 4.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cap"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(4.2, 0.85, 4.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cowl"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(3.0, 0.75, 3.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rib"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(0.65, 3.8, 0.65)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_reactor"]
+material = SubResource("StandardMaterial3D_reactor_glow")
+top_radius = 1.35
+bottom_radius = 1.45
+height = 3.6
+radial_segments = 12
+
+[sub_resource type="TorusMesh" id="TorusMesh_containment_ring"]
+material = SubResource("StandardMaterial3D_armor")
+inner_radius = 1.42
+outer_radius = 1.72
+rings = 16
+ring_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_coolant_pipe"]
+material = SubResource("StandardMaterial3D_rust")
+top_radius = 0.22
+bottom_radius = 0.22
+height = 3.9
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_exhaust_stack"]
+material = SubResource("StandardMaterial3D_armor")
+top_radius = 0.26
+bottom_radius = 0.34
+height = 2.2
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_comms_mast"]
+material = SubResource("StandardMaterial3D_armor")
+top_radius = 0.06
+bottom_radius = 0.12
+height = 3.4
+radial_segments = 6
+
+[sub_resource type="BoxMesh" id="BoxMesh_armor_skirt"]
+material = SubResource("StandardMaterial3D_armor")
+size = Vector3(3.8, 0.85, 0.38)
+
+[node name="BaseCore" type="StaticBody3D"]
+script = ExtResource("1_base_core")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="CoreHitbox" type="Area3D" parent="."]
+monitoring = false
+monitorable = true
+
+[node name="HitboxShape" type="CollisionShape3D" parent="CoreHitbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+shape = SubResource("CylinderShape3D_hitbox")
+
+[node name="BasePedestal" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_base")
+
+[node name="TopCap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.9, 0)
+mesh = SubResource("BoxMesh_cap")
+
+[node name="ReactorGlowMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+mesh = SubResource("CylinderMesh_reactor")
+
+[node name="RibNE" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 2.75, 1.65)
+mesh = SubResource("BoxMesh_rib")
+
+[node name="RibNW" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 2.75, 1.65)
+mesh = SubResource("BoxMesh_rib")
+
+[node name="RibSE" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 2.75, -1.65)
+mesh = SubResource("BoxMesh_rib")
+
+[node name="RibSW" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 2.75, -1.65)
+mesh = SubResource("BoxMesh_rib")
+
+[node name="IndustrialDetails" type="Node3D" parent="."]
+
+[node name="ConcreteFoundation" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+mesh = SubResource("BoxMesh_foundation")
+
+[node name="HazardTrim" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 0)
+mesh = SubResource("BoxMesh_hazard_trim")
+
+[node name="ContainmentRingLow" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, 0)
+mesh = SubResource("TorusMesh_containment_ring")
+
+[node name="ContainmentRingMid" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 0)
+mesh = SubResource("TorusMesh_containment_ring")
+
+[node name="ContainmentRingHigh" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.65, 0)
+mesh = SubResource("TorusMesh_containment_ring")
+
+[node name="CoolantPipeN" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, -2.05)
+mesh = SubResource("CylinderMesh_coolant_pipe")
+
+[node name="CoolantPipeS" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, 2.05)
+mesh = SubResource("CylinderMesh_coolant_pipe")
+
+[node name="CoolantPipeE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.05, 2.75, 0)
+mesh = SubResource("CylinderMesh_coolant_pipe")
+
+[node name="CoolantPipeW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.05, 2.75, 0)
+mesh = SubResource("CylinderMesh_coolant_pipe")
+
+[node name="UpperCowl" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.65, 0)
+mesh = SubResource("BoxMesh_cowl")
+
+[node name="ExhaustStackW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 6.4, -0.8)
+mesh = SubResource("CylinderMesh_exhaust_stack")
+
+[node name="ExhaustStackE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.15, 6.4, -0.8)
+mesh = SubResource("CylinderMesh_exhaust_stack")
+
+[node name="CommsMast" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.6, 0.65)
+mesh = SubResource("CylinderMesh_comms_mast")
+
+[node name="ArmorSkirtN" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 0.85, -2.42)
+mesh = SubResource("BoxMesh_armor_skirt")
+
+[node name="ArmorSkirtS" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 0.906308, 0.422618, 0, -0.422618, 0.906308, 0, 0.85, 2.42)
+mesh = SubResource("BoxMesh_armor_skirt")
+
+[node name="CoreLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, 0)
+light_color = Color(0.22, 0.72, 0.92, 1)
+light_energy = 3.2
+omni_range = 18.0

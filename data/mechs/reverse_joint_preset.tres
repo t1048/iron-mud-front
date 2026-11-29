@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MechPresetData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MechPresetData.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+role_id = "recon"
+display_name = "遊撃（逆関節）"
+chassis_type = "biped_reverse"
+mech_scene_path = "res://scenes/mechs/ReverseJointBipedMech.tscn"
+max_torso_hp = 260.0
+max_legs_hp = 170.0
+max_arms_hp = 150.0
+move_speed = 16.5
+turn_speed = 8.0
+primary_weapon_paths = Array[String](["res://data/weapons/smg.tres", "res://data/weapons/heavy_mg.tres"])
+default_weapon_path = "res://data/weapons/smg.tres"
+support_equipment = Array[String]([])

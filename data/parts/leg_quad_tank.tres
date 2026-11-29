@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "leg_quad_tank"
+display_name = "VK-L09 四脚戦車脚部"
+part_type = 3
+manufacturer_id = "valkyria"
+manufacturer_name = "ヴァルキリア重機 (VALKYRIA ORDNANCE WORKS)"
+description = "接地アンカーと油圧ダンパーを備えた重装四脚プラットフォーム。大口径砲の精密射撃を支える。"
+model_path = "res://assets/models/at/leg_quad_tank.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_valkyria.png"
+base_albedo = Color(0.22, 0.24, 0.26, 1)
+weight = 28.0
+armor_bonus = 110.0
+mobility_modifier = 0.78
+waist_height = 1.46
+chassis_type = "quad"

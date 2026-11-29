@@ -1,0 +1,250 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/MatchResultUI.gd" id="1_match_result"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stats_panel"]
+bg_color = Color(0.05, 0.06, 0.04, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.39, 0.3, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rematch_normal"]
+bg_color = Color(0.24, 0.27, 0.14, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rematch_hover"]
+bg_color = Color(0.32, 0.34, 0.16, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.32, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rematch_pressed"]
+bg_color = Color(0.18, 0.2, 0.1, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="MatchResultUI" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_match_result")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.03, 0.8)
+
+[node name="CenterPanel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -210.0
+offset_right = 280.0
+offset_bottom = 210.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="Margin" type="MarginContainer" parent="CenterPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="MainVBox" type="VBoxContainer" parent="CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTag" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "戦果報告 // AFTER-ACTION DEBRIEF"
+horizontal_alignment = 1
+
+[node name="OutcomeLabel" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.82, 0.62, 1)
+theme_override_font_sizes/font_size = 42
+text = "VICTORY"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "作戦成功 // MISSION ACCOMPLISHED"
+horizontal_alignment = 1
+
+[node name="ReasonLabel" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 16
+text = "勝敗理由: 敵コア破壊"
+horizontal_alignment = 1
+
+[node name="Divider" type="HSeparator" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="StatsPanel" type="Panel" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_stats_panel")
+
+[node name="StatsMargin" type="MarginContainer" parent="CenterPanel/Margin/MainVBox/StatsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="StatsGrid" type="GridContainer" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin"]
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="AllyCoreKey" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "自軍コア耐久 (ALLY CORE)"
+
+[node name="AllyCoreValue" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.36, 0.72, 0.66, 1)
+theme_override_font_sizes/font_size = 13
+text = "2000 / 2000 (100%)"
+horizontal_alignment = 2
+
+[node name="EnemyCoreKey" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "敵軍コア耐久 (ENEMY CORE)"
+
+[node name="EnemyCoreValue" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.3, 0.22, 1)
+theme_override_font_sizes/font_size = 13
+text = "0 / 2000 (0%)"
+horizontal_alignment = 2
+
+[node name="AllyGaugeKey" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "自軍戦力ゲージ (ALLY FORCE)"
+
+[node name="AllyGaugeValue" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "820 / 1000"
+horizontal_alignment = 2
+
+[node name="EnemyGaugeKey" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "敵軍戦力ゲージ (ENEMY FORCE)"
+
+[node name="EnemyGaugeValue" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "450 / 1000"
+horizontal_alignment = 2
+
+[node name="TimeKey" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 13
+text = "残り時間 (TIME REMAINING)"
+
+[node name="TimeValue" type="Label" parent="CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "04:12"
+horizontal_alignment = 2
+
+[node name="RematchButton" type="Button" parent="CenterPanel/Margin/MainVBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_rematch_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_rematch_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_rematch_pressed")
+text = "再戦 / REMATCH [ENTER / R]"

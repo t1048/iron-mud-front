@@ -1,0 +1,370 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/LoadoutSelectUI.gd" id="1_loadout_ui"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sub_panel"]
+bg_color = Color(0.06, 0.07, 0.05, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.39, 0.3, 0.8)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deploy_normal"]
+bg_color = Color(0.24, 0.27, 0.14, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deploy_hover"]
+bg_color = Color(0.32, 0.34, 0.16, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1.0, 0.78, 0.32, 1.0)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deploy_pressed"]
+bg_color = Color(0.18, 0.2, 0.1, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 1.0)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cancel_normal"]
+bg_color = Color(0.12, 0.13, 0.1, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cancel_hover"]
+bg_color = Color(0.18, 0.19, 0.14, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.7, 0.72, 0.56, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="LoadoutSelectUI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_loadout_ui")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.03, 0.78)
+
+[node name="CenterPanel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -540.0
+offset_top = -310.0
+offset_right = 540.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="Margin" type="MarginContainer" parent="CenterPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="MainVBox" type="VBoxContainer" parent="CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderBar" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="CenterPanel/Margin/MainVBox/HeaderBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 22
+text = "AT出撃編成 // AT DEPLOYMENT LOADOUT"
+
+[node name="HotkeyHintLabel" type="Label" parent="CenterPanel/Margin/MainVBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "[1-4] AT兵科選択  |  [ENTER] AT出撃  |  [ESC] 閉じる"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="HeaderDivider" type="HSeparator" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="RoleSectionLabel" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "AT兵科選択 // AT ROLE CLASS"
+
+[node name="RoleButtons" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ContentRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="RoleInfoPanel" type="Panel" parent="CenterPanel/Margin/MainVBox/ContentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub_panel")
+
+[node name="InfoMargin" type="MarginContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="InfoVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InfoSectionLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "AT機体仕様 // AT CHASSIS BRIEFING"
+
+[node name="RoleTitleLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 18
+text = "突撃 (ASSAULT)"
+
+[node name="RoleChassisLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "脚部形式: 二足ローラー"
+
+[node name="RoleSummaryLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.78, 0.81, 0.7, 1)
+theme_override_font_sizes/font_size = 13
+text = "前線押し上げ・プラント制圧"
+autowrap_mode = 3
+
+[node name="RoleStatsLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "胴体: 300 | 脚部: 180 | 腕部: 160"
+
+[node name="RoleEquipmentLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "固有装備: なし"
+autowrap_mode = 3
+
+[node name="AssemblyPanel" type="Panel" parent="CenterPanel/Margin/MainVBox/ContentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.35
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub_panel")
+
+[node name="AssemblyMargin" type="MarginContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="AssemblyVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AssemblySectionLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin/AssemblyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "ATパーツアセンブル // AT PARTS ASSEMBLY"
+
+[node name="PartSlotList" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin/AssemblyVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="AssemblyStatsLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin/AssemblyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = "AT総重量: -- t | 装甲補正: +0 | 機動倍率: 1.00x"
+autowrap_mode = 3
+
+[node name="WeaponPanel" type="Panel" parent="CenterPanel/Margin/MainVBox/ContentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub_panel")
+
+[node name="WeaponMargin" type="MarginContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="WeaponVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WeaponSectionLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "AT主武装選択 // AT PRIMARY WEAPON"
+
+[node name="WeaponList" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="WeaponStatsLabel" type="Label" parent="CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.78, 0.66, 1)
+theme_override_font_sizes/font_size = 12
+text = "実弾主武装"
+autowrap_mode = 3
+
+[node name="SpawnRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SpawnSectionLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SpawnRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "出撃地点 // SPAWN POINT:"
+vertical_alignment = 1
+
+[node name="SpawnButtons" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SpawnRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="FooterDivider" type="HSeparator" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="FooterBar" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SelectionSummaryLabel" type="Label" parent="CenterPanel/Margin/MainVBox/FooterBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "AT出撃構成: 突撃AT (ASSAULT) // 30mm 重機関銃"
+vertical_alignment = 1
+clip_text = true
+
+[node name="CancelButton" type="Button" parent="CenterPanel/Margin/MainVBox/FooterBar"]
+custom_minimum_size = Vector2(124, 44)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_cancel_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_cancel_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_cancel_normal")
+text = "閉じる [ESC]"
+
+[node name="DeployButton" type="Button" parent="CenterPanel/Margin/MainVBox/FooterBar"]
+custom_minimum_size = Vector2(220, 44)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_deploy_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_deploy_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_deploy_pressed")
+text = "AT出撃 // DEPLOY AT [ENTER]"

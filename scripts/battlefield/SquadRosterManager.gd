@@ -1,0 +1,560 @@
+class_name SquadRosterManager
+extends Node
+
+signal ai_mech_spawned(mech: Node, team_id: int, role_id: String, callsign: String)
+signal ai_mech_destroyed(team_id: int, role_id: String, callsign: String)
+
+const FRIENDLY_ROLES: Array[String] = ["assault", "assault", "heavy", "support"]
+const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "support"]
+
+const DEFAULT_PRESET_PATHS: Dictionary = {
+	"assault": "res://data/mechs/assault_preset.tres",
+	"heavy": "res://data/mechs/heavy_preset.tres",
+	"support": "res://data/mechs/support_preset.tres",
+}
+
+const FALLBACK_SCENE_PATHS: Dictionary = {
+	"assault": "res://scenes/mechs/BipedRollerMech.tscn",
+	"heavy": "res://scenes/mechs/QuadTankMech.tscn",
+	"support": "res://scenes/mechs/BipedRollerMech.tscn",
+}
+
+const AI_CONTROLLER_SCRIPT_PATH: String = "res://scripts/ai/MechAIController.gd"
+
+@export var ai_respawn_delay: float = 7.0
+@export var player_respawn_delay: float = 6.0
+@export var ai_aim_inaccuracy_deg: float = 4.0
+@export var ai_damage_scale: float = 0.85
+@export var spawn_scatter_radius: float = 4.5
+
+var ai_controller_factory: Callable = Callable()
+
+var _mech_parent: Node3D = null
+var _match_manager: Node = null
+var _presets: Dictionary = {}
+var _scene_cache: Dictionary = {}
+var _weapon_cache: Dictionary = {}
+var _slots: Array[Dictionary] = []
+var _is_setup: bool = false
+var _respawn_counter: int = 0
+
+
+func _ready() -> void:
+	add_to_group("squad_roster_managers")
+
+
+func _physics_process(delta: float) -> void:
+	if _is_setup:
+		step_respawns(delta)
+
+
+func set_ai_controller_factory(factory: Callable) -> void:
+	ai_controller_factory = factory
+
+
+func setup_squads(mech_parent: Node3D, match_manager: Node, presets: Dictionary = {}) -> void:
+	_mech_parent = mech_parent
+	_match_manager = match_manager
+	_load_presets(presets)
+	_is_setup = true
+	reset_squads()
+
+
+func reset_squads() -> void:
+	_despawn_all_mechs()
+	_slots.clear()
+	_respawn_counter = 0
+
+	if not _is_setup or _mech_parent == null or not is_instance_valid(_mech_parent):
+		return
+
+	var slot_idx: int = 0
+	for i in range(FRIENDLY_ROLES.size()):
+		var role_id: String = FRIENDLY_ROLES[i]
+		var callsign: String = "ALLY-%d" % (i + 2)
+		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign))
+		slot_idx += 1
+
+	for i in range(ENEMY_ROLES.size()):
+		var role_id: String = ENEMY_ROLES[i]
+		var callsign: String = "ENEMY-%d" % (i + 1)
+		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign))
+		slot_idx += 1
+
+	for i in range(_slots.size()):
+		_spawn_slot_mech(i, false)
+
+
+func clear_squads() -> void:
+	_despawn_all_mechs()
+	_slots.clear()
+	_respawn_counter = 0
+
+
+func step_respawns(delta: float) -> void:
+	if not _is_setup:
+		return
+	if _is_match_ended():
+		return
+
+	var dt: float = maxf(0.0, delta)
+	if dt <= 0.0:
+		return
+
+	for i in range(_slots.size()):
+		var slot: Dictionary = _slots[i]
+		if not bool(slot["pending_respawn"]):
+			continue
+		var remaining: float = float(slot["respawn_timer"]) - dt
+		slot["respawn_timer"] = remaining
+		if remaining <= 0.0:
+			_despawn_slot_mech(slot)
+			_spawn_slot_mech(i, true)
+
+
+func get_team_mechs(team_id: int, alive_only: bool = true) -> Array[Node]:
+	var result: Array[Node] = []
+	for slot in _slots:
+		if int(slot["team_id"]) != team_id:
+			continue
+		var mech: Node = slot["mech"] as Node
+		if mech == null or not is_instance_valid(mech):
+			continue
+		if alive_only and not (bool(slot["alive"]) and _is_mech_alive(mech)):
+			continue
+		result.append(mech)
+	return result
+
+
+func get_all_ai_controllers(team_id: int = -1) -> Array[Node]:
+	var result: Array[Node] = []
+	for slot in _slots:
+		if team_id >= 0 and int(slot["team_id"]) != team_id:
+			continue
+		var ctrl: Node = slot["ai_controller"] as Node
+		if ctrl == null or not is_instance_valid(ctrl):
+			continue
+		result.append(ctrl)
+	return result
+
+
+func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
+	var units: Array[Dictionary] = []
+
+	if player_mech != null and is_instance_valid(player_mech):
+		var p_pos: Vector3 = _extract_node_position(player_mech)
+		var p_team: int = int(player_mech.get("team_id")) if "team_id" in player_mech else 0
+		var p_role: String = str(player_mech.get("role_id")) if "role_id" in player_mech else "assault"
+		var p_alive: bool = _is_mech_alive(player_mech)
+		if p_alive:
+			units.append({
+				"position": p_pos,
+				"team_id": p_team,
+				"role_id": p_role,
+				"is_player": true,
+				"alive": true,
+				"callsign": "ALLY-1",
+			})
+
+	for slot in _slots:
+		var mech: Node = slot["mech"] as Node
+		if mech == null or not is_instance_valid(mech):
+			continue
+		if not (bool(slot["alive"]) and _is_mech_alive(mech)):
+			continue
+		units.append({
+			"position": _extract_node_position(mech),
+			"team_id": int(slot["team_id"]),
+			"role_id": str(slot["role_id"]),
+			"is_player": false,
+			"alive": true,
+			"callsign": str(slot["callsign"]),
+		})
+
+	return units
+
+
+func get_roster_counts() -> Dictionary:
+	var friendly_ai: int = 0
+	var enemy_ai: int = 0
+	var friendly_alive: int = 0
+	var enemy_alive: int = 0
+
+	for slot in _slots:
+		var t_id: int = int(slot["team_id"])
+		var mech: Node = slot["mech"] as Node
+		var is_alive: bool = (
+			bool(slot["alive"])
+			and mech != null
+			and is_instance_valid(mech)
+			and _is_mech_alive(mech)
+		)
+		if t_id == 0:
+			friendly_ai += 1
+			if is_alive:
+				friendly_alive += 1
+		elif t_id == 1:
+			enemy_ai += 1
+			if is_alive:
+				enemy_alive += 1
+
+	return {
+		"friendly_ai": friendly_ai,
+		"enemy_ai": enemy_ai,
+		"friendly_alive": friendly_alive,
+		"enemy_alive": enemy_alive,
+	}
+
+
+func get_slot_info(callsign: String) -> Dictionary:
+	for slot in _slots:
+		if str(slot["callsign"]) == callsign:
+			return slot.duplicate(false)
+	return {}
+
+
+func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String) -> Dictionary:
+	return {
+		"slot_index": slot_index,
+		"team_id": team_id,
+		"team_slot": team_slot,
+		"role_id": role_id,
+		"callsign": callsign,
+		"mech": null,
+		"ai_controller": null,
+		"alive": false,
+		"pending_respawn": false,
+		"respawn_timer": 0.0,
+	}
+
+
+func _load_presets(custom_presets: Dictionary) -> void:
+	_presets.clear()
+	for role_key in DEFAULT_PRESET_PATHS.keys():
+		var role_id: String = str(role_key)
+		var resolved: MechPresetData = null
+		if custom_presets.has(role_id) and custom_presets[role_id] is MechPresetData:
+			resolved = custom_presets[role_id] as MechPresetData
+		else:
+			var path: String = str(DEFAULT_PRESET_PATHS[role_id])
+			if ResourceLoader.exists(path):
+				resolved = ResourceLoader.load(path) as MechPresetData
+		if resolved != null:
+			_presets[role_id] = resolved
+
+
+func _spawn_slot_mech(slot_index: int, prefer_forward_plant: bool) -> Node:
+	if slot_index < 0 or slot_index >= _slots.size():
+		return null
+	if _mech_parent == null or not is_instance_valid(_mech_parent):
+		return null
+
+	var slot: Dictionary = _slots[slot_index]
+	var team_id: int = int(slot["team_id"])
+	var team_slot: int = int(slot["team_slot"])
+	var role_id: String = str(slot["role_id"])
+	var callsign: String = str(slot["callsign"])
+
+	var preset: MechPresetData = _presets.get(role_id, null) as MechPresetData
+	var scene_path: String = ""
+	if preset != null and not preset.mech_scene_path.is_empty():
+		scene_path = preset.mech_scene_path
+	else:
+		scene_path = str(FALLBACK_SCENE_PATHS.get(role_id, "res://scenes/mechs/BipedRollerMech.tscn"))
+
+	var packed: PackedScene = _load_cached_scene(scene_path)
+	if packed == null:
+		return null
+
+	var mech: Node = packed.instantiate()
+	if mech == null:
+		return null
+
+	mech.name = callsign
+	if "team_id" in mech:
+		mech.set("team_id", team_id)
+	if "role_id" in mech:
+		mech.set("role_id", role_id)
+
+	_mech_parent.add_child(mech)
+
+	var spawn_tf: Transform3D = _select_spawn_transform(team_id, team_slot, prefer_forward_plant)
+	if mech is Node3D:
+		var mech_3d: Node3D = mech as Node3D
+		if mech_3d.is_inside_tree():
+			mech_3d.global_transform = spawn_tf
+		else:
+			mech_3d.transform = spawn_tf
+
+	if preset != null and mech.has_method("apply_preset"):
+		var weapon: WeaponData = _load_default_weapon(preset)
+		mech.call("apply_preset", preset, weapon)
+
+	_apply_ai_damage_scale(mech)
+
+	var ai_ctrl: Node = _attach_ai_controller(mech, team_id, role_id, callsign)
+
+	if mech.has_signal("mech_destroyed"):
+		var cb := Callable(self, "_on_ai_mech_destroyed").bind(slot_index)
+		if not mech.is_connected("mech_destroyed", cb):
+			mech.connect("mech_destroyed", cb)
+
+	slot["mech"] = mech
+	slot["ai_controller"] = ai_ctrl
+	slot["alive"] = true
+	slot["pending_respawn"] = false
+	slot["respawn_timer"] = 0.0
+
+	ai_mech_spawned.emit(mech, team_id, role_id, callsign)
+	return mech
+
+
+func _apply_ai_damage_scale(mech: Node) -> void:
+	if mech == null or not is_instance_valid(mech):
+		return
+	var scale: float = clampf(ai_damage_scale, 0.05, 5.0)
+	if is_equal_approx(scale, 1.0):
+		return
+	if "weapon_controller" in mech:
+		var wc: Variant = mech.get("weapon_controller")
+		if is_instance_valid(wc) and wc is Object and "damage" in (wc as Object):
+			var base_dmg: float = float((wc as Object).get("damage"))
+			(wc as Object).set("damage", base_dmg * scale)
+
+
+func _attach_ai_controller(mech: Node, team_id: int, role_id: String, callsign: String) -> Node:
+	var ctrl: Node = null
+
+	if ai_controller_factory.is_valid():
+		var created: Variant = ai_controller_factory.call(mech, team_id, role_id, callsign)
+		if created is Node:
+			ctrl = created as Node
+	elif ResourceLoader.exists(AI_CONTROLLER_SCRIPT_PATH):
+		var ai_res: Resource = ResourceLoader.load(AI_CONTROLLER_SCRIPT_PATH)
+		if ai_res is Script and (ai_res as Script).can_instantiate():
+			var instance: Variant = (ai_res as Script).new()
+			if instance is Node:
+				ctrl = instance as Node
+			elif instance is Object and not (instance is RefCounted):
+				(instance as Object).free()
+
+	if ctrl == null:
+		return null
+
+	if ctrl.name.is_empty():
+		ctrl.name = "MechAIController"
+
+	if ctrl.get_parent() == null:
+		mech.add_child(ctrl)
+
+	if "aim_inaccuracy_deg" in ctrl:
+		ctrl.set("aim_inaccuracy_deg", ai_aim_inaccuracy_deg)
+	if "team_id" in ctrl:
+		ctrl.set("team_id", team_id)
+	if ctrl.has_method("bind_mech"):
+		ctrl.call("bind_mech", mech, role_id, callsign)
+
+	return ctrl
+
+
+func _on_ai_mech_destroyed(slot_index: int) -> void:
+	if slot_index < 0 or slot_index >= _slots.size():
+		return
+
+	var slot: Dictionary = _slots[slot_index]
+	if not bool(slot["alive"]):
+		return
+
+	var team_id: int = int(slot["team_id"])
+	var role_id: String = str(slot["role_id"])
+	var callsign: String = str(slot["callsign"])
+
+	slot["alive"] = false
+	slot["pending_respawn"] = true
+	slot["respawn_timer"] = maxf(0.0, ai_respawn_delay)
+
+	if _match_manager != null and is_instance_valid(_match_manager) and _match_manager.has_method("on_mech_destroyed"):
+		_match_manager.call("on_mech_destroyed", team_id)
+
+	ai_mech_destroyed.emit(team_id, role_id, callsign)
+
+
+func _select_spawn_transform(team_id: int, team_slot: int, prefer_forward_plant: bool) -> Transform3D:
+	var base_tf: Transform3D = Transform3D(
+		Basis.IDENTITY,
+		Vector3(0.0, 0.2, 80.0 if team_id == 0 else -80.0)
+	)
+	var chosen_tf: Transform3D = base_tf
+
+	if _match_manager != null and is_instance_valid(_match_manager) and _match_manager.has_method("get_available_spawn_points"):
+		var raw_points: Variant = _match_manager.call("get_available_spawn_points", team_id)
+		if raw_points is Array and not (raw_points as Array).is_empty():
+			var points: Array = raw_points as Array
+			var plant_points: Array[Dictionary] = []
+			var found_base: bool = false
+
+			for item in points:
+				if not (item is Dictionary):
+					continue
+				var pt: Dictionary = item as Dictionary
+				if bool(pt.get("is_base", false)):
+					if pt.get("transform") is Transform3D:
+						base_tf = pt["transform"] as Transform3D
+					elif pt.get("position") is Vector3:
+						base_tf = Transform3D(Basis.IDENTITY, pt["position"] as Vector3)
+					found_base = true
+				else:
+					plant_points.append(pt)
+
+			if prefer_forward_plant and not plant_points.is_empty():
+				var picked: Dictionary = _pick_forward_plant(plant_points, team_id, team_slot)
+				if picked.get("transform") is Transform3D:
+					chosen_tf = picked["transform"] as Transform3D
+				elif picked.get("position") is Vector3:
+					chosen_tf = Transform3D(Basis.IDENTITY, picked["position"] as Vector3)
+				else:
+					chosen_tf = base_tf
+			elif found_base:
+				chosen_tf = base_tf
+			else:
+				var first_pt: Dictionary = points[0] as Dictionary
+				if first_pt.get("transform") is Transform3D:
+					chosen_tf = first_pt["transform"] as Transform3D
+				elif first_pt.get("position") is Vector3:
+					chosen_tf = Transform3D(Basis.IDENTITY, first_pt["position"] as Vector3)
+
+	var scatter: Vector3 = _compute_scatter_offset(team_slot, prefer_forward_plant)
+	if prefer_forward_plant:
+		_respawn_counter += 1
+	chosen_tf.origin += scatter
+	return chosen_tf
+
+
+func _pick_forward_plant(plant_points: Array[Dictionary], team_id: int, team_slot: int) -> Dictionary:
+	if plant_points.size() == 1:
+		return plant_points[0]
+
+	# Sort by forward-most Z (team 0 advances toward -Z; team 1 advances toward +Z)
+	var best_z: float = INF if team_id == 0 else -INF
+	var z_values: Array[float] = []
+	for pt in plant_points:
+		var pos: Vector3 = _extract_point_position(pt)
+		z_values.append(pos.z)
+		if team_id == 0:
+			best_z = minf(best_z, pos.z)
+		else:
+			best_z = maxf(best_z, pos.z)
+
+	# Collect plants within 8m of the forward-most line so squadmates spread across lanes
+	var front_candidates: Array[Dictionary] = []
+	for i in range(plant_points.size()):
+		if absf(z_values[i] - best_z) <= 8.0:
+			front_candidates.append(plant_points[i])
+
+	if front_candidates.is_empty():
+		return plant_points[0]
+
+	var pick_idx: int = (team_slot + _respawn_counter) % front_candidates.size()
+	return front_candidates[pick_idx]
+
+
+func _compute_scatter_offset(team_slot: int, is_respawn: bool = false) -> Vector3:
+	var radius: float = clampf(spawn_scatter_radius, 0.0, 20.0)
+	if radius <= 0.001:
+		return Vector3.ZERO
+	var base_angle: float = (TAU / 5.0) * float(team_slot)
+	var respawn_shift: float = float(_respawn_counter) * 0.6 if is_respawn else 0.0
+	var angle: float = base_angle + respawn_shift
+	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+
+
+func _despawn_all_mechs() -> void:
+	for slot in _slots:
+		_despawn_slot_mech(slot)
+
+
+func _despawn_slot_mech(slot: Dictionary) -> void:
+	var slot_index: int = int(slot.get("slot_index", -1))
+	var mech: Node = slot.get("mech", null) as Node
+	var ctrl: Node = slot.get("ai_controller", null) as Node
+
+	if mech != null and is_instance_valid(mech):
+		if mech.has_signal("mech_destroyed") and slot_index >= 0:
+			var cb := Callable(self, "_on_ai_mech_destroyed").bind(slot_index)
+			if mech.is_connected("mech_destroyed", cb):
+				mech.disconnect("mech_destroyed", cb)
+		if mech.is_in_group("mechs"):
+			mech.remove_from_group("mechs")
+		mech.queue_free()
+
+	if ctrl != null and is_instance_valid(ctrl):
+		if mech == null or not is_instance_valid(mech) or not mech.is_ancestor_of(ctrl):
+			ctrl.queue_free()
+
+	slot["mech"] = null
+	slot["ai_controller"] = null
+	slot["alive"] = false
+	slot["pending_respawn"] = false
+	slot["respawn_timer"] = 0.0
+
+
+func _load_cached_scene(scene_path: String) -> PackedScene:
+	if scene_path.is_empty():
+		return null
+	if _scene_cache.has(scene_path):
+		return _scene_cache[scene_path] as PackedScene
+	if not ResourceLoader.exists(scene_path):
+		return null
+	var packed: PackedScene = ResourceLoader.load(scene_path) as PackedScene
+	if packed != null:
+		_scene_cache[scene_path] = packed
+	return packed
+
+
+func _load_default_weapon(preset: MechPresetData) -> WeaponData:
+	if preset == null or preset.default_weapon_path.is_empty():
+		return null
+	var path: String = preset.default_weapon_path
+	if _weapon_cache.has(path):
+		return _weapon_cache[path] as WeaponData
+	if not ResourceLoader.exists(path):
+		return null
+	var weapon: WeaponData = ResourceLoader.load(path) as WeaponData
+	if weapon != null:
+		_weapon_cache[path] = weapon
+	return weapon
+
+
+func _is_match_ended() -> bool:
+	if _match_manager == null or not is_instance_valid(_match_manager):
+		return false
+	if "is_match_ended" in _match_manager:
+		return bool(_match_manager.get("is_match_ended"))
+	return false
+
+
+func _is_mech_alive(mech: Node) -> bool:
+	if mech == null or not is_instance_valid(mech):
+		return false
+	if mech.has_method("is_destroyed"):
+		return not bool(mech.call("is_destroyed"))
+	if mech.has_method("get_part_damage_component"):
+		var pdc: Variant = mech.call("get_part_damage_component")
+		if is_instance_valid(pdc) and pdc is Object and (pdc as Object).has_method("is_destroyed"):
+			return not bool((pdc as Object).call("is_destroyed"))
+	return true
+
+
+func _extract_node_position(node: Node) -> Vector3:
+	if is_instance_valid(node) and node is Node3D:
+		var n3d: Node3D = node as Node3D
+		return n3d.global_position if n3d.is_inside_tree() else n3d.position
+	return Vector3.ZERO
+
+
+func _extract_point_position(pt: Dictionary) -> Vector3:
+	if pt.get("position") is Vector3:
+		return pt["position"] as Vector3
+	if pt.get("transform") is Transform3D:
+		return (pt["transform"] as Transform3D).origin
+	return Vector3.ZERO

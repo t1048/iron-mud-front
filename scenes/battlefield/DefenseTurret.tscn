@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battlefield/DefenseTurret.gd" id="1_turret_script"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bunker"]
+size = Vector3(2.8, 3.0, 2.8)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_concrete"]
+resource_name = "mat_env_concrete"
+albedo_color = Color(0.36, 0.35, 0.32, 1)
+roughness = 0.92
+uv1_scale = Vector3(0.3, 0.3, 0.3)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steel"]
+resource_name = "mat_env_steel"
+albedo_color = Color(0.26, 0.28, 0.30, 1)
+metallic = 0.68
+roughness = 0.56
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rust"]
+resource_name = "mat_env_rust"
+albedo_color = Color(0.42, 0.28, 0.19, 1)
+metallic = 0.42
+roughness = 0.80
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hazard"]
+resource_name = "mat_env_hazard"
+albedo_color = Color(0.86, 0.65, 0.14, 1)
+roughness = 0.72
+uv1_scale = Vector3(0.65, 0.65, 0.65)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_status"]
+albedo_color = Color(0.22, 0.72, 0.92, 1)
+roughness = 0.35
+emission_enabled = true
+emission = Color(0.22, 0.72, 0.92, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_plinth"]
+material = SubResource("StandardMaterial3D_concrete")
+top_radius = 1.55
+bottom_radius = 1.85
+height = 1.4
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hazard_collar"]
+material = SubResource("StandardMaterial3D_hazard")
+top_radius = 1.62
+bottom_radius = 1.66
+height = 0.28
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ring"]
+material = SubResource("StandardMaterial3D_steel")
+top_radius = 1.15
+bottom_radius = 1.28
+height = 0.42
+radial_segments = 10
+
+[sub_resource type="BoxMesh" id="BoxMesh_housing"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(1.75, 1.05, 1.95)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ammo_box"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(0.55, 0.75, 1.05)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+material = SubResource("StandardMaterial3D_steel")
+top_radius = 0.11
+bottom_radius = 0.15
+height = 2.35
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_beacon"]
+material = SubResource("StandardMaterial3D_status")
+top_radius = 0.24
+bottom_radius = 0.28
+height = 0.34
+radial_segments = 8
+
+[node name="DefenseTurret" type="StaticBody3D"]
+script = ExtResource("1_turret_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("BoxShape3D_bunker")
+
+[node name="BunkerPlinth" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("CylinderMesh_plinth")
+
+[node name="HazardCollar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+mesh = SubResource("CylinderMesh_hazard_collar")
+
+[node name="TurretRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.58, 0)
+mesh = SubResource("CylinderMesh_ring")
+
+[node name="TurretHead" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)
+
+[node name="ArmoredHousing" type="MeshInstance3D" parent="TurretHead"]
+mesh = SubResource("BoxMesh_housing")
+
+[node name="AmmoBoxL" type="MeshInstance3D" parent="TurretHead"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.08, -0.05, 0.1)
+mesh = SubResource("BoxMesh_ammo_box")
+
+[node name="AmmoBoxR" type="MeshInstance3D" parent="TurretHead"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.08, -0.05, 0.1)
+mesh = SubResource("BoxMesh_ammo_box")
+
+[node name="StatusBeacon" type="MeshInstance3D" parent="TurretHead"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0.35)
+mesh = SubResource("CylinderMesh_beacon")
+
+[node name="StatusLight" type="OmniLight3D" parent="TurretHead"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0.35)
+light_color = Color(0.22, 0.72, 0.92, 1)
+light_energy = 1.8
+omni_range = 10.0
+
+[node name="GunPitchPivot" type="Node3D" parent="TurretHead"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, -0.82)
+
+[node name="BarrelLeft" type="MeshInstance3D" parent="TurretHead/GunPitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -0.26, 0, -1.05)
+mesh = SubResource("CylinderMesh_barrel")
+
+[node name="BarrelRight" type="MeshInstance3D" parent="TurretHead/GunPitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0.26, 0, -1.05)
+mesh = SubResource("CylinderMesh_barrel")
+
+[node name="MuzzleMarker" type="Marker3D" parent="TurretHead/GunPitchPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.35)
