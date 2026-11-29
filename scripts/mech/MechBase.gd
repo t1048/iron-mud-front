@@ -109,7 +109,7 @@ func _ensure_part_damage_setup() -> void:
 			(node as PartHitbox).set_damage_component(part_damage)
 
 
-func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null) -> void:
+func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadget_id: String = "") -> void:
 	if preset == null:
 		return
 	current_preset = preset
@@ -146,6 +146,21 @@ func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null) -> voi
 		at_assembler.apply_role_and_weapon(preset.role_id, resolved_weapon_id)
 
 	_ensure_gadget_loadout_setup()
+	if not q_gadget_id.is_empty():
+		set_q_gadget(q_gadget_id)
+
+
+func set_q_gadget(gadget_id: String) -> void:
+	if gadget_loadout == null or not is_instance_valid(gadget_loadout):
+		_ensure_gadget_loadout_setup()
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("set_q_gadget"):
+		gadget_loadout.call("set_q_gadget", gadget_id)
+
+
+func get_q_gadget() -> String:
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("get_q_gadget"):
+		return str(gadget_loadout.call("get_q_gadget"))
+	return ""
 
 
 func get_at_assembler() -> ATAssembler:
@@ -286,15 +301,17 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _get_move_speed_multiplier() -> float:
-	if part_damage != null:
-		return part_damage.get_move_speed_multiplier()
-	return 1.0
+	var mult: float = part_damage.get_move_speed_multiplier() if part_damage != null else 1.0
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("get_move_speed_multiplier"):
+		mult *= float(gadget_loadout.call("get_move_speed_multiplier"))
+	return mult
 
 
 func _get_turn_speed_multiplier() -> float:
-	if part_damage != null:
-		return part_damage.get_turn_speed_multiplier()
-	return 1.0
+	var mult: float = part_damage.get_turn_speed_multiplier() if part_damage != null else 1.0
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("get_turn_speed_multiplier"):
+		mult *= float(gadget_loadout.call("get_turn_speed_multiplier"))
+	return mult
 
 
 func _get_drift_control_multiplier() -> float:

@@ -51,6 +51,16 @@ var _warning_blink_time: float = 0.0
 var _missile_warning_active: bool = false
 var _manual_gadget_update_this_frame: bool = false
 
+var _lock_marker_overlay: Control = null
+var _lock_marker_target: Node3D = null
+var _lock_marker_target_name: String = ""
+var _lock_marker_progress: float = 0.0
+var _lock_marker_ready: bool = false
+var _lock_marker_has_javelin: bool = false
+var _lock_marker_visible: bool = false
+var _lock_marker_color_state: String = "none"
+var _lock_marker_screen_pos: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	_ensure_nodes()
@@ -71,6 +81,8 @@ func _process(delta: float) -> void:
 		_warning_blink_time = 0.0
 		if _missile_warning_panel != null:
 			_missile_warning_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+	_refresh_lock_marker_projection()
 
 
 func update_hud(data: Dictionary) -> void:
@@ -213,6 +225,8 @@ func update_missile_warning(warning_state: Dictionary) -> void:
 	_ensure_nodes()
 	_manual_gadget_update_this_frame = true
 
+	var lock_target_val: Variant = warning_state.get("lock_target", null)
+	var lock_target: Node3D = lock_target_val as Node3D if (lock_target_val is Node3D and is_instance_valid(lock_target_val)) else null
 	var lock_progress: float = clampf(float(warning_state.get("lock_progress", 0.0)), 0.0, 1.0)
 	var lock_ready: bool = bool(warning_state.get("lock_ready", false))
 	var has_javelin: bool = bool(warning_state.get("has_javelin", false))
@@ -220,6 +234,13 @@ func update_missile_warning(warning_state: Dictionary) -> void:
 	var incoming: bool = bool(warning_state.get("incoming_missile", false))
 	var incoming_dist: float = float(warning_state.get("incoming_distance", 0.0))
 	var feedback_msg: String = str(warning_state.get("feedback_message", ""))
+
+	_lock_marker_target = lock_target
+	_lock_marker_target_name = target_name
+	_lock_marker_progress = lock_progress
+	_lock_marker_ready = lock_ready
+	_lock_marker_has_javelin = has_javelin
+	_refresh_lock_marker_projection()
 
 	if _gadget_feedback_label != null:
 		_gadget_feedback_label.visible = not feedback_msg.is_empty()
@@ -233,20 +254,121 @@ func update_missile_warning(warning_state: Dictionary) -> void:
 				_lock_bar.value = 1.0 if lock_ready else lock_progress
 			if _lock_label != null:
 				if lock_ready:
-					_lock_label.text = "[ LOCKED: %s — PRESS Q ]" % (target_name if not target_name.is_empty() else "TARGET")
-					_lock_label.add_theme_color_override("font_color", COLOR_GREEN)
+					_lock_label.text = "[ LOCKED: %s — RELEASE Q TO FIRE ]" % (target_name if not target_name.is_empty() else "TARGET")
+					_lock_label.add_theme_color_override("font_color", COLOR_RED)
 				else:
 					_lock_label.text = "LOCKING %s... %d%%" % [target_name if not target_name.is_empty() else "TARGET", int(round(lock_progress * 100.0))]
-					_lock_label.add_theme_color_override("font_color", COLOR_AMBER)
+					_lock_label.add_theme_color_override("font_color", COLOR_GREEN)
 
 	_missile_warning_active = incoming
 	if _missile_warning_panel != null:
 		_missile_warning_panel.visible = incoming
 	if _missile_warning_label != null and incoming:
 		if incoming_dist > 0.5:
-			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] FLARE (%dm)" % int(round(incoming_dist))
+			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] CHAFF SMOKE (%dm)" % int(round(incoming_dist))
 		else:
-			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] FLARE"
+			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] CHAFF SMOKE"
+
+
+func get_lock_marker_state() -> Dictionary:
+	return {
+		"visible": _lock_marker_visible,
+		"color_state": _lock_marker_color_state,
+		"screen_pos": _lock_marker_screen_pos,
+		"progress": _lock_marker_progress,
+		"lock_ready": _lock_marker_ready,
+	}
+
+
+func _refresh_lock_marker_projection() -> void:
+	_ensure_lock_marker_overlay()
+	var active: bool = _lock_marker_has_javelin and (_lock_marker_progress > 0.01 or _lock_marker_ready)
+	if not active:
+		_lock_marker_visible = false
+		_lock_marker_color_state = "none"
+		if _lock_marker_overlay != null:
+			_lock_marker_overlay.visible = false
+		return
+
+	_lock_marker_color_state = "red" if _lock_marker_ready else "green"
+	var vp: Viewport = get_viewport()
+	var screen_pos: Vector2 = (vp.get_visible_rect().size * 0.5) if vp != null else Vector2(640.0, 360.0)
+	var on_screen: bool = true
+
+	if _lock_marker_target != null and is_instance_valid(_lock_marker_target) and vp != null:
+		var cam: Camera3D = vp.get_camera_3d()
+		if cam != null:
+			var world_pos: Vector3 = (_lock_marker_target.global_position if _lock_marker_target.is_inside_tree() else _lock_marker_target.position) + Vector3(0.0, 2.0, 0.0)
+			if cam.is_position_behind(world_pos):
+				on_screen = false
+			else:
+				screen_pos = cam.unproject_position(world_pos)
+
+	_lock_marker_visible = on_screen
+	_lock_marker_screen_pos = screen_pos
+	if _lock_marker_overlay != null:
+		_lock_marker_overlay.visible = on_screen
+		if on_screen:
+			_lock_marker_overlay.queue_redraw()
+
+
+func _ensure_lock_marker_overlay() -> void:
+	if _lock_marker_overlay != null and is_instance_valid(_lock_marker_overlay):
+		return
+	var existing: Control = get_node_or_null("LockMarkerOverlay") as Control
+	if existing != null:
+		_lock_marker_overlay = existing
+	else:
+		_lock_marker_overlay = Control.new()
+		_lock_marker_overlay.name = "LockMarkerOverlay"
+		_lock_marker_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lock_marker_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_lock_marker_overlay.visible = false
+		add_child(_lock_marker_overlay)
+	if not _lock_marker_overlay.draw.is_connected(_on_lock_marker_overlay_draw):
+		_lock_marker_overlay.draw.connect(_on_lock_marker_overlay_draw)
+
+
+func _on_lock_marker_overlay_draw() -> void:
+	if _lock_marker_overlay == null or not _lock_marker_visible:
+		return
+	var c: Vector2 = _lock_marker_screen_pos
+	var col: Color = COLOR_RED if _lock_marker_ready else COLOR_GREEN
+	var half: float = 24.0 if _lock_marker_ready else lerpf(44.0, 26.0, clampf(_lock_marker_progress, 0.0, 1.0))
+	var arm: float = 11.0 if _lock_marker_ready else 9.0
+	var width: float = 3.0 if _lock_marker_ready else 2.2
+
+	# Four corner lock brackets
+	var tl := Vector2(c.x - half, c.y - half)
+	var tr := Vector2(c.x + half, c.y - half)
+	var bl := Vector2(c.x - half, c.y + half)
+	var br := Vector2(c.x + half, c.y + half)
+
+	_lock_marker_overlay.draw_line(tl, tl + Vector2(arm, 0.0), col, width)
+	_lock_marker_overlay.draw_line(tl, tl + Vector2(0.0, arm), col, width)
+	_lock_marker_overlay.draw_line(tr, tr + Vector2(-arm, 0.0), col, width)
+	_lock_marker_overlay.draw_line(tr, tr + Vector2(0.0, arm), col, width)
+	_lock_marker_overlay.draw_line(bl, bl + Vector2(arm, 0.0), col, width)
+	_lock_marker_overlay.draw_line(bl, bl + Vector2(0.0, -arm), col, width)
+	_lock_marker_overlay.draw_line(br, br + Vector2(-arm, 0.0), col, width)
+	_lock_marker_overlay.draw_line(br, br + Vector2(0.0, -arm), col, width)
+
+	# Inner diamond when red-locked (ready to fire)
+	if _lock_marker_ready:
+		var d: float = 12.0
+		var pts := PackedVector2Array([
+			c + Vector2(0.0, -d),
+			c + Vector2(d, 0.0),
+			c + Vector2(0.0, d),
+			c + Vector2(-d, 0.0),
+			c + Vector2(0.0, -d),
+		])
+		_lock_marker_overlay.draw_polyline(pts, col, 2.2)
+
+	var font: Font = ThemeDB.fallback_font
+	if font != null:
+		var tag: String = "LOCKED [RELEASE Q]" if _lock_marker_ready else "LOCK %d%%" % int(round(_lock_marker_progress * 100.0))
+		_lock_marker_overlay.draw_string(font, Vector2(c.x - half, c.y - half - 6.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 
 func get_gadget_hotbar_slot_count() -> int:

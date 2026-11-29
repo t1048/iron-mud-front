@@ -34,9 +34,9 @@ const CMD_DEFEND := "DEFEND"
 
 @export_group("Gadget & Countermeasure AI")
 @export var ai_flare_reaction_chance: float = 0.78
-@export var ai_flare_cooldown: float = 5.0
+@export var ai_flare_cooldown: float = 8.0
 @export var ai_flare_check_interval: float = 0.35
-@export var ai_javelin_cooldown: float = 1.0
+@export var ai_javelin_cooldown: float = 8.0
 
 var _mech: MechBase = null
 var _role_id: String = ROLE_ASSAULT
@@ -601,37 +601,73 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		elif not input_state.fire_pressed and mag_size > 0 and float(ammo_in_mag) / float(mag_size) < 0.3:
 			input_state.reload_pressed = true
 
-	# Countermeasure flares & Javelin top-attack missile firing
-	_apply_gadget_and_countermeasure_inputs(input_state, valid_combat_target)
+	# Countermeasure chaff smoke & unified Q-gadget usage
+	_apply_gadget_and_countermeasure_inputs(input_state, valid_combat_target, bb)
 
 
-func _apply_gadget_and_countermeasure_inputs(input_state: MechInputState, valid_combat_target: Node3D) -> void:
+func _apply_gadget_and_countermeasure_inputs(input_state: MechInputState, valid_combat_target: Node3D, bb: AIBlackboard) -> void:
 	if _mech == null or not is_instance_valid(_mech):
 		return
-	if not _mech.has_method("get_missile_warning_state"):
-		return
-	var raw_warn: Variant = _mech.call("get_missile_warning_state")
-	if not (raw_warn is Dictionary):
-		return
-	var warn: Dictionary = raw_warn as Dictionary
+	var warn: Dictionary = {}
+	if _mech.has_method("get_missile_warning_state"):
+		var raw_warn: Variant = _mech.call("get_missile_warning_state")
+		if raw_warn is Dictionary:
+			warn = raw_warn as Dictionary
 
-	# 1. Flare evasion on incoming missile warning (probability + cooldown)
-	if bool(warn.get("incoming_missile", false)) and _flare_cooldown_timer <= 0.0 and _flare_check_timer <= 0.0:
+	# 1. [X] Chaff/Disruptor Smoke: evade incoming missiles or break LOS when heavily damaged under fire
+	var should_consider_smoke: bool = bool(warn.get("incoming_missile", false))
+	if not should_consider_smoke and valid_combat_target != null and _get_torso_hp_ratio(_mech) < 0.45:
+		should_consider_smoke = true
+
+	if should_consider_smoke and _flare_cooldown_timer <= 0.0 and _flare_check_timer <= 0.0:
 		_flare_check_timer = maxf(0.1, ai_flare_check_interval)
 		if randf() <= clampf(ai_flare_reaction_chance, 0.0, 1.0):
-			if "use_flare" in input_state:
-				input_state.set("use_flare", true)
-			_flare_cooldown_timer = maxf(0.5, ai_flare_cooldown)
+			input_state.use_flare = true
+			_flare_cooldown_timer = maxf(1.5, ai_flare_cooldown)
 
-	# 2. Javelin firing when lock-on is complete (Assault / Heavy)
-	if bool(warn.get("lock_ready", false)) and _javelin_cooldown_timer <= 0.0:
-		if _role_id == ROLE_ASSAULT or _role_id == ROLE_HEAVY:
-			if valid_combat_target != null or warn.get("lock_target", null) != null:
-				for prop_name in ["use_gadget_q", "gadget_q_pressed", "fire_javelin", "use_javelin", "gadget_1_pressed"]:
-					if prop_name in input_state:
-						input_state.set(prop_name, true)
-						break
-				_javelin_cooldown_timer = maxf(0.25, ai_javelin_cooldown)
+	# 2. [Q] Unified Selectable Gadget behavior (shared rules with player)
+	var q_gadget: String = _mech.get_q_gadget() if _mech.has_method("get_q_gadget") else ""
+	match q_gadget:
+		GadgetLoadoutComponent.GADGET_JAVELIN:
+			# Hold Q to acquire visual lock, then release Q when red-locked to fire
+			var gl: Node = _mech.get_gadget_loadout() if _mech.has_method("get_gadget_loadout") else null
+			var has_ammo: bool = false
+			if gl != null and "javelin_launcher" in gl:
+				var jl: Variant = gl.get("javelin_launcher")
+				if jl != null and is_instance_valid(jl) and "current_ammo" in jl:
+					has_ammo = int(jl.get("current_ammo")) > 0 and float(jl.get("cooldown_remaining")) <= 0.0
+
+			if bool(warn.get("lock_ready", false)):
+				# Release Q on this tick to launch the locked missile
+				input_state.use_gadget_q = false
+				_javelin_cooldown_timer = maxf(4.0, ai_javelin_cooldown)
+			elif has_ammo and _javelin_cooldown_timer <= 0.0 and valid_combat_target != null:
+				var dist: float = _get_node_pos(_mech).distance_to(_get_node_pos(valid_combat_target))
+				if dist >= 18.0 and dist <= 105.0 and not is_target_obscured(_get_node_pos(_mech), _get_node_pos(valid_combat_target), bb):
+					input_state.use_gadget_q = true
+
+		GadgetLoadoutComponent.GADGET_ROLLER_BOOST:
+			if _has_target_position:
+				var dist_to_goal: float = _get_node_pos(_mech).distance_to(_target_position)
+				if dist_to_goal >= 22.0 or _get_torso_hp_ratio(_mech) < 0.4:
+					input_state.use_gadget_q = true
+
+		GadgetLoadoutComponent.GADGET_SELF_REPAIR:
+			var pdc: PartDamageComponent = _get_part_damage(_mech)
+			if pdc != null and (_get_torso_hp_ratio(_mech) < 0.65 or pdc.is_part_broken(PartDamageComponent.PART_LEGS) or pdc.is_part_broken(PartDamageComponent.PART_ARMS)):
+				input_state.use_gadget_q = true
+
+		GadgetLoadoutComponent.GADGET_AMMO_PACK:
+			if bb != null and _mech.has_ammo_pack_dispenser and _mech.ammo_pack_charges > 0 and _mech.ammo_pack_cooldown <= 0.0:
+				var my_pos: Vector3 = _get_node_pos(_mech)
+				if _is_mech_low_ammo(_mech):
+					input_state.use_gadget_q = true
+				else:
+					for ally: Variant in bb.friendly_mechs:
+						if is_instance_valid(ally) and ally != _mech and ally is Node3D and _is_mech_alive(ally as Node3D):
+							if my_pos.distance_to(_get_node_pos(ally as Node3D)) <= 10.0 and _is_mech_low_ammo(ally as Node3D):
+								input_state.use_gadget_q = true
+								break
 
 
 func _execute_support_actions(dt: float, bb: AIBlackboard, my_pos: Vector3) -> bool:

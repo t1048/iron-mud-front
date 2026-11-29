@@ -59,6 +59,7 @@ var _weapon_by_id: Dictionary = {}
 var _current_mech_index: int = 0
 var _current_role_id: String = "assault"
 var _current_weapon_id: String = ""
+var _current_gadget_id: String = ""
 var _bound_part_component: Node = null
 var _status_message: String = ""
 var _status_timer: float = 0.0
@@ -110,11 +111,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if is_loadout_menu_open():
 				return
 
-			if key_event.keycode == KEY_Q:
-				_trigger_smoke_launcher()
-			elif key_event.keycode == KEY_F:
-				_trigger_ammo_pack()
-			elif key_event.keycode == KEY_1:
+			if key_event.keycode == KEY_1:
 				if not issue_player_radio_command("ATTACK").is_empty():
 					var vp1 := get_viewport()
 					if vp1 != null:
@@ -169,9 +166,6 @@ func _physics_process(delta: float) -> void:
 		if active_mech.has_method("apply_input"):
 			active_mech.call("apply_input", input_state, delta)
 
-		if Input.is_physical_key_pressed(KEY_E) and active_mech.has_method("use_repair_torch"):
-			active_mech.call("use_repair_torch", delta)
-
 	if match_ended:
 		_clear_ai_blackboards()
 	else:
@@ -200,7 +194,8 @@ func deploy_loadout(
 	role_id: String,
 	weapon_id: String = "",
 	preserve_transform: bool = false,
-	spawn_transform: Variant = null
+	spawn_transform: Variant = null,
+	gadget_id: String = ""
 ) -> bool:
 	var target_role: String = role_id.to_lower().strip_edges()
 	var preset: Resource = _preset_by_role.get(target_role, null) as Resource
@@ -221,10 +216,15 @@ func deploy_loadout(
 	if weapon_data != null and weapon_data.get("weapon_id") != null:
 		resolved_weapon_id = str(weapon_data.get("weapon_id"))
 
-	var spawned: bool = _spawn_mech_from_path(mech_path, preserve_transform, preset, weapon_data, spawn_transform)
+	var resolved_gadget_id: String = gadget_id.to_lower().strip_edges()
+	if resolved_gadget_id.is_empty():
+		resolved_gadget_id = GadgetLoadoutComponent.get_default_q_gadget_for_role(target_role)
+
+	var spawned: bool = _spawn_mech_from_path(mech_path, preserve_transform, preset, weapon_data, spawn_transform, resolved_gadget_id)
 	if spawned:
 		_current_role_id = target_role
 		_current_weapon_id = resolved_weapon_id
+		_current_gadget_id = resolved_gadget_id
 		for i in range(_mech_presets.size()):
 			if _mech_presets[i] == preset:
 				_current_mech_index = i
@@ -672,7 +672,8 @@ func _spawn_mech_from_path(
 	preserve_transform: bool,
 	preset: Resource,
 	weapon_data: Resource,
-	explicit_spawn_transform: Variant = null
+	explicit_spawn_transform: Variant = null,
+	q_gadget_id: String = ""
 ) -> bool:
 	var spawn_xform: Transform3D = _get_initial_spawn_transform()
 	if explicit_spawn_transform is Transform3D:
@@ -705,7 +706,9 @@ func _spawn_mech_from_path(
 	active_mech = instance
 
 	if preset != null and active_mech.has_method("apply_preset"):
-		active_mech.call("apply_preset", preset, weapon_data)
+		active_mech.call("apply_preset", preset, weapon_data, q_gadget_id)
+	elif not q_gadget_id.is_empty() and active_mech.has_method("set_q_gadget"):
+		active_mech.call("set_q_gadget", q_gadget_id)
 
 	if active_mech.has_signal("weapon_fired"):
 		active_mech.connect("weapon_fired", _on_mech_weapon_fired)
@@ -900,7 +903,8 @@ func _on_mech_weapon_fired(recoil_strength: float) -> void:
 
 func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
-	deploy_loadout(role_id, weapon_id, false, spawn_tf)
+	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
+	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -983,7 +987,7 @@ func _on_rematch_requested() -> void:
 	if is_instance_valid(squad_roster):
 		squad_roster.reset_squads()
 	_refresh_loadout_spawn_points()
-	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform())
+	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id)
 	_update_ai_blackboards()
 	_update_tactical_hud(0.0)
 	if DisplayServer.get_name() != "headless":

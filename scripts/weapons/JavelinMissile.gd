@@ -20,10 +20,10 @@ const IMPACT_VFX_SCENE: PackedScene = preload("res://scenes/vfx/ImpactVFX.tscn")
 @export var min_climb_time: float = 0.55
 @export var apex_duration: float = 0.22
 @export var turn_rate_rad: float = 6.5
-@export var direct_damage: float = 165.0
-@export var turret_damage_multiplier: float = 1.45
-@export var splash_damage: float = 65.0
-@export var splash_radius: float = 6.5
+@export var direct_damage: float = 100.0
+@export var turret_damage_multiplier: float = 2.6
+@export var splash_damage: float = 35.0
+@export var splash_radius: float = 5.5
 @export var proximity_detonate_radius: float = 2.3
 @export var flare_distraction_radius: float = 30.0
 @export var max_lifetime: float = 12.0
@@ -244,7 +244,10 @@ func _check_flare_decoy() -> void:
 	if tree == null:
 		return
 
+	# Prefer active chaff/flare decoys ejected away from the target over stationary smoke clouds
 	var flares: Array = tree.get_nodes_in_group("flare_decoy")
+	if flares.is_empty():
+		flares = tree.get_nodes_in_group("disruptor_smoke")
 	if flares.is_empty():
 		return
 
@@ -298,8 +301,8 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 
 	var affected: Array = []
 
-	# Direct hit damage (skip if we only hit a flare decoy)
-	if direct_target != null and is_instance_valid(direct_target) and not direct_target.is_in_group("flare_decoy"):
+	# Direct hit damage (skip if we only hit a flare/smoke decoy)
+	if direct_target != null and is_instance_valid(direct_target) and not direct_target.is_in_group("flare_decoy") and not direct_target.is_in_group("disruptor_smoke"):
 		if not _is_same_team(direct_target):
 			if _apply_damage_to_node(direct_target, direct_damage, true):
 				affected.append(direct_target)

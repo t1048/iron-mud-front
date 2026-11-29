@@ -296,6 +296,20 @@ func _track_target(target: Node3D, dt: float) -> bool:
 func _has_line_of_sight(origin: Vector3, target_pos: Vector3, target_node: Node3D) -> bool:
 	if not is_inside_tree():
 		return true
+
+	# Smoke / disruptor chaff smoke blocks turret sensors and targeting
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		for cloud_node in tree.get_nodes_in_group("smoke_clouds"):
+			if not is_instance_valid(cloud_node):
+				continue
+			if "is_expired" in cloud_node and bool(cloud_node.get("is_expired")):
+				continue
+			if cloud_node.has_method("is_point_obscured") and bool(cloud_node.call("is_point_obscured", target_pos)):
+				return false
+			if cloud_node.has_method("is_segment_obscured") and bool(cloud_node.call("is_segment_obscured", origin, target_pos)):
+				return false
+
 	var world: World3D = get_world_3d()
 	if world == null:
 		return true

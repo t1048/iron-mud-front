@@ -6,6 +6,9 @@ signal cloud_expired(cloud: SmokeCloud)
 @export var duration: float = 11.0
 @export var cloud_radius: float = 6.5
 @export var fade_out_time: float = 2.0
+@export var team_id: int = -1
+@export var is_disruptor: bool = false
+@export var decoy_radius: float = 18.0
 
 var elapsed: float = 0.0
 var is_expired: bool = false
@@ -17,6 +20,8 @@ var is_expired: bool = false
 
 func _ready() -> void:
 	add_to_group("smoke_clouds")
+	if is_disruptor and not is_in_group("disruptor_smoke"):
+		add_to_group("disruptor_smoke")
 	_sync_radius()
 
 
@@ -43,8 +48,24 @@ func step_lifetime(delta: float) -> void:
 		is_expired = true
 		if is_in_group("smoke_clouds"):
 			remove_from_group("smoke_clouds")
+		if is_in_group("disruptor_smoke"):
+			remove_from_group("disruptor_smoke")
 		cloud_expired.emit(self)
 		queue_free()
+
+
+func is_active_decoy() -> bool:
+	return is_disruptor and not is_expired
+
+
+func set_disruptor_mode(enabled: bool, owner_team: int = -1, distract_radius: float = 18.0) -> void:
+	is_disruptor = enabled
+	team_id = owner_team
+	decoy_radius = maxf(cloud_radius, distract_radius)
+	if is_disruptor and not is_expired and not is_in_group("disruptor_smoke"):
+		add_to_group("disruptor_smoke")
+	elif not is_disruptor and is_in_group("disruptor_smoke"):
+		remove_from_group("disruptor_smoke")
 
 
 func get_remaining_time() -> float:

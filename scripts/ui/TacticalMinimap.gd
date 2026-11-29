@@ -240,6 +240,9 @@ func _draw() -> void:
 		if bool(unit.get("is_player", false)):
 			continue
 		var team_id: int = int(unit.get("team_id", -1))
+		# Enemies concealed inside chaff/disruptor smoke are hidden from the radar
+		if team_id != 0 and bool(unit.get("concealed", false)):
+			continue
 		var pos2d: Vector2 = _extract_minimap_pos(unit.get("position", Vector3.ZERO))
 		var col: Color = COLOR_ALLY if team_id == 0 else (COLOR_ENEMY if team_id == 1 else COLOR_NEUTRAL)
 		draw_circle(pos2d, 3.5, COLOR_OUTLINE)

@@ -5,27 +5,86 @@ signal gadget_activated(slot_key: String, gadget_id: String)
 signal gadget_rejected(slot_key: String, gadget_id: String, reason: String)
 signal missile_warning_changed(incoming: bool, distance: float)
 
+const GADGET_ROLLER_BOOST := "roller_boost"
+const GADGET_JAVELIN := "javelin"
+const GADGET_SELF_REPAIR := "self_repair"
+const GADGET_REPAIR_TORCH := "repair_torch"
+const GADGET_AMMO_PACK := "ammo_pack"
+
+const ALL_Q_GADGETS: Array[String] = [
+	GADGET_ROLLER_BOOST,
+	GADGET_JAVELIN,
+	GADGET_SELF_REPAIR,
+	GADGET_REPAIR_TORCH,
+	GADGET_AMMO_PACK,
+]
+
+const Q_GADGET_CATALOG: Array[Dictionary] = [
+	{
+		"id": GADGET_ROLLER_BOOST,
+		"name": "ローラー過給ブースター",
+		"short_name": "OVERDRIVE",
+		"summary": "5秒間、移動速度1.45倍＆旋回強化（CD 18s・回数無制限）",
+	},
+	{
+		"id": GADGET_JAVELIN,
+		"name": "ジャベリンミサイル",
+		"short_name": "JAVELIN",
+		"summary": "Q長押しで目視ロック→赤ロックで離して発射（2発・補給制・対タレット高倍率）",
+	},
+	{
+		"id": GADGET_SELF_REPAIR,
+		"name": "緊急修理キット",
+		"short_name": "REPAIR KIT",
+		"summary": "自機のHP回復＋部位破損を応急復旧（2回・補給制・CD 18s）",
+	},
+	{
+		"id": GADGET_REPAIR_TORCH,
+		"name": "リペアトーチ",
+		"short_name": "REPAIR TORCH",
+		"summary": "Q長押しで近距離の味方ATを修理・部位復旧（熱量制）",
+	},
+	{
+		"id": GADGET_AMMO_PACK,
+		"name": "弾薬サプライパック",
+		"short_name": "AMMO PACK",
+		"summary": "設置型。自機と味方の主兵装・ガジェットを補給（2個・補給制）",
+	},
+]
+
 const SELF_REPAIR_MAX_CHARGES: int = 2
 const SELF_REPAIR_DURATION: float = 3.5
 const SELF_REPAIR_HEAL_PER_SEC: float = 48.0
 const SELF_REPAIR_COOLDOWN: float = 18.0
 
+const ROLLER_BOOST_DURATION: float = 5.0
+const ROLLER_BOOST_COOLDOWN: float = 18.0
+const ROLLER_BOOST_SPEED_MULT: float = 1.45
+const ROLLER_BOOST_TURN_MULT: float = 1.35
+
 var mech: Node3D = null
 var configured_role: String = ""
+var equipped_q_gadget: String = ""
+var _explicit_q_gadget: bool = false
 
 var javelin_launcher: JavelinLauncher = null
-var flare_dispenser: FlareDispenser = null
-var smoke_launcher: SmokeLauncher = null
+var chaff_smoke_dispenser: ChaffSmokeDispenser = null
 var repair_torch: RepairTorch = null
 
-# Heavy self-repair kit state
+# Self-repair kit state
 var has_self_repair: bool = false
 var self_repair_charges: int = 0
 var self_repair_active_timer: float = 0.0
 var self_repair_cooldown: float = 0.0
 var _self_repair_vfx: CPUParticles3D = null
 
-# Support ammo pack flag
+# Roller overdrive boost state
+var has_roller_boost: bool = false
+var roller_boost_active_timer: float = 0.0
+var roller_boost_cooldown: float = 0.0
+var _roller_boost_vfx: CPUParticles3D = null
+
+# Ammo pack flag
 var has_ammo_pack: bool = false
 
 # Active highlight flash timers per slot key
@@ -35,9 +94,7 @@ var _feedback_timer: float = 0.0
 
 # Input edge detection
 var _prev_q: bool = false
-var _prev_e: bool = false
-var _prev_f: bool = false
-var _prev_flare: bool = false
+var _prev_x: bool = false
 
 # Incoming missile tracking
 var _incoming_missile: bool = false
@@ -46,16 +103,67 @@ var _warning_sound_timer: float = 0.0
 var _notified_missiles: Array = []
 
 
-func setup(owner_mech: Node) -> void:
+static func get_default_q_gadget_for_role(role_id: String) -> String:
+	match role_id.to_lower().strip_edges():
+		"heavy":
+			return GADGET_SELF_REPAIR
+		"support":
+			return GADGET_REPAIR_TORCH
+		_:
+			return GADGET_ROLLER_BOOST
+
+
+static func is_valid_q_gadget(gadget_id: String) -> bool:
+	return ALL_Q_GADGETS.has(gadget_id.to_lower().strip_edges())
+
+
+func setup(owner_mech: Node, q_gadget_override: String = "") -> void:
 	mech = owner_mech as Node3D
 	if mech == null:
 		return
 	var role: String = _resolve_role_id()
-	_configure_for_role(role)
+	configured_role = role if not role.is_empty() else "assault"
+	var chosen: String = q_gadget_override.to_lower().strip_edges()
+	if not chosen.is_empty() and is_valid_q_gadget(chosen):
+		_explicit_q_gadget = true
+		_configure_q_gadget(chosen)
+	elif _explicit_q_gadget and is_valid_q_gadget(equipped_q_gadget):
+		_configure_q_gadget(equipped_q_gadget)
+	else:
+		_explicit_q_gadget = false
+		_configure_q_gadget(get_default_q_gadget_for_role(configured_role))
 
 
 func reconfigure_for_role(role_id: String) -> void:
-	_configure_for_role(role_id.to_lower().strip_edges())
+	configured_role = role_id.to_lower().strip_edges()
+	if configured_role.is_empty():
+		configured_role = "assault"
+	if not _explicit_q_gadget:
+		_configure_q_gadget(get_default_q_gadget_for_role(configured_role))
+
+
+func set_q_gadget(gadget_id: String) -> void:
+	var norm: String = gadget_id.to_lower().strip_edges()
+	if not is_valid_q_gadget(norm):
+		norm = get_default_q_gadget_for_role(_resolve_role_id())
+	_explicit_q_gadget = true
+	_configure_q_gadget(norm)
+
+
+func get_q_gadget() -> String:
+	return equipped_q_gadget
+
+
+func is_roller_boost_active() -> bool:
+	return has_roller_boost and roller_boost_active_timer > 0.0
+
+
+func get_move_speed_multiplier() -> float:
+	return ROLLER_BOOST_SPEED_MULT if is_roller_boost_active() else 1.0
+
+
+func get_turn_speed_multiplier() -> float:
+	return ROLLER_BOOST_TURN_MULT if is_roller_boost_active() else 1.0
 
 
 func process_input(input_state: MechInputState, delta: float) -> void:
@@ -63,10 +171,12 @@ func process_input(input_state: MechInputState, delta: float) -> void:
 	if mech == null or not is_instance_valid(mech):
 		return
 
-	# Auto-reconfigure if preset changed role_id after _ready()
+	# Auto-reconfigure default gadget if role changed and no explicit gadget was set
 	var current_role: String = _resolve_role_id()
 	if current_role != configured_role:
-		_configure_for_role(current_role)
+		configured_role = current_role
+		if not _explicit_q_gadget:
+			_configure_q_gadget(get_default_q_gadget_for_role(configured_role))
 
 	# Decay visual flash timers & feedback
 	for k in _flash_timers.keys():
@@ -76,69 +186,57 @@ func process_input(input_state: MechInputState, delta: float) -> void:
 		if _feedback_timer <= 0.0:
 			_feedback_message = ""
 
-	# Tick cooldowns & passive lock-on
-	if flare_dispenser != null and is_instance_valid(flare_dispenser):
-		flare_dispenser.update_cooldown(dt)
-
-	if smoke_launcher != null and is_instance_valid(smoke_launcher):
-		smoke_launcher.update_cooldown(dt)
+	# Tick cooldowns
+	if chaff_smoke_dispenser != null and is_instance_valid(chaff_smoke_dispenser):
+		chaff_smoke_dispenser.update_cooldown(dt)
 
 	_update_self_repair(dt)
+	_update_roller_boost(dt)
 	_update_incoming_missile_warning(dt)
 
 	if _is_mech_destroyed():
 		if repair_torch != null and is_instance_valid(repair_torch):
 			repair_torch.set_active(false)
+		if javelin_launcher != null and is_instance_valid(javelin_launcher):
+			javelin_launcher.cancel_lock()
+		_prev_q = false
+		_prev_x = false
 		return
 
-	# Passive Javelin lock-on update
-	if javelin_launcher != null and is_instance_valid(javelin_launcher):
-		javelin_launcher.is_player_controlled = _is_player_controlled()
-		var aim_origin: Vector3 = _get_aim_origin()
-		var aim_dir: Vector3 = _get_aim_direction(input_state)
-		javelin_launcher.update_launcher(dt, aim_origin, aim_dir)
-
 	if input_state == null:
+		if javelin_launcher != null and is_instance_valid(javelin_launcher):
+			javelin_launcher.update_launcher(dt, _get_aim_origin(), _get_aim_direction(null), false)
 		return
 
 	var q_now: bool = input_state.use_gadget_q
-	var e_now: bool = input_state.use_gadget_e
-	var f_now: bool = input_state.use_gadget_f
 	var x_now: bool = input_state.use_flare
 
 	var q_just_pressed: bool = q_now and not _prev_q
-	var e_just_pressed: bool = e_now and not _prev_e
-	var f_just_pressed: bool = f_now and not _prev_f
-	var x_just_pressed: bool = x_now and not _prev_flare
+	var q_just_released: bool = (not q_now) and _prev_q
+	var x_just_pressed: bool = x_now and not _prev_x
 
 	_prev_q = q_now
-	_prev_e = e_now
-	_prev_f = f_now
-	_prev_flare = x_now
+	_prev_x = x_now
 
-	# [X] Common Flare Dispenser (all roles)
+	# [X] Common Chaff/Disruptor Smoke Dispenser (all roles)
 	if x_just_pressed:
-		_try_use_flare()
+		_try_use_chaff_smoke()
 
-	# Role-specific Q / E / F slots
-	match configured_role:
-		"heavy":
+	# [Q] Unified Selectable Gadget Slot
+	match equipped_q_gadget:
+		GADGET_JAVELIN:
+			_handle_javelin_input(q_now, q_just_pressed, q_just_released, input_state, dt)
+		GADGET_ROLLER_BOOST:
 			if q_just_pressed:
-				_try_use_javelin()
-			if e_just_pressed:
+				_try_use_roller_boost()
+		GADGET_SELF_REPAIR:
+			if q_just_pressed:
 				_try_use_self_repair()
-		"support":
+		GADGET_REPAIR_TORCH:
 			_handle_repair_torch_input(q_now, q_just_pressed, dt)
-			if e_just_pressed:
-				_try_use_smoke()
-			if f_just_pressed:
-				_try_use_ammo_pack()
-		_:
-			# assault / recon / default
+		GADGET_AMMO_PACK:
 			if q_just_pressed:
-				_try_use_javelin()
-			if e_just_pressed:
-				_try_use_smoke()
+				_try_use_ammo_pack()
 
 
 func notify_incoming_missile(missile: Node3D) -> void:
@@ -146,16 +244,17 @@ func notify_incoming_missile(missile: Node3D) -> void:
 		_notified_missiles.append(missile)
 
 
+func resupply(ratio: float = 1.0) -> bool:
+	return resupply_gadgets(ratio)
+
+
 func resupply_gadgets(ratio: float = 1.0) -> bool:
 	var changed: bool = false
-	if flare_dispenser != null and is_instance_valid(flare_dispenser):
-		if flare_dispenser.resupply(1 if ratio < 1.0 else -1) > 0:
+	if chaff_smoke_dispenser != null and is_instance_valid(chaff_smoke_dispenser):
+		if chaff_smoke_dispenser.resupply(1 if ratio < 1.0 else -1) > 0:
 			changed = true
 	if javelin_launcher != null and is_instance_valid(javelin_launcher):
 		if javelin_launcher.resupply(1 if ratio < 1.0 else -1) > 0:
-			changed = true
-	if smoke_launcher != null and is_instance_valid(smoke_launcher):
-		if smoke_launcher.resupply(1 if ratio < 1.0 else -1) > 0:
 			changed = true
 	if has_self_repair and self_repair_charges < SELF_REPAIR_MAX_CHARGES:
 		self_repair_charges = mini(SELF_REPAIR_MAX_CHARGES, self_repair_charges + (1 if ratio < 1.0 else SELF_REPAIR_MAX_CHARGES))
@@ -166,19 +265,21 @@ func resupply_gadgets(ratio: float = 1.0) -> bool:
 func get_gadget_hud_state() -> Array[Dictionary]:
 	var slots: Array[Dictionary] = []
 
-	match configured_role:
-		"heavy":
-			slots.append(_build_javelin_slot("Q", "JAVELIN x2"))
-			slots.append(_build_self_repair_slot("E"))
-		"support":
-			slots.append(_build_repair_torch_slot("Q"))
-			slots.append(_build_smoke_slot("E"))
-			slots.append(_build_ammo_pack_slot("F"))
-		_:
+	match equipped_q_gadget:
+		GADGET_JAVELIN:
 			slots.append(_build_javelin_slot("Q", "JAVELIN"))
-			slots.append(_build_smoke_slot("E"))
+		GADGET_ROLLER_BOOST:
+			slots.append(_build_roller_boost_slot("Q"))
+		GADGET_SELF_REPAIR:
+			slots.append(_build_self_repair_slot("Q"))
+		GADGET_REPAIR_TORCH:
+			slots.append(_build_repair_torch_slot("Q"))
+		GADGET_AMMO_PACK:
+			slots.append(_build_ammo_pack_slot("Q"))
+		_:
+			slots.append(_build_roller_boost_slot("Q"))
 
-	slots.append(_build_flare_slot("X"))
+	slots.append(_build_chaff_smoke_slot("X"))
 	return slots
 
 
@@ -187,6 +288,8 @@ func get_missile_warning_state() -> Dictionary:
 	var lock_target_name: String = ""
 	var lock_progress: float = 0.0
 	var lock_ready: bool = false
+	var is_locking: bool = false
+	var los_occluded: bool = false
 	var has_javelin: bool = javelin_launcher != null and is_instance_valid(javelin_launcher)
 
 	if has_javelin:
@@ -195,12 +298,16 @@ func get_missile_warning_state() -> Dictionary:
 		lock_target_name = str(ls.get("lock_target_name", ""))
 		lock_progress = float(ls.get("lock_progress", 0.0))
 		lock_ready = bool(ls.get("lock_ready", false))
+		is_locking = bool(ls.get("is_locking", false))
+		los_occluded = bool(ls.get("los_occluded", false))
 
 	return {
 		"lock_target": lock_target,
 		"lock_target_name": lock_target_name,
 		"lock_progress": lock_progress,
 		"lock_ready": lock_ready,
+		"is_locking": is_locking,
+		"los_occluded": los_occluded,
 		"has_javelin": has_javelin,
 		"incoming_missile": _incoming_missile,
 		"incoming_distance": _incoming_distance,
@@ -208,11 +315,13 @@ func get_missile_warning_state() -> Dictionary:
 	}
 
 
-func _configure_for_role(role: String) -> void:
-	configured_role = role if not role.is_empty() else "assault"
+func _configure_q_gadget(gadget_id: String) -> void:
+	equipped_q_gadget = gadget_id if is_valid_q_gadget(gadget_id) else GADGET_ROLLER_BOOST
 	var mount_parent: Node3D = _get_mount_parent()
+	if mount_parent == null:
+		return
 
-	# Clean up component-owned JavelinLauncher when switching roles
+	# Clean up previous Q-slot components
 	if javelin_launcher != null and is_instance_valid(javelin_launcher):
 		javelin_launcher.queue_free()
 	javelin_launcher = null
@@ -221,70 +330,57 @@ func _configure_for_role(role: String) -> void:
 	self_repair_charges = 0
 	self_repair_active_timer = 0.0
 	self_repair_cooldown = 0.0
+	if _self_repair_vfx != null and is_instance_valid(_self_repair_vfx):
+		_self_repair_vfx.emitting = false
+
+	has_roller_boost = false
+	roller_boost_active_timer = 0.0
+	roller_boost_cooldown = 0.0
+	if _roller_boost_vfx != null and is_instance_valid(_roller_boost_vfx):
+		_roller_boost_vfx.emitting = false
+
 	has_ammo_pack = false
-	smoke_launcher = null
 	repair_torch = null
+	_prev_q = false
 
-	# All ATs get FlareDispenser [X]
-	if flare_dispenser == null or not is_instance_valid(flare_dispenser):
-		flare_dispenser = FlareDispenser.new()
-		flare_dispenser.name = "FlareDispenser"
-		flare_dispenser.position = Vector3(0.0, 1.1, 0.5)
-		flare_dispenser.set_owner_body(mech)
-		mount_parent.add_child(flare_dispenser)
+	# All ATs get [X] ChaffSmokeDispenser
+	if chaff_smoke_dispenser == null or not is_instance_valid(chaff_smoke_dispenser):
+		chaff_smoke_dispenser = ChaffSmokeDispenser.new()
+		chaff_smoke_dispenser.name = "ChaffSmokeDispenser"
+		chaff_smoke_dispenser.position = Vector3(0.0, 1.1, 0.35)
+		chaff_smoke_dispenser.set_owner_body(mech)
+		mount_parent.add_child(chaff_smoke_dispenser)
 	else:
-		flare_dispenser.set_owner_body(mech)
+		chaff_smoke_dispenser.set_owner_body(mech)
 
-	match configured_role:
-		"heavy":
-			javelin_launcher = JavelinLauncher.new()
-			javelin_launcher.name = "JavelinLauncher"
-			javelin_launcher.position = Vector3(0.65, 1.35, -0.15)
-			javelin_launcher.set_owner_body(mech)
-			javelin_launcher.configure(2, 240.0, 18.0)
-			mount_parent.add_child(javelin_launcher)
-
-			has_self_repair = true
-			self_repair_charges = SELF_REPAIR_MAX_CHARGES
-			_ensure_self_repair_vfx()
-
-		"support":
-			repair_torch = _acquire_or_create_repair_torch(mount_parent)
-			smoke_launcher = _acquire_or_create_smoke_launcher(mount_parent)
-			has_ammo_pack = true
-			if "has_ammo_pack_dispenser" in mech and not bool(mech.get("has_ammo_pack_dispenser")):
-				mech.set("has_ammo_pack_dispenser", true)
-				var max_c: int = int(mech.get("max_ammo_pack_charges")) if "max_ammo_pack_charges" in mech else 2
-				mech.set("ammo_pack_charges", max_c)
-
-		_:
-			# assault / recon
+	match equipped_q_gadget:
+		GADGET_JAVELIN:
 			javelin_launcher = JavelinLauncher.new()
 			javelin_launcher.name = "JavelinLauncher"
 			javelin_launcher.position = Vector3(0.55, 1.25, -0.15)
 			javelin_launcher.set_owner_body(mech)
-			javelin_launcher.configure(1, 165.0, 15.0)
+			javelin_launcher.configure(2, 100.0, 16.0, false)
 			mount_parent.add_child(javelin_launcher)
 
-			smoke_launcher = _acquire_or_create_smoke_launcher(mount_parent)
+		GADGET_ROLLER_BOOST:
+			has_roller_boost = true
+			_ensure_roller_boost_vfx()
 
+		GADGET_SELF_REPAIR:
+			has_self_repair = true
+			self_repair_charges = SELF_REPAIR_MAX_CHARGES
+			_ensure_self_repair_vfx()
 
-func _acquire_or_create_smoke_launcher(mount_parent: Node3D) -> SmokeLauncher:
-	if "smoke_launcher" in mech:
-		var existing: Variant = mech.get("smoke_launcher")
-		if existing is SmokeLauncher and is_instance_valid(existing):
-			return existing as SmokeLauncher
-	var child_smoke: SmokeLauncher = mount_parent.get_node_or_null("SmokeLauncher") as SmokeLauncher
-	if child_smoke != null:
-		return child_smoke
-	var created := SmokeLauncher.new()
-	created.name = "SmokeLauncher"
-	created.position = Vector3(0.0, 0.85, -0.35)
-	created.set_owner_body(mech)
-	mount_parent.add_child(created)
-	if "smoke_launcher" in mech:
-		mech.set("smoke_launcher", created)
-	return created
+		GADGET_REPAIR_TORCH:
+			repair_torch = _acquire_or_create_repair_torch(mount_parent)
+
+		GADGET_AMMO_PACK:
+			has_ammo_pack = true
+			if "has_ammo_pack_dispenser" in mech:
+				mech.set("has_ammo_pack_dispenser", true)
+				var max_c: int = int(mech.get("max_ammo_pack_charges")) if "max_ammo_pack_charges" in mech else 2
+				mech.set("ammo_pack_charges", max_c)
+				mech.set("ammo_pack_cooldown", 0.0)
 
 
 func _acquire_or_create_repair_torch(mount_parent: Node3D) -> RepairTorch:
@@ -305,19 +401,47 @@ func _acquire_or_create_repair_torch(mount_parent: Node3D) -> RepairTorch:
 	return created
 
 
-func _try_use_flare() -> void:
-	if flare_dispenser == null or not is_instance_valid(flare_dispenser):
+func _try_use_chaff_smoke() -> void:
+	if chaff_smoke_dispenser == null or not is_instance_valid(chaff_smoke_dispenser):
 		return
-	if not flare_dispenser.can_deploy():
-		var reason: String = flare_dispenser.get_unavailable_reason()
-		_set_feedback("FLARE: %s" % reason)
-		gadget_rejected.emit("X", "flare", reason)
+	if not chaff_smoke_dispenser.can_deploy():
+		var reason: String = chaff_smoke_dispenser.get_unavailable_reason()
+		_set_feedback("CHAFF SMOKE: %s" % reason)
+		gadget_rejected.emit("X", "chaff_smoke", reason)
 		return
-	var flares: Array = flare_dispenser.deploy_flares()
-	if not flares.is_empty():
-		_flash_timers["X"] = 0.65
-		_set_feedback("FLARES DEPLOYED!")
-		gadget_activated.emit("X", "flare")
+	var res: Dictionary = chaff_smoke_dispenser.deploy_chaff_smoke()
+	var clouds: Array = res.get("clouds", []) as Array
+	if not clouds.is_empty():
+		_flash_timers["X"] = 0.85
+		_set_feedback("CHAFF SMOKE DEPLOYED!")
+		gadget_activated.emit("X", "chaff_smoke")
+
+
+func _handle_javelin_input(q_now: bool, q_just_pressed: bool, q_just_released: bool, input_state: MechInputState, dt: float) -> void:
+	if javelin_launcher == null or not is_instance_valid(javelin_launcher):
+		return
+	javelin_launcher.is_player_controlled = _is_player_controlled()
+
+	# On release: fire if red-locked, otherwise cancel lock
+	if q_just_released:
+		if javelin_launcher.can_fire():
+			_try_use_javelin()
+		else:
+			if javelin_launcher.locked_target != null:
+				_set_feedback("JAVELIN: LOCK CANCELLED")
+			javelin_launcher.cancel_lock()
+
+	if q_just_pressed and javelin_launcher.current_ammo <= 0:
+		_set_feedback("JAVELIN: RESUPPLY REQUIRED")
+		gadget_rejected.emit("Q", GADGET_JAVELIN, "RESUPPLY")
+	elif q_just_pressed and javelin_launcher.cooldown_remaining > 0.0:
+		var reason: String = "CD %.1fs" % javelin_launcher.cooldown_remaining
+		_set_feedback("JAVELIN: %s" % reason)
+		gadget_rejected.emit("Q", GADGET_JAVELIN, reason)
+
+	var aim_origin: Vector3 = _get_aim_origin()
+	var aim_dir: Vector3 = _get_aim_direction(input_state)
+	javelin_launcher.update_launcher(dt, aim_origin, aim_dir, q_now)
 
 
 func _try_use_javelin() -> void:
@@ -326,29 +450,31 @@ func _try_use_javelin() -> void:
 	if not javelin_launcher.can_fire():
 		var reason: String = javelin_launcher.get_unavailable_reason()
 		_set_feedback("JAVELIN: %s" % reason)
-		gadget_rejected.emit("Q", "javelin", reason)
+		gadget_rejected.emit("Q", GADGET_JAVELIN, reason)
 		return
 	var missile: JavelinMissile = javelin_launcher.fire_javelin()
 	if missile != null:
 		_flash_timers["Q"] = 0.75
 		_set_feedback("JAVELIN LAUNCHED!")
-		gadget_activated.emit("Q", "javelin")
+		gadget_activated.emit("Q", GADGET_JAVELIN)
 
 
-func _try_use_smoke() -> void:
-	if smoke_launcher == null or not is_instance_valid(smoke_launcher):
+func _try_use_roller_boost() -> void:
+	if not has_roller_boost:
 		return
-	if not smoke_launcher.can_fire():
-		var reason: String = "NO AMMO" if smoke_launcher.current_charges <= 0 else "CD %.1fs" % smoke_launcher.cooldown_remaining
-		_set_feedback("SMOKE: %s" % reason)
-		gadget_rejected.emit("E", "smoke", reason)
+	if roller_boost_active_timer > 0.0:
 		return
-	var cloud: SmokeCloud = smoke_launcher.fire_smoke()
-	if cloud != null:
-		_flash_timers["E"] = 0.65
-		_play_audio("play_turnpick_retract", mech.global_position if mech.is_inside_tree() else mech.position)
-		_set_feedback("SMOKE DEPLOYED")
-		gadget_activated.emit("E", "smoke")
+	if roller_boost_cooldown > 0.0:
+		var reason: String = "CD %.1fs" % roller_boost_cooldown
+		_set_feedback("OVERDRIVE: %s" % reason)
+		gadget_rejected.emit("Q", GADGET_ROLLER_BOOST, reason)
+		return
+	roller_boost_active_timer = ROLLER_BOOST_DURATION
+	roller_boost_cooldown = ROLLER_BOOST_COOLDOWN
+	_flash_timers["Q"] = ROLLER_BOOST_DURATION
+	_play_audio("play_turnpick_strike", mech.global_position if mech.is_inside_tree() else mech.position)
+	_set_feedback("ROLLER OVERDRIVE ENGAGED!")
+	gadget_activated.emit("Q", GADGET_ROLLER_BOOST)
 
 
 func _try_use_self_repair() -> void:
@@ -358,26 +484,26 @@ func _try_use_self_repair() -> void:
 		return
 	if self_repair_charges <= 0:
 		_set_feedback("REPAIR KIT: NO CHARGES")
-		gadget_rejected.emit("E", "self_repair", "NO CHARGES")
+		gadget_rejected.emit("Q", GADGET_SELF_REPAIR, "NO CHARGES")
 		return
 	if self_repair_cooldown > 0.0:
 		var reason: String = "CD %.1fs" % self_repair_cooldown
 		_set_feedback("REPAIR KIT: %s" % reason)
-		gadget_rejected.emit("E", "self_repair", reason)
+		gadget_rejected.emit("Q", GADGET_SELF_REPAIR, reason)
 		return
 	var pdc: PartDamageComponent = _get_part_damage()
 	if pdc != null and not pdc.has_any_damage():
 		_set_feedback("REPAIR KIT: FULL HP")
-		gadget_rejected.emit("E", "self_repair", "FULL HP")
+		gadget_rejected.emit("Q", GADGET_SELF_REPAIR, "FULL HP")
 		return
 
 	self_repair_charges = maxi(0, self_repair_charges - 1)
 	self_repair_active_timer = SELF_REPAIR_DURATION
 	self_repair_cooldown = SELF_REPAIR_COOLDOWN
-	_flash_timers["E"] = SELF_REPAIR_DURATION
+	_flash_timers["Q"] = SELF_REPAIR_DURATION
 	_play_audio("play_radio_chirp", Vector3.ZERO)
 	_set_feedback("EMERGENCY REPAIR ACTIVE")
-	gadget_activated.emit("E", "self_repair")
+	gadget_activated.emit("Q", GADGET_SELF_REPAIR)
 
 
 func _handle_repair_torch_input(is_held: bool, just_pressed: bool, delta: float) -> void:
@@ -390,7 +516,7 @@ func _handle_repair_torch_input(is_held: bool, just_pressed: bool, delta: float)
 	if repair_torch.is_overheated:
 		if just_pressed:
 			_set_feedback("REPAIR TORCH: OVERHEATED")
-			gadget_rejected.emit("Q", "repair_torch", "OVERHEATED")
+			gadget_rejected.emit("Q", GADGET_REPAIR_TORCH, "OVERHEATED")
 		return
 	var healed: float = 0.0
 	if mech.has_method("use_repair_torch"):
@@ -398,10 +524,10 @@ func _handle_repair_torch_input(is_held: bool, just_pressed: bool, delta: float)
 	if healed > 0.0:
 		_flash_timers["Q"] = 0.2
 		if just_pressed:
-			gadget_activated.emit("Q", "repair_torch")
+			gadget_activated.emit("Q", GADGET_REPAIR_TORCH)
 	elif just_pressed:
 		_set_feedback("REPAIR TORCH: NO DAMAGED ALLY IN RANGE")
-		gadget_rejected.emit("Q", "repair_torch", "NO ALLY")
+		gadget_rejected.emit("Q", GADGET_REPAIR_TORCH, "NO ALLY")
 
 
 func _try_use_ammo_pack() -> void:
@@ -411,20 +537,20 @@ func _try_use_ammo_pack() -> void:
 	var cd: float = float(mech.get("ammo_pack_cooldown")) if "ammo_pack_cooldown" in mech else 0.0
 	if charges <= 0:
 		_set_feedback("AMMO PACK: EMPTY")
-		gadget_rejected.emit("F", "ammo_pack", "EMPTY")
+		gadget_rejected.emit("Q", GADGET_AMMO_PACK, "EMPTY")
 		return
 	if cd > 0.0:
 		var reason: String = "CD %.1fs" % cd
 		_set_feedback("AMMO PACK: %s" % reason)
-		gadget_rejected.emit("F", "ammo_pack", reason)
+		gadget_rejected.emit("Q", GADGET_AMMO_PACK, reason)
 		return
 	if mech.has_method("deploy_ammo_pack"):
 		var pack: Variant = mech.call("deploy_ammo_pack")
 		if pack != null:
-			_flash_timers["F"] = 0.65
+			_flash_timers["Q"] = 0.65
 			_play_audio("play_shell_clink", mech.global_position if mech.is_inside_tree() else mech.position)
 			_set_feedback("AMMO PACK DROPPED")
-			gadget_activated.emit("F", "ammo_pack")
+			gadget_activated.emit("Q", GADGET_AMMO_PACK)
 
 
 func _update_self_repair(dt: float) -> void:
@@ -443,12 +569,25 @@ func _update_self_repair(dt: float) -> void:
 			_self_repair_vfx.emitting = false
 
 
+func _update_roller_boost(dt: float) -> void:
+	if not has_roller_boost:
+		return
+	if roller_boost_cooldown > 0.0 and roller_boost_active_timer <= 0.0:
+		roller_boost_cooldown = maxf(0.0, roller_boost_cooldown - dt)
+	if roller_boost_active_timer > 0.0:
+		roller_boost_active_timer = maxf(0.0, roller_boost_active_timer - dt)
+		if _roller_boost_vfx != null and is_instance_valid(_roller_boost_vfx):
+			_roller_boost_vfx.emitting = true
+	else:
+		if _roller_boost_vfx != null and is_instance_valid(_roller_boost_vfx):
+			_roller_boost_vfx.emitting = false
+
+
 func _update_incoming_missile_warning(dt: float) -> void:
 	var prev_incoming: bool = _incoming_missile
 	var found: bool = false
 	var closest_dist: float = INF
 
-	# Clean up invalid notified missiles
 	for i in range(_notified_missiles.size() - 1, -1, -1):
 		if not is_instance_valid(_notified_missiles[i]):
 			_notified_missiles.remove_at(i)
@@ -487,39 +626,42 @@ func _update_incoming_missile_warning(dt: float) -> void:
 
 func _build_javelin_slot(key: String, label_name: String) -> Dictionary:
 	if javelin_launcher == null or not is_instance_valid(javelin_launcher):
-		return _empty_slot(key, "javelin", label_name)
+		return _empty_slot(key, GADGET_JAVELIN, label_name)
 	var st: Dictionary = javelin_launcher.get_status()
+	var has_ammo: bool = int(st.get("ammo", 0)) > 0
+	var cd_rem: float = float(st.get("cooldown_remaining", 0.0))
 	return {
 		"key": key,
-		"id": "javelin",
+		"id": GADGET_JAVELIN,
 		"name": label_name,
 		"ammo": int(st.get("ammo", 0)),
-		"max_ammo": int(st.get("max_ammo", 1)),
+		"max_ammo": int(st.get("max_ammo", 2)),
 		"cooldown_ratio": float(st.get("cooldown_ratio", 0.0)),
-		"ready": bool(st.get("can_fire", false)),
-		"active": float(_flash_timers.get(key, 0.0)) > 0.0 or bool(st.get("lock_ready", false)),
-		"status_text": str(st.get("status_text", "NO LOCK")),
+		"ready": has_ammo and cd_rem <= 0.0,
+		"active": float(_flash_timers.get(key, 0.0)) > 0.0 or bool(st.get("lock_ready", false)) or bool(st.get("is_locking", false)),
+		"status_text": str(st.get("status_text", "HOLD Q")),
 	}
 
 
-func _build_smoke_slot(key: String) -> Dictionary:
-	if smoke_launcher == null or not is_instance_valid(smoke_launcher):
-		return _empty_slot(key, "smoke", "SMOKE")
-	var cd_ratio: float = clampf(smoke_launcher.cooldown_remaining / maxf(smoke_launcher.cooldown_time, 0.01), 0.0, 1.0)
+func _build_roller_boost_slot(key: String) -> Dictionary:
+	var active: bool = roller_boost_active_timer > 0.0
+	var cd_ratio: float = 0.0
 	var status_txt: String = "READY"
-	if smoke_launcher.current_charges <= 0:
-		status_txt = "EMPTY"
-	elif smoke_launcher.cooldown_remaining > 0.0:
-		status_txt = "CD %.1fs" % smoke_launcher.cooldown_remaining
+	if active:
+		cd_ratio = clampf(roller_boost_active_timer / ROLLER_BOOST_DURATION, 0.0, 1.0)
+		status_txt = "BOOST %.1fs" % roller_boost_active_timer
+	elif roller_boost_cooldown > 0.0:
+		cd_ratio = clampf(roller_boost_cooldown / ROLLER_BOOST_COOLDOWN, 0.0, 1.0)
+		status_txt = "CD %.1fs" % roller_boost_cooldown
 	return {
 		"key": key,
-		"id": "smoke",
-		"name": "SMOKE",
-		"ammo": smoke_launcher.current_charges,
-		"max_ammo": smoke_launcher.max_charges,
+		"id": GADGET_ROLLER_BOOST,
+		"name": "OVERDRIVE",
+		"ammo": 1 if (not active and roller_boost_cooldown <= 0.0) else 0,
+		"max_ammo": 1,
 		"cooldown_ratio": cd_ratio,
-		"ready": smoke_launcher.can_fire(),
-		"active": float(_flash_timers.get(key, 0.0)) > 0.0,
+		"ready": not active and roller_boost_cooldown <= 0.0,
+		"active": active,
 		"status_text": status_txt,
 	}
 
@@ -538,7 +680,7 @@ func _build_self_repair_slot(key: String) -> Dictionary:
 		status_txt = "CD %.1fs" % self_repair_cooldown
 	return {
 		"key": key,
-		"id": "self_repair",
+		"id": GADGET_SELF_REPAIR,
 		"name": "REPAIR KIT",
 		"ammo": self_repair_charges,
 		"max_ammo": SELF_REPAIR_MAX_CHARGES,
@@ -551,16 +693,16 @@ func _build_self_repair_slot(key: String) -> Dictionary:
 
 func _build_repair_torch_slot(key: String) -> Dictionary:
 	if repair_torch == null or not is_instance_valid(repair_torch):
-		return _empty_slot(key, "repair_torch", "REPAIR TORCH")
+		return _empty_slot(key, GADGET_REPAIR_TORCH, "REPAIR TORCH")
 	var heat_ratio: float = clampf(repair_torch.current_heat / maxf(repair_torch.max_heat, 1.0), 0.0, 1.0)
-	var status_txt: String = "HOLD"
+	var status_txt: String = "HOLD Q"
 	if repair_torch.is_overheated:
 		status_txt = "OVERHEAT"
 	elif repair_torch.is_active:
 		status_txt = "REPAIRING"
 	return {
 		"key": key,
-		"id": "repair_torch",
+		"id": GADGET_REPAIR_TORCH,
 		"name": "REPAIR TORCH",
 		"ammo": int(round((1.0 - heat_ratio) * 100.0)),
 		"max_ammo": 100,
@@ -584,7 +726,7 @@ func _build_ammo_pack_slot(key: String) -> Dictionary:
 		status_txt = "CD %.1fs" % cd
 	return {
 		"key": key,
-		"id": "ammo_pack",
+		"id": GADGET_AMMO_PACK,
 		"name": "AMMO PACK",
 		"ammo": charges,
 		"max_ammo": max_charges,
@@ -595,14 +737,14 @@ func _build_ammo_pack_slot(key: String) -> Dictionary:
 	}
 
 
-func _build_flare_slot(key: String) -> Dictionary:
-	if flare_dispenser == null or not is_instance_valid(flare_dispenser):
-		return _empty_slot(key, "flare", "FLARE")
-	var st: Dictionary = flare_dispenser.get_status()
+func _build_chaff_smoke_slot(key: String) -> Dictionary:
+	if chaff_smoke_dispenser == null or not is_instance_valid(chaff_smoke_dispenser):
+		return _empty_slot(key, "chaff_smoke", "CHAFF SMOKE")
+	var st: Dictionary = chaff_smoke_dispenser.get_status()
 	return {
 		"key": key,
-		"id": "flare",
-		"name": "FLARE",
+		"id": "chaff_smoke",
+		"name": "CHAFF SMOKE",
 		"ammo": int(st.get("current_charges", 0)),
 		"max_ammo": int(st.get("max_charges", 3)),
 		"cooldown_ratio": float(st.get("cooldown_ratio", 0.0)),
@@ -654,6 +796,37 @@ func _ensure_self_repair_vfx() -> void:
 	box.material = mat
 	_self_repair_vfx.mesh = box
 	mount_parent.add_child(_self_repair_vfx)
+
+
+func _ensure_roller_boost_vfx() -> void:
+	if _roller_boost_vfx != null and is_instance_valid(_roller_boost_vfx):
+		return
+	var mount_parent: Node3D = _get_mount_parent()
+	_roller_boost_vfx = CPUParticles3D.new()
+	_roller_boost_vfx.name = "RollerBoostVFX"
+	_roller_boost_vfx.position = Vector3(0.0, -0.35, 0.85)
+	_roller_boost_vfx.emitting = false
+	_roller_boost_vfx.amount = 24
+	_roller_boost_vfx.lifetime = 0.4
+	_roller_boost_vfx.local_coords = false
+	_roller_boost_vfx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_roller_boost_vfx.emission_box_extents = Vector3(0.65, 0.2, 0.2)
+	_roller_boost_vfx.direction = Vector3(0.0, 0.25, 1.0)
+	_roller_boost_vfx.spread = 28.0
+	_roller_boost_vfx.gravity = Vector3(0.0, 0.8, 0.0)
+	_roller_boost_vfx.initial_velocity_min = 4.0
+	_roller_boost_vfx.initial_velocity_max = 8.0
+	var box := BoxMesh.new()
+	box.size = Vector3(0.16, 0.16, 0.16)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.68, 0.20, 1.0)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.52, 0.12, 1.0)
+	mat.emission_energy_multiplier = 4.2
+	box.material = mat
+	_roller_boost_vfx.mesh = box
+	mount_parent.add_child(_roller_boost_vfx)
 
 
 func _resolve_role_id() -> String:

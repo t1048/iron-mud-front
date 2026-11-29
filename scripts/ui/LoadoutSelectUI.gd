@@ -22,11 +22,14 @@ const COLOR_DARK_TEXT := Color(0.08, 0.09, 0.07, 1.0)
 var _presets: Array[Dictionary] = []
 var _selected_role_id: String = "assault"
 var _selected_weapon_id: String = "heavy_mg"
+var _selected_gadget_id: String = GadgetLoadoutComponent.GADGET_ROLLER_BOOST
 var _spawn_points: Array[Dictionary] = []
 var _selected_spawn_id: String = "BASE"
 
 var _role_buttons_container: HBoxContainer = null
 var _weapon_buttons_container: VBoxContainer = null
+var _gadget_buttons_container: VBoxContainer = null
+var _gadget_stats_label: Label = null
 var _spawn_row: Control = null
 var _spawn_buttons_container: HBoxContainer = null
 var _role_title_label: Label = null
@@ -41,6 +44,7 @@ var _cancel_button: Button = null
 
 var _role_buttons: Dictionary = {}
 var _weapon_buttons: Dictionary = {}
+var _gadget_buttons: Dictionary = {}
 var _spawn_buttons: Dictionary = {}
 
 var _part_slot_list: VBoxContainer = null
@@ -66,6 +70,7 @@ func _ready() -> void:
 		_presets = _build_default_presets()
 	_load_part_catalog()
 	_rebuild_role_buttons()
+	_rebuild_gadget_buttons()
 	_rebuild_part_slot_rows()
 	select_role(_selected_role_id)
 
@@ -175,6 +180,7 @@ func select_role(role_id: String) -> void:
 		var first_weapon: Dictionary = weapons[0]
 		default_weapon_id = str(first_weapon.get("weapon_id", ""))
 	_apply_role_default_parts(target_id, default_weapon_id)
+	select_gadget(GadgetLoadoutComponent.get_default_q_gadget_for_role(target_id))
 	select_weapon(default_weapon_id)
 
 
@@ -212,6 +218,38 @@ func request_deploy() -> void:
 		_selected_role_id = str(_presets[0].get("role_id", "assault"))
 	visible = false
 	deploy_requested.emit(_selected_role_id, _selected_weapon_id)
+
+
+func select_gadget(gadget_id: String) -> void:
+	_ensure_styles()
+	_ensure_nodes()
+	if _gadget_buttons.is_empty():
+		_rebuild_gadget_buttons()
+	var target_id: String = gadget_id.to_lower().strip_edges()
+	if not GadgetLoadoutComponent.is_valid_q_gadget(target_id):
+		target_id = GadgetLoadoutComponent.get_default_q_gadget_for_role(_selected_role_id)
+	_selected_gadget_id = target_id
+	_update_gadget_button_visuals()
+
+	var summary_text: String = ""
+	for entry in GadgetLoadoutComponent.Q_GADGET_CATALOG:
+		if str(entry.get("id", "")) == _selected_gadget_id:
+			summary_text = str(entry.get("summary", ""))
+			break
+	if _gadget_stats_label != null:
+		_gadget_stats_label.text = summary_text if not summary_text.is_empty() else "Qキー選択ガジェット"
+
+	var preset: Dictionary = _find_preset(_selected_role_id)
+	var chosen_weapon: Dictionary = {}
+	for w in preset.get("weapons", []):
+		if str((w as Dictionary).get("weapon_id", "")) == _selected_weapon_id:
+			chosen_weapon = w as Dictionary
+			break
+	_update_selection_summary(preset, chosen_weapon)
+
+
+func get_selected_gadget_id() -> String:
+	return _selected_gadget_id
 
 
 func get_selected_role_id() -> String:
@@ -433,6 +471,47 @@ func _rebuild_weapon_buttons(preset: Dictionary) -> void:
 		_weapon_buttons[weapon_id] = btn
 
 
+func _rebuild_gadget_buttons() -> void:
+	if _gadget_buttons_container == null:
+		return
+	for child in _gadget_buttons_container.get_children():
+		child.queue_free()
+	_gadget_buttons.clear()
+
+	for entry in GadgetLoadoutComponent.Q_GADGET_CATALOG:
+		var gid: String = str(entry.get("id", ""))
+		var gname: String = str(entry.get("name", gid))
+		var btn := Button.new()
+		btn.name = "GadgetButton_%s" % gid
+		btn.toggle_mode = true
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_font_size_override("font_size", 12)
+		btn.add_theme_color_override("font_color", COLOR_NORMAL)
+		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
+		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
+		btn.text = "  [Q] %s" % gname
+		btn.pressed.connect(select_gadget.bind(gid))
+		_gadget_buttons_container.add_child(btn)
+		_gadget_buttons[gid] = btn
+
+
+func _update_gadget_button_visuals() -> void:
+	for gid_var in _gadget_buttons.keys():
+		var gid: String = str(gid_var)
+		var btn: Button = _gadget_buttons[gid] as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var selected: bool = (gid == _selected_gadget_id)
+		btn.button_pressed = selected
+		btn.add_theme_stylebox_override("normal", _style_weapon_selected if selected else _style_weapon_normal)
+		btn.add_theme_stylebox_override("hover", _style_weapon_selected if selected else _style_weapon_hover)
+		btn.add_theme_stylebox_override("pressed", _style_weapon_selected)
+		btn.add_theme_color_override("font_color", COLOR_AMBER if selected else COLOR_NORMAL)
+
+
 func _update_role_button_visuals() -> void:
 	for role_id_var in _role_buttons.keys():
 		var role_id: String = str(role_id_var)
@@ -486,7 +565,12 @@ func _update_selection_summary(preset: Dictionary, weapon: Dictionary) -> void:
 		return
 	var role_name: String = str(preset.get("display_name", _selected_role_id))
 	var weapon_name: String = str(weapon.get("display_name", _selected_weapon_id))
-	_selection_summary_label.text = "AT出撃構成: %s  //  %s" % [role_name, weapon_name]
+	var gadget_name: String = _selected_gadget_id
+	for entry in GadgetLoadoutComponent.Q_GADGET_CATALOG:
+		if str(entry.get("id", "")) == _selected_gadget_id:
+			gadget_name = str(entry.get("name", _selected_gadget_id))
+			break
+	_selection_summary_label.text = "AT出撃構成: %s  //  %s  //  [Q] %s  //  [X] かく乱スモーク" % [role_name, weapon_name, gadget_name]
 
 
 func _on_role_button_pressed(role_id: String) -> void:
@@ -576,6 +660,32 @@ func _ensure_nodes() -> void:
 		_role_equipment_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox/RoleEquipmentLabel") as Label
 	if _weapon_stats_label == null:
 		_weapon_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox/WeaponStatsLabel") as Label
+	if _gadget_buttons_container == null:
+		var weapon_vbox: VBoxContainer = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox") as VBoxContainer
+		if weapon_vbox != null:
+			var existing_list: VBoxContainer = weapon_vbox.get_node_or_null("GadgetList") as VBoxContainer
+			if existing_list != null:
+				_gadget_buttons_container = existing_list
+				_gadget_stats_label = weapon_vbox.get_node_or_null("GadgetStatsLabel") as Label
+			else:
+				var g_header := Label.new()
+				g_header.name = "GadgetSectionLabel"
+				g_header.text = "Qガジェット選択（全兵科共通 / Xはかく乱スモーク固定）"
+				g_header.add_theme_font_size_override("font_size", 12)
+				g_header.add_theme_color_override("font_color", COLOR_AMBER)
+				weapon_vbox.add_child(g_header)
+
+				_gadget_buttons_container = VBoxContainer.new()
+				_gadget_buttons_container.name = "GadgetList"
+				_gadget_buttons_container.add_theme_constant_override("separation", 4)
+				weapon_vbox.add_child(_gadget_buttons_container)
+
+				_gadget_stats_label = Label.new()
+				_gadget_stats_label.name = "GadgetStatsLabel"
+				_gadget_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_gadget_stats_label.add_theme_font_size_override("font_size", 11)
+				_gadget_stats_label.add_theme_color_override("font_color", COLOR_MUTED)
+				weapon_vbox.add_child(_gadget_stats_label)
 	if _selection_summary_label == null:
 		_selection_summary_label = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/SelectionSummaryLabel") as Label
 	if _deploy_button == null:

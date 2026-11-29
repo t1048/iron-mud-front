@@ -7,6 +7,10 @@ signal ai_mech_destroyed(team_id: int, role_id: String, callsign: String)
 const FRIENDLY_ROLES: Array[String] = ["assault", "assault", "heavy", "support"]
 const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "support"]
 
+# Max 1 missile carrier per team (Heavy slot), remaining AI dispersed across other Q-gadgets
+const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "ammo_pack", "javelin", "repair_torch"]
+const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "self_repair", "repair_torch"]
+
 const DEFAULT_PRESET_PATHS: Dictionary = {
 	"assault": "res://data/mechs/assault_preset.tres",
 	"heavy": "res://data/mechs/heavy_preset.tres",
@@ -71,14 +75,16 @@ func reset_squads() -> void:
 	var slot_idx: int = 0
 	for i in range(FRIENDLY_ROLES.size()):
 		var role_id: String = FRIENDLY_ROLES[i]
+		var q_gid: String = FRIENDLY_Q_GADGETS[i] if i < FRIENDLY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
 		var callsign: String = "ALLY-%d" % (i + 2)
-		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign))
+		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid))
 		slot_idx += 1
 
 	for i in range(ENEMY_ROLES.size()):
 		var role_id: String = ENEMY_ROLES[i]
+		var q_gid: String = ENEMY_Q_GADGETS[i] if i < ENEMY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
 		var callsign: String = "ENEMY-%d" % (i + 1)
-		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign))
+		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid))
 		slot_idx += 1
 
 	for i in range(_slots.size()):
@@ -162,16 +168,35 @@ func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
 			continue
 		if not (bool(slot["alive"]) and _is_mech_alive(mech)):
 			continue
+		var m_pos: Vector3 = _extract_node_position(mech)
 		units.append({
-			"position": _extract_node_position(mech),
+			"position": m_pos,
 			"team_id": int(slot["team_id"]),
 			"role_id": str(slot["role_id"]),
 			"is_player": false,
 			"alive": true,
+			"concealed": _is_position_in_disruptor_smoke(m_pos),
 			"callsign": str(slot["callsign"]),
 		})
 
 	return units
+
+
+func _is_position_in_disruptor_smoke(world_pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return false
+	var check_pos: Vector3 = world_pos + Vector3(0.0, 1.5, 0.0)
+	for cloud in tree.get_nodes_in_group("smoke_clouds"):
+		if not is_instance_valid(cloud):
+			continue
+		if "is_expired" in cloud and bool(cloud.get("is_expired")):
+			continue
+		if cloud.has_method("is_point_obscured") and bool(cloud.call("is_point_obscured", check_pos)):
+			return true
+	return false
 
 
 func get_roster_counts() -> Dictionary:
@@ -213,12 +238,13 @@ func get_slot_info(callsign: String) -> Dictionary:
 	return {}
 
 
-func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String) -> Dictionary:
+func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String, q_gadget_id: String = "") -> Dictionary:
 	return {
 		"slot_index": slot_index,
 		"team_id": team_id,
 		"team_slot": team_slot,
 		"role_id": role_id,
+		"q_gadget_id": q_gadget_id,
 		"callsign": callsign,
 		"mech": null,
 		"ai_controller": null,
@@ -286,9 +312,12 @@ func _spawn_slot_mech(slot_index: int, prefer_forward_plant: bool) -> Node:
 		else:
 			mech_3d.transform = spawn_tf
 
+	var q_gadget_id: String = str(slot.get("q_gadget_id", ""))
 	if preset != null and mech.has_method("apply_preset"):
 		var weapon: WeaponData = _load_default_weapon(preset)
-		mech.call("apply_preset", preset, weapon)
+		mech.call("apply_preset", preset, weapon, q_gadget_id)
+	elif not q_gadget_id.is_empty() and mech.has_method("set_q_gadget"):
+		mech.call("set_q_gadget", q_gadget_id)
 
 	_apply_ai_damage_scale(mech)
 
