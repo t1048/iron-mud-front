@@ -186,8 +186,10 @@ func _resupply_owner_mechs(mechs: Array[Node]) -> void:
 
 
 func _apply_ammo_resupply(mech: Node, ratio: float) -> bool:
+	if mech is MechBase:
+		return (mech as MechBase).resupply_ammo(ratio, false)
 	if mech.has_method("resupply_ammo"):
-		var raw: Variant = mech.call("resupply_ammo", ratio)
+		var raw: Variant = mech.call("resupply_ammo", ratio, false) if _method_accepts_arg_count(mech, "resupply_ammo", 2) else mech.call("resupply_ammo", ratio)
 		if raw is bool:
 			return raw
 		if raw is int or raw is float:
@@ -206,6 +208,14 @@ func _apply_ammo_resupply(mech: Node, ratio: float) -> bool:
 			if raw_wc2 is bool:
 				return raw_wc2
 			return true
+	return false
+
+
+func _method_accepts_arg_count(obj: Object, method_name: String, arg_count: int) -> bool:
+	for m in obj.get_method_list():
+		if str(m.get("name", "")) == method_name:
+			var args: Array = m.get("args", []) as Array
+			return args.size() >= arg_count
 	return false
 
 

@@ -182,13 +182,23 @@ func update_gadget_hotbar(slots: Array) -> void:
 		panel.visible = true
 		var slot: Dictionary = slots[i] if slots[i] is Dictionary else {}
 		var key_str: String = str(slot.get("key", "?"))
-		var name_str: String = str(slot.get("name", "GADGET"))
+		var name_str: String = str(slot.get("name", ""))
+		if name_str.is_empty():
+			name_str = str(slot.get("short_name", "GADGET"))
 		var ammo: int = int(slot.get("ammo", 0))
 		var max_ammo: int = int(slot.get("max_ammo", 0))
 		var cd_ratio: float = clampf(float(slot.get("cooldown_ratio", 0.0)), 0.0, 1.0)
 		var is_ready: bool = bool(slot.get("ready", false))
 		var is_active: bool = bool(slot.get("active", false))
-		var status_text: String = str(slot.get("status_text", "READY"))
+		var is_empty: bool = max_ammo > 0 and ammo <= 0
+		var status_text: String = str(slot.get("status_text", ""))
+		if status_text.is_empty():
+			if is_empty:
+				status_text = "EMPTY"
+			elif is_ready:
+				status_text = "READY"
+			else:
+				status_text = "COOLDOWN"
 
 		var header_lbl: Label = w["header"] as Label
 		var ammo_lbl: Label = w["ammo"] as Label
@@ -201,7 +211,7 @@ func update_gadget_hotbar(slots: Array) -> void:
 			ammo_lbl.text = "%d%%" % ammo
 		else:
 			ammo_lbl.text = "%d/%d" % [ammo, max_ammo]
-		bar.value = 1.0 - cd_ratio
+		bar.value = 0.0 if (is_empty and not is_active) else (1.0 - cd_ratio)
 		status_lbl.text = status_text
 
 		if is_active:
@@ -215,10 +225,10 @@ func update_gadget_hotbar(slots: Array) -> void:
 			header_lbl.add_theme_color_override("font_color", COLOR_NORMAL)
 			status_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		else:
-			style.border_color = COLOR_RED if ammo <= 0 else COLOR_AMBER
+			style.border_color = COLOR_RED if is_empty else COLOR_AMBER
 			style.bg_color = Color(0.14, 0.09, 0.08, 0.82)
-			header_lbl.add_theme_color_override("font_color", COLOR_AMBER if ammo > 0 else COLOR_RED)
-			status_lbl.add_theme_color_override("font_color", COLOR_AMBER if ammo > 0 else COLOR_RED)
+			header_lbl.add_theme_color_override("font_color", COLOR_RED if is_empty else COLOR_AMBER)
+			status_lbl.add_theme_color_override("font_color", COLOR_RED if is_empty else COLOR_AMBER)
 
 
 func update_missile_warning(warning_state: Dictionary) -> void:
@@ -264,10 +274,12 @@ func update_missile_warning(warning_state: Dictionary) -> void:
 	if _missile_warning_panel != null:
 		_missile_warning_panel.visible = incoming
 	if _missile_warning_label != null and incoming:
+		var has_flare: bool = bool(warning_state.get("has_flare", _has_x_flare_equipped()))
+		var action_hint: String = "PRESS [X] FLARE" if has_flare else "EVADE / TAKE COVER"
 		if incoming_dist > 0.5:
-			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] CHAFF SMOKE (%dm)" % int(round(incoming_dist))
+			_missile_warning_label.text = "MISSILE INCOMING — %s (%dm)" % [action_hint, int(round(incoming_dist))]
 		else:
-			_missile_warning_label.text = "MISSILE INCOMING — PRESS [X] CHAFF SMOKE"
+			_missile_warning_label.text = "MISSILE INCOMING — %s" % action_hint
 
 
 func get_lock_marker_state() -> Dictionary:
@@ -373,6 +385,36 @@ func _on_lock_marker_overlay_draw() -> void:
 
 func get_gadget_hotbar_slot_count() -> int:
 	return _last_slots_data.size()
+
+
+func get_last_gadget_slots() -> Array:
+	return _last_slots_data.duplicate(true)
+
+
+func get_gadget_slot_display(index: int) -> Dictionary:
+	if index < 0 or index >= _slot_widgets.size():
+		return {}
+	var w: Dictionary = _slot_widgets[index]
+	var header_lbl: Label = w.get("header", null) as Label
+	var ammo_lbl: Label = w.get("ammo", null) as Label
+	var status_lbl: Label = w.get("status", null) as Label
+	var bar: ProgressBar = w.get("bar", null) as ProgressBar
+	return {
+		"header": header_lbl.text if header_lbl != null else "",
+		"ammo": ammo_lbl.text if ammo_lbl != null else "",
+		"status": status_lbl.text if status_lbl != null else "",
+		"bar_value": bar.value if bar != null else 0.0,
+	}
+
+
+func _has_x_flare_equipped() -> bool:
+	for item in _last_slots_data:
+		if item is Dictionary:
+			var slot: Dictionary = item as Dictionary
+			if str(slot.get("key", "")).to_upper() == "X":
+				var sid: String = str(slot.get("id", "")).to_lower()
+				return sid == "flare" or sid == "chaff_smoke"
+	return false
 
 
 func is_missile_warning_visible() -> bool:
@@ -562,11 +604,12 @@ func update_minimap(
 	player_yaw: float,
 	plants: Array,
 	cores: Array,
-	units: Array = []
+	units: Array = [],
+	recon_sensors: Array = []
 ) -> void:
 	_ensure_nodes()
 	if _tactical_minimap != null:
-		_tactical_minimap.update_minimap(player_pos, player_yaw, plants, cores, units)
+		_tactical_minimap.update_minimap(player_pos, player_yaw, plants, cores, units, recon_sensors)
 
 
 func bind_part_damage_component(component: Node) -> void:

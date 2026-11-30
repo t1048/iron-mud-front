@@ -18,6 +18,9 @@ const COLOR_AMBER := Color(0.95, 0.68, 0.18, 1.0)
 const COLOR_PLAYER := Color(0.96, 0.94, 0.72, 1.0)
 const COLOR_OUTLINE := Color(0.05, 0.06, 0.04, 0.95)
 const COLOR_CORE_ALERT := Color(1.0, 0.16, 0.12, 1.0)
+const COLOR_SENSOR_FILL := Color(0.28, 0.82, 0.76, 0.10)
+const COLOR_SENSOR_RING := Color(0.36, 0.92, 0.84, 0.55)
+const COLOR_SENSOR_MARKER := Color(0.42, 0.96, 0.88, 0.95)
 
 const HEADER_HEIGHT: float = 20.0
 const PADDING: float = 6.0
@@ -30,6 +33,7 @@ var _player_yaw: float = 0.0
 var _plants: Array = []
 var _cores: Array = []
 var _units: Array = []
+var _recon_sensors: Array[Dictionary] = []
 var _friendly_core_alert: bool = false
 var _enemy_core_alert: bool = false
 var _alert_pulse_time: float = 0.0
@@ -65,12 +69,20 @@ func set_obstacles(rects: Array) -> void:
 	queue_redraw()
 
 
-func update_minimap(player_pos: Vector3, player_yaw: float, plants: Array, cores: Array, units: Array = []) -> void:
+func update_minimap(
+	player_pos: Vector3,
+	player_yaw: float,
+	plants: Array,
+	cores: Array,
+	units: Array = [],
+	recon_sensors: Array = []
+) -> void:
 	_player_pos = player_pos
 	_player_yaw = player_yaw
 	_plants = plants.duplicate(true)
 	_cores = cores.duplicate(true)
 	_units = units.duplicate(true)
+	_recon_sensors = _normalize_recon_sensors(recon_sensors)
 
 	var f_alert: bool = false
 	var e_alert: bool = false
@@ -132,6 +144,15 @@ func get_obstacle_count() -> int:
 	return _obstacles.size()
 
 
+func set_recon_sensors(sensors: Array) -> void:
+	_recon_sensors = _normalize_recon_sensors(sensors)
+	queue_redraw()
+
+
+func get_recon_sensor_count() -> int:
+	return _recon_sensors.size()
+
+
 func get_bounds() -> Dictionary:
 	return {"min_xz": _min_xz, "max_xz": _max_xz}
 
@@ -178,6 +199,23 @@ func _draw() -> void:
 		)
 		draw_rect(r, COLOR_OBSTACLE_FILL, true)
 		draw_rect(r, COLOR_OBSTACLE_EDGE, false, 1.0)
+
+	# Friendly Recon Sensor coverage rings & markers
+	if not _recon_sensors.is_empty():
+		var span_x: float = maxf(_max_xz.x - _min_xz.x, 1.0)
+		var span_z: float = maxf(_max_xz.y - _min_xz.y, 1.0)
+		var px_per_m: float = 0.5 * (radar_rect.size.x / span_x + radar_rect.size.y / span_z)
+		var max_r: float = maxf(radar_rect.size.x, radar_rect.size.y)
+		for sensor in _recon_sensors:
+			if int(sensor.get("team_id", -1)) != 0:
+				continue
+			var s_pos2d: Vector2 = _extract_minimap_pos(sensor.get("position", Vector3.ZERO))
+			var world_r: float = maxf(float(sensor.get("radius", 35.0)), 1.0)
+			var ring_r: float = clampf(world_r * px_per_m, 6.0, max_r)
+			draw_circle(s_pos2d, ring_r, COLOR_SENSOR_FILL)
+			draw_arc(s_pos2d, ring_r, 0.0, TAU, 32, COLOR_SENSOR_RING, 1.2)
+			draw_circle(s_pos2d, 3.0, COLOR_OUTLINE)
+			draw_circle(s_pos2d, 2.0, COLOR_SENSOR_MARKER)
 
 	# Cores
 	for core_item in _cores:
@@ -272,3 +310,39 @@ func _extract_minimap_pos(pos_val: Variant) -> Vector2:
 	if pos_val is Vector2:
 		return world_xz_to_minimap(pos_val)
 	return world_xz_to_minimap(Vector2.ZERO)
+
+
+func _normalize_recon_sensors(sensors: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item in sensors:
+		if item is Dictionary:
+			var d: Dictionary = item as Dictionary
+			if bool(d.get("is_expired", false)):
+				continue
+			if d.has("alive") and not bool(d.get("alive", true)):
+				continue
+			var team_id: int = int(d.get("team_id", -1))
+			if team_id != 0:
+				continue
+			var radius: float = float(d.get("radius", d.get("sensor_radius", 35.0)))
+			out.append({
+				"team_id": team_id,
+				"position": d.get("position", Vector3.ZERO),
+				"radius": radius,
+			})
+		elif item is Node3D and is_instance_valid(item):
+			var node: Node3D = item as Node3D
+			if "is_expired" in node and bool(node.get("is_expired")):
+				continue
+			if node.has_method("is_alive") and not bool(node.call("is_alive")):
+				continue
+			var team_id: int = int(node.get("team_id")) if "team_id" in node else -1
+			if team_id != 0:
+				continue
+			var radius: float = float(node.get("sensor_radius")) if "sensor_radius" in node else 35.0
+			out.append({
+				"team_id": team_id,
+				"position": node.global_position if node.is_inside_tree() else node.position,
+				"radius": radius,
+			})
+	return out

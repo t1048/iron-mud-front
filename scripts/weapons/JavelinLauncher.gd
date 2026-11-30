@@ -186,7 +186,7 @@ func _update_active_lock(dt: float, aim_origin: Vector3, aim_direction: Vector3)
 	var dir_norm: Vector3 = aim_direction.normalized() if aim_direction.length_squared() > 0.0001 else Vector3.FORWARD
 	var min_dot: float = cos(deg_to_rad(lock_cone_deg))
 
-	# 1. Maintain existing lock if still in cone/range (with 0.4s obstacle grace, instant break on smoke)
+	# 1. Maintain existing lock if still in cone/range (with 0.4s obstacle grace, instant break on flares)
 	if locked_target != null and is_instance_valid(locked_target) and _is_target_valid(locked_target):
 		var target_pos: Vector3 = _get_target_aim_point(locked_target)
 		var to_cur: Vector3 = target_pos - aim_origin
@@ -194,8 +194,8 @@ func _update_active_lock(dt: float, aim_origin: Vector3, aim_direction: Vector3)
 		var in_cone: bool = dist >= 2.0 and dist <= max_lock_range and (to_cur / maxf(dist, 0.001)).dot(dir_norm) >= min_dot
 		if in_cone:
 			var los: Dictionary = _check_line_of_sight(aim_origin, locked_target)
-			if bool(los.get("smoke_blocked", false)):
-				# Chaff/disruptor smoke immediately breaks lock
+			if bool(los.get("flare_blocked", false)):
+				# Active flare/chaff decoys immediately break lock
 				_clear_lock()
 				return
 			if not bool(los.get("visible", false)):
@@ -293,21 +293,27 @@ func _find_best_lock_target(aim_origin: Vector3, dir_norm: Vector3) -> Node3D:
 func _check_line_of_sight(aim_origin: Vector3, target: Node3D) -> Dictionary:
 	var target_pos: Vector3 = _get_target_aim_point(target)
 
-	# 1. Smoke / disruptor cloud obscuration check
+	# 1. Active flare/chaff decoy disruption check (optical smoke does NOT block Javelin lock-on)
 	if is_inside_tree():
 		var tree: SceneTree = get_tree()
 		if tree != null:
-			for cloud_node in tree.get_nodes_in_group("smoke_clouds"):
-				if not is_instance_valid(cloud_node):
+			var owner_team: int = _get_owner_team()
+			for flare_node in tree.get_nodes_in_group("flare_decoy"):
+				if not (flare_node is Node3D) or not is_instance_valid(flare_node):
 					continue
-				if "is_expired" in cloud_node and bool(cloud_node.get("is_expired")):
+				if flare_node.has_method("is_active_decoy") and not bool(flare_node.call("is_active_decoy")):
 					continue
-				if cloud_node.has_method("is_point_obscured"):
-					if bool(cloud_node.call("is_point_obscured", target_pos)) or bool(cloud_node.call("is_point_obscured", aim_origin)):
-						return {"visible": false, "smoke_blocked": true}
-				if cloud_node.has_method("is_segment_obscured"):
-					if bool(cloud_node.call("is_segment_obscured", aim_origin, target_pos)):
-						return {"visible": false, "smoke_blocked": true}
+				if owner_team >= 0 and "team_id" in flare_node:
+					var f_team: int = int(flare_node.get("team_id"))
+					if f_team >= 0 and f_team == owner_team:
+						continue
+				var flare_3d: Node3D = flare_node as Node3D
+				var f_pos: Vector3 = flare_3d.global_position if flare_3d.is_inside_tree() else flare_3d.position
+				var flare_radius: float = 24.0
+				if "decoy_radius" in flare_node:
+					flare_radius = maxf(6.0, float(flare_node.get("decoy_radius")))
+				if f_pos.distance_squared_to(target_pos) <= flare_radius * flare_radius:
+					return {"visible": false, "flare_blocked": true}
 
 	# 2. Physics raycast check against obstacles/buildings
 	if is_inside_tree():
@@ -324,9 +330,9 @@ func _check_line_of_sight(aim_origin: Vector3, target: Node3D) -> Dictionary:
 			if not hit.is_empty():
 				var collider: Object = hit.get("collider", null)
 				if collider is Node and not _is_node_part_of(collider as Node, target):
-					return {"visible": false, "smoke_blocked": false}
+					return {"visible": false, "flare_blocked": false}
 
-	return {"visible": true, "smoke_blocked": false}
+	return {"visible": true, "flare_blocked": false}
 
 
 func _is_node_part_of(node: Node, target: Node) -> bool:

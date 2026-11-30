@@ -11,6 +11,10 @@ const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "sup
 const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "repair_torch"]
 const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "self_repair", "repair_torch"]
 
+# Max 1 smoke carrier per team across 5v5 AI
+const FRIENDLY_X_GADGETS: Array[String] = ["flare", "recon_sensor", "ammo_pack", "smoke"]
+const ENEMY_X_GADGETS: Array[String] = ["flare", "recon_sensor", "flare", "ammo_pack", "smoke"]
+
 const DEFAULT_PRESET_PATHS: Dictionary = {
 	"assault": "res://data/mechs/assault_preset.tres",
 	"heavy": "res://data/mechs/heavy_preset.tres",
@@ -76,15 +80,17 @@ func reset_squads() -> void:
 	for i in range(FRIENDLY_ROLES.size()):
 		var role_id: String = FRIENDLY_ROLES[i]
 		var q_gid: String = FRIENDLY_Q_GADGETS[i] if i < FRIENDLY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
+		var x_gid: String = FRIENDLY_X_GADGETS[i] if i < FRIENDLY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
 		var callsign: String = "ALLY-%d" % (i + 2)
-		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid))
+		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid, x_gid))
 		slot_idx += 1
 
 	for i in range(ENEMY_ROLES.size()):
 		var role_id: String = ENEMY_ROLES[i]
 		var q_gid: String = ENEMY_Q_GADGETS[i] if i < ENEMY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
+		var x_gid: String = ENEMY_X_GADGETS[i] if i < ENEMY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
 		var callsign: String = "ENEMY-%d" % (i + 1)
-		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid))
+		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid, x_gid))
 		slot_idx += 1
 
 	for i in range(_slots.size()):
@@ -146,10 +152,12 @@ func get_all_ai_controllers(team_id: int = -1) -> Array[Node]:
 
 func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
 	var units: Array[Dictionary] = []
+	var observer_team: int = 0
 
 	if player_mech != null and is_instance_valid(player_mech):
 		var p_pos: Vector3 = _extract_node_position(player_mech)
 		var p_team: int = int(player_mech.get("team_id")) if "team_id" in player_mech else 0
+		observer_team = p_team
 		var p_role: String = str(player_mech.get("role_id")) if "role_id" in player_mech else "assault"
 		var p_alive: bool = _is_mech_alive(player_mech)
 		if p_alive:
@@ -169,17 +177,48 @@ func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
 		if not (bool(slot["alive"]) and _is_mech_alive(mech)):
 			continue
 		var m_pos: Vector3 = _extract_node_position(mech)
+		var unit_team: int = int(slot["team_id"])
 		units.append({
 			"position": m_pos,
-			"team_id": int(slot["team_id"]),
+			"team_id": unit_team,
 			"role_id": str(slot["role_id"]),
 			"is_player": false,
 			"alive": true,
-			"concealed": _is_position_in_disruptor_smoke(m_pos),
+			"concealed": _is_unit_concealed_on_minimap(mech, m_pos, unit_team, observer_team),
 			"callsign": str(slot["callsign"]),
 		})
 
 	return units
+
+
+func _is_unit_concealed_on_minimap(mech: Node, world_pos: Vector3, unit_team: int, observer_team: int) -> bool:
+	if not _is_position_in_disruptor_smoke(world_pos):
+		return false
+	if mech != null and is_instance_valid(mech) and mech.has_method("is_muzzle_flash_revealed") and bool(mech.call("is_muzzle_flash_revealed")):
+		return false
+	if unit_team != observer_team and _is_point_detected_by_recon_sensor(world_pos, observer_team):
+		return false
+	return true
+
+
+func _is_point_detected_by_recon_sensor(world_pos: Vector3, observer_team: int) -> bool:
+	if not is_inside_tree():
+		return false
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return false
+	for sensor in tree.get_nodes_in_group("recon_sensors"):
+		if not is_instance_valid(sensor):
+			continue
+		if "is_expired" in sensor and bool(sensor.get("is_expired")):
+			continue
+		if sensor.has_method("is_alive") and not bool(sensor.call("is_alive")):
+			continue
+		if "team_id" in sensor and int(sensor.get("team_id")) != observer_team:
+			continue
+		if sensor.has_method("is_point_detected") and bool(sensor.call("is_point_detected", world_pos)):
+			return true
+	return false
 
 
 func _is_position_in_disruptor_smoke(world_pos: Vector3) -> bool:
@@ -238,13 +277,14 @@ func get_slot_info(callsign: String) -> Dictionary:
 	return {}
 
 
-func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String, q_gadget_id: String = "") -> Dictionary:
+func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String, q_gadget_id: String = "", x_gadget_id: String = "") -> Dictionary:
 	return {
 		"slot_index": slot_index,
 		"team_id": team_id,
 		"team_slot": team_slot,
 		"role_id": role_id,
 		"q_gadget_id": q_gadget_id,
+		"x_gadget_id": x_gadget_id,
 		"callsign": callsign,
 		"mech": null,
 		"ai_controller": null,
@@ -252,6 +292,16 @@ func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, 
 		"pending_respawn": false,
 		"respawn_timer": 0.0,
 	}
+
+
+static func _get_default_x_gadget_for_role(role_id: String) -> String:
+	match role_id.to_lower().strip_edges():
+		"heavy":
+			return "ammo_pack"
+		"support":
+			return "smoke"
+		_:
+			return "flare"
 
 
 func _load_presets(custom_presets: Dictionary) -> void:
@@ -313,11 +363,14 @@ func _spawn_slot_mech(slot_index: int, prefer_forward_plant: bool) -> Node:
 			mech_3d.transform = spawn_tf
 
 	var q_gadget_id: String = str(slot.get("q_gadget_id", ""))
+	var x_gadget_id: String = str(slot.get("x_gadget_id", ""))
 	if preset != null and mech.has_method("apply_preset"):
 		var weapon: WeaponData = _load_default_weapon(preset)
 		mech.call("apply_preset", preset, weapon, q_gadget_id)
 	elif not q_gadget_id.is_empty() and mech.has_method("set_q_gadget"):
 		mech.call("set_q_gadget", q_gadget_id)
+	if not x_gadget_id.is_empty() and mech.has_method("set_x_gadget"):
+		mech.call("set_x_gadget", x_gadget_id)
 
 	_apply_ai_damage_scale(mech)
 

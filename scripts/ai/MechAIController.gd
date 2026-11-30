@@ -13,8 +13,14 @@ const CMD_REGROUP := "REGROUP"
 const CMD_REPAIR := "REPAIR"
 const CMD_DEFEND := "DEFEND"
 
+const SMOKE_CQB_VISIBLE_RANGE: float = 12.0
+const SMOKE_DUPLICATE_GUARD_RADIUS: float = 12.0
+const AMMO_PACK_ALLY_RANGE: float = 12.0
+const RECON_ENGAGE_ENEMY_RANGE: float = 38.0
+
 @export_group("Balance Parameters")
 @export var aim_inaccuracy_deg: float = 3.5
+@export var smoke_return_fire_inaccuracy_deg: float = 9.5
 @export var engage_range: float = 55.0
 @export var decision_interval: float = 0.25
 @export var retreat_hp_ratio: float = 0.25
@@ -56,9 +62,12 @@ var _path_destination: Vector3 = Vector3.INF
 var _decision_timer: float = 0.0
 var _aim_jitter_timer: float = 0.0
 var _aim_jitter_offset: Vector2 = Vector2.ZERO
+var _aim_jitter_norm: Vector2 = Vector2.ZERO
 var _flare_cooldown_timer: float = 0.0
 var _flare_check_timer: float = 0.0
+var _x_gadget_cooldown_timer: float = 0.0
 var _javelin_cooldown_timer: float = 0.0
+var _firing_at_muzzle_flash_in_smoke: bool = false
 var _local_radio_order: Dictionary = {}
 var _last_input_state: MechInputState = MechInputState.new()
 var _stance_active: bool = false
@@ -166,6 +175,7 @@ func step_ai(delta: float, blackboard: AIBlackboard, apply_to_mech: bool = true)
 
 	_flare_cooldown_timer = maxf(0.0, _flare_cooldown_timer - dt)
 	_flare_check_timer = maxf(0.0, _flare_check_timer - dt)
+	_x_gadget_cooldown_timer = maxf(0.0, _x_gadget_cooldown_timer - dt)
 	_javelin_cooldown_timer = maxf(0.0, _javelin_cooldown_timer - dt)
 
 	# Immediate reaction if scramble defense just activated for this mech
@@ -213,20 +223,55 @@ func is_stance_active() -> bool:
 	return _stance_active
 
 
-func is_target_obscured(from_pos: Vector3, to_pos: Vector3, blackboard: AIBlackboard) -> bool:
+func is_firing_through_smoke_at_muzzle_flash() -> bool:
+	return _firing_at_muzzle_flash_in_smoke
+
+
+func get_effective_aim_inaccuracy_deg() -> float:
+	var base_deg: float = maxf(0.0, aim_inaccuracy_deg)
+	if _firing_at_muzzle_flash_in_smoke:
+		return base_deg + maxf(0.0, smoke_return_fire_inaccuracy_deg)
+	return base_deg
+
+
+func is_target_obscured(from_pos: Vector3, to_pos: Vector3, blackboard: AIBlackboard, target_node: Node3D = null) -> bool:
+	if not _is_raw_smoke_obscured(from_pos, to_pos, blackboard):
+		return false
+
+	# Exception (a): Close-quarters <= 12.0m is NOT obscured by smoke.
+	if from_pos.distance_to(to_pos) <= SMOKE_CQB_VISIBLE_RANGE:
+		return false
+
+	# Exception (b): Friendly ReconSensorBeacon reveals targets inside smoke.
+	if _is_point_detected_by_friendly_recon(to_pos, blackboard):
+		return false
+
+	# Exception (c): Muzzle-flash reveal allows spotting/returning fire through smoke (with reduced accuracy).
+	if _is_target_muzzle_flash_revealed(target_node):
+		return false
+
+	return true
+
+
+func _is_muzzle_flash_only_through_smoke(from_pos: Vector3, to_pos: Vector3, blackboard: AIBlackboard, target_node: Node3D) -> bool:
+	if not _is_target_muzzle_flash_revealed(target_node):
+		return false
+	if not _is_raw_smoke_obscured(from_pos, to_pos, blackboard):
+		return false
+	if from_pos.distance_to(to_pos) <= SMOKE_CQB_VISIBLE_RANGE:
+		return false
+	if _is_point_detected_by_friendly_recon(to_pos, blackboard):
+		return false
+	return true
+
+
+func _is_raw_smoke_obscured(from_pos: Vector3, to_pos: Vector3, blackboard: AIBlackboard) -> bool:
 	var from_eye: Vector3 = from_pos + Vector3(0.0, 1.5, 0.0)
 	var to_eye: Vector3 = to_pos + Vector3(0.0, 1.5, 0.0)
 	var midpoint: Vector3 = (from_pos + to_pos) * 0.5
 	var mid_eye: Vector3 = (from_eye + to_eye) * 0.5
 
-	var clouds: Array = []
-	if blackboard != null and not blackboard.smoke_clouds.is_empty():
-		clouds = blackboard.smoke_clouds
-	elif _mech != null and is_instance_valid(_mech) and _mech.is_inside_tree():
-		var tree: SceneTree = _mech.get_tree()
-		if tree != null:
-			clouds = tree.get_nodes_in_group("smoke_clouds")
-
+	var clouds: Array = _get_active_smoke_clouds(blackboard)
 	for cloud: Variant in clouds:
 		if not is_instance_valid(cloud) or not (cloud is Object):
 			continue
@@ -248,6 +293,40 @@ func is_target_obscured(from_pos: Vector3, to_pos: Vector3, blackboard: AIBlackb
 			if bool(obj.call("is_segment_obscured", from_eye, to_eye)):
 				return true
 	return false
+
+
+func _get_active_smoke_clouds(blackboard: AIBlackboard) -> Array:
+	if blackboard != null and not blackboard.smoke_clouds.is_empty():
+		return blackboard.smoke_clouds
+	if _mech != null and is_instance_valid(_mech) and _mech.is_inside_tree():
+		var tree: SceneTree = _mech.get_tree()
+		if tree != null:
+			return tree.get_nodes_in_group("smoke_clouds")
+	return []
+
+
+func _is_point_detected_by_friendly_recon(point: Vector3, blackboard: AIBlackboard) -> bool:
+	var observer_team: int = _mech.team_id if (_mech != null and is_instance_valid(_mech)) else (blackboard.team_id if blackboard != null else 0)
+	var tree: SceneTree = _mech.get_tree() if (_mech != null and is_instance_valid(_mech) and _mech.is_inside_tree()) else null
+	if blackboard != null:
+		return blackboard.is_point_detected_by_recon(point, observer_team, tree)
+	if tree == null:
+		return false
+	for sensor: Variant in tree.get_nodes_in_group("recon_sensors"):
+		if not AIBlackboard._is_valid_recon_sensor(sensor):
+			continue
+		var obj: Object = sensor as Object
+		if "team_id" in obj and int(obj.get("team_id")) != observer_team:
+			continue
+		if obj.has_method("is_point_detected") and bool(obj.call("is_point_detected", point)):
+			return true
+	return false
+
+
+func _is_target_muzzle_flash_revealed(target_node: Node3D) -> bool:
+	if target_node == null or not is_instance_valid(target_node):
+		return false
+	return target_node.has_method("is_muzzle_flash_revealed") and bool(target_node.call("is_muzzle_flash_revealed"))
 
 
 func _evaluate_tactical_decision(bb: AIBlackboard) -> void:
@@ -516,7 +595,7 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		var target_pos: Vector3 = _get_node_pos(_combat_target)
 		var max_fire_range: float = maxf(engage_range, heavy_preferred_max_range) if _role_id == ROLE_HEAVY else engage_range
 		var dist_to_target: float = my_pos.distance_to(target_pos)
-		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb) and _has_line_of_sight(my_pos, _combat_target):
+		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb, _combat_target) and _has_line_of_sight(my_pos, _combat_target):
 			valid_combat_target = _combat_target
 
 	# Clear invalid or destroyed blocking barricade reference
@@ -565,10 +644,13 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	if _mech.upper_body != null:
 		aim_yaw = wrapf(aim_yaw + _mech.upper_body.rotation.y, -PI, PI)
 
+	_firing_at_muzzle_flash_in_smoke = false
 	if valid_combat_target != null and not actively_repairing:
 		var aim_point: Vector3 = _get_aim_point_for_target(valid_combat_target, bb)
 		var muzzle_origin: Vector3 = _get_muzzle_origin()
-		var jittered_point: Vector3 = _apply_aim_inaccuracy(muzzle_origin, aim_point)
+		_firing_at_muzzle_flash_in_smoke = _is_muzzle_flash_only_through_smoke(my_pos, _get_node_pos(valid_combat_target), bb, valid_combat_target)
+		var extra_spread_deg: float = smoke_return_fire_inaccuracy_deg if _firing_at_muzzle_flash_in_smoke else 0.0
+		var jittered_point: Vector3 = _apply_aim_inaccuracy(muzzle_origin, aim_point, extra_spread_deg)
 		var to_aim: Vector3 = jittered_point - muzzle_origin
 		var horiz_dist: float = Vector2(to_aim.x, to_aim.z).length()
 		aim_yaw = atan2(-to_aim.x, -to_aim.z)
@@ -650,16 +732,63 @@ func _apply_gadget_and_countermeasure_inputs(input_state: MechInputState, valid_
 		if raw_warn is Dictionary:
 			warn = raw_warn as Dictionary
 
-	# 1. [X] Chaff/Disruptor Smoke: evade incoming missiles or break LOS when heavily damaged under fire
-	var should_consider_smoke: bool = bool(warn.get("incoming_missile", false))
-	if not should_consider_smoke and valid_combat_target != null and _get_torso_hp_ratio(_mech) < 0.45:
-		should_consider_smoke = true
+	var my_pos: Vector3 = _get_node_pos(_mech)
 
-	if should_consider_smoke and _flare_cooldown_timer <= 0.0 and _flare_check_timer <= 0.0:
-		_flare_check_timer = maxf(0.1, ai_flare_check_interval)
-		if randf() <= clampf(ai_flare_reaction_chance, 0.0, 1.0):
-			input_state.use_flare = true
-			_flare_cooldown_timer = maxf(1.5, ai_flare_cooldown)
+	# 1. [X] Support / Countermeasure slot branched by equipped X-gadget
+	var x_gadget: String = _mech.get_x_gadget() if _mech.has_method("get_x_gadget") else "flare"
+	match x_gadget:
+		"flare":
+			var has_missile_threat: bool = (
+				bool(warn.get("incoming_missile", false))
+				or bool(warn.get("being_locked", false))
+				or bool(warn.get("lock_warning", false))
+			)
+			if has_missile_threat and _flare_cooldown_timer <= 0.0 and _flare_check_timer <= 0.0:
+				_flare_check_timer = maxf(0.1, ai_flare_check_interval)
+				if randf() <= clampf(ai_flare_reaction_chance, 0.0, 1.0):
+					input_state.use_flare = true
+					_flare_cooldown_timer = maxf(1.5, ai_flare_cooldown)
+
+		"smoke":
+			if _x_gadget_cooldown_timer <= 0.0 and not _has_active_smoke_within(my_pos, SMOKE_DUPLICATE_GUARD_RADIUS, bb):
+				var retreating_or_critical: bool = (_current_goal == "RETREAT_REPAIR" or _get_torso_hp_ratio(_mech) < 0.35)
+				var covering_wounded_ally: bool = (
+					_repair_target != null
+					and is_instance_valid(_repair_target)
+					and _is_ally_needs_repair(_repair_target)
+					and my_pos.distance_to(_get_node_pos(_repair_target)) <= SMOKE_DUPLICATE_GUARD_RADIUS
+					and (valid_combat_target != null or _has_nearby_enemy(bb, my_pos, engage_range))
+				)
+				if retreating_or_critical or covering_wounded_ally:
+					input_state.use_flare = true
+					_x_gadget_cooldown_timer = 2.5
+
+		"recon_sensor":
+			if _x_gadget_cooldown_timer <= 0.0:
+				var enemy_in_smoke: bool = _has_smoke_obscured_enemy(my_pos, bb)
+				var pushing_or_engaging: bool = (
+					_current_goal in ["CAPTURE_PLANT", "PUSH_CORE", "ENGAGE_ENEMY", "ENGAGE_HEAVY", "ORDER_ATTACK", "SCRAMBLE_DEFENSE"]
+					and _has_nearby_enemy(bb, my_pos, RECON_ENGAGE_ENEMY_RANGE)
+					and not _is_point_detected_by_friendly_recon(my_pos, bb)
+				)
+				if enemy_in_smoke or pushing_or_engaging:
+					input_state.use_flare = true
+					_x_gadget_cooldown_timer = 3.0
+
+		"ammo_pack":
+			if _x_gadget_cooldown_timer <= 0.0:
+				var needs_resupply: bool = _is_mech_low_ammo(_mech) or _is_mech_low_gadgets(_mech)
+				if not needs_resupply and bb != null:
+					for ally: Variant in bb.friendly_mechs:
+						if is_instance_valid(ally) and ally != _mech and ally is Node3D and _is_mech_alive(ally as Node3D):
+							var ally_node: Node3D = ally as Node3D
+							if my_pos.distance_to(_get_node_pos(ally_node)) <= AMMO_PACK_ALLY_RANGE:
+								if _is_mech_low_ammo(ally_node) or _is_mech_low_gadgets(ally_node):
+									needs_resupply = true
+									break
+				if needs_resupply:
+					input_state.use_flare = true
+					_x_gadget_cooldown_timer = 2.0
 
 	# 2. [Q] Unified Selectable Gadget behavior (shared rules with player)
 	var q_gadget: String = _mech.get_q_gadget() if _mech.has_method("get_q_gadget") else ""
@@ -678,13 +807,13 @@ func _apply_gadget_and_countermeasure_inputs(input_state: MechInputState, valid_
 				input_state.use_gadget_q = false
 				_javelin_cooldown_timer = maxf(4.0, ai_javelin_cooldown)
 			elif has_ammo and _javelin_cooldown_timer <= 0.0 and valid_combat_target != null:
-				var dist: float = _get_node_pos(_mech).distance_to(_get_node_pos(valid_combat_target))
-				if dist >= 18.0 and dist <= 105.0 and not is_target_obscured(_get_node_pos(_mech), _get_node_pos(valid_combat_target), bb):
+				var dist: float = my_pos.distance_to(_get_node_pos(valid_combat_target))
+				if dist >= 18.0 and dist <= 105.0:
 					input_state.use_gadget_q = true
 
 		GadgetLoadoutComponent.GADGET_ROLLER_BOOST:
 			if _has_target_position:
-				var dist_to_goal: float = _get_node_pos(_mech).distance_to(_target_position)
+				var dist_to_goal: float = my_pos.distance_to(_target_position)
 				if dist_to_goal >= 22.0 or _get_torso_hp_ratio(_mech) < 0.4:
 					input_state.use_gadget_q = true
 
@@ -693,23 +822,11 @@ func _apply_gadget_and_countermeasure_inputs(input_state: MechInputState, valid_
 			if pdc != null and (_get_torso_hp_ratio(_mech) < 0.65 or pdc.is_part_broken(PartDamageComponent.PART_LEGS) or pdc.is_part_broken(PartDamageComponent.PART_ARMS)):
 				input_state.use_gadget_q = true
 
-		GadgetLoadoutComponent.GADGET_AMMO_PACK:
-			if bb != null and _mech.has_ammo_pack_dispenser and _mech.ammo_pack_charges > 0 and _mech.ammo_pack_cooldown <= 0.0:
-				var my_pos: Vector3 = _get_node_pos(_mech)
-				if _is_mech_low_ammo(_mech):
-					input_state.use_gadget_q = true
-				else:
-					for ally: Variant in bb.friendly_mechs:
-						if is_instance_valid(ally) and ally != _mech and ally is Node3D and _is_mech_alive(ally as Node3D):
-							if my_pos.distance_to(_get_node_pos(ally as Node3D)) <= 10.0 and _is_mech_low_ammo(ally as Node3D):
-								input_state.use_gadget_q = true
-								break
 
-
-func _execute_support_actions(dt: float, bb: AIBlackboard, my_pos: Vector3) -> bool:
+func _execute_support_actions(dt: float, _bb: AIBlackboard, my_pos: Vector3) -> bool:
 	var repaired_now: bool = false
 
-	# 1. Repair torch on wounded/broken ally
+	# Repair torch on wounded/broken ally (smoke & ammo_pack are handled via unified X-slot)
 	if _repair_target != null and is_instance_valid(_repair_target) and _is_ally_needs_repair(_repair_target):
 		var repair_range: float = 7.0
 		if _mech.repair_torch != null and is_instance_valid(_mech.repair_torch):
@@ -719,29 +836,6 @@ func _execute_support_actions(dt: float, bb: AIBlackboard, my_pos: Vector3) -> b
 			var healed: float = _mech.use_repair_torch(dt, _repair_target)
 			if healed > 0.0:
 				repaired_now = true
-
-	# 2. Deploy smoke if self or ally is damaged under fire
-	if _mech.smoke_launcher != null and is_instance_valid(_mech.smoke_launcher) and _mech.smoke_launcher.can_fire():
-		var self_damaged: bool = _get_torso_hp_ratio(_mech) < support_smoke_hp_ratio
-		var ally_under_threat: bool = _repair_target != null and is_instance_valid(_repair_target) and _combat_target != null and is_instance_valid(_combat_target)
-		var self_under_threat: bool = self_damaged and _combat_target != null and is_instance_valid(_combat_target)
-		if self_under_threat or ally_under_threat:
-			var shield_anchor: Vector3 = _get_node_pos(_repair_target) if ally_under_threat else my_pos
-			var enemy_pos: Vector3 = _get_node_pos(_combat_target)
-			var smoke_pos: Vector3 = shield_anchor.lerp(enemy_pos, 0.35)
-			_mech.fire_smoke(smoke_pos)
-
-	# 3. Deploy ammo pack if nearby ally is low on ammo
-	if _mech.has_ammo_pack_dispenser and _mech.ammo_pack_charges > 0 and _mech.ammo_pack_cooldown <= 0.0:
-		for ally: Variant in bb.friendly_mechs:
-			if not is_instance_valid(ally) or ally == _mech or not (ally is Node3D):
-				continue
-			var ally_3d: Node3D = ally as Node3D
-			if not _is_mech_alive(ally_3d):
-				continue
-			if my_pos.distance_to(_get_node_pos(ally_3d)) <= 10.0 and _is_mech_low_ammo(ally_3d):
-				_mech.deploy_ammo_pack()
-				break
 
 	return repaired_now
 
@@ -839,7 +933,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 		var dist: float = my_pos.distance_to(enemy_pos)
 		if dist > max_range:
 			continue
-		if is_target_obscured(my_pos, enemy_pos, bb):
+		if is_target_obscured(my_pos, enemy_pos, bb, enemy_3d):
 			continue
 		if not _has_line_of_sight(my_pos, enemy_3d):
 			continue
@@ -874,7 +968,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 		var t_dist: float = my_pos.distance_to(t_pos)
 		if t_dist > max_range:
 			continue
-		if is_target_obscured(my_pos, t_pos, bb):
+		if is_target_obscured(my_pos, t_pos, bb, turret_3d):
 			continue
 		if not _has_line_of_sight(my_pos, turret_3d):
 			continue
@@ -887,7 +981,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 		var core_3d: Node3D = bb.enemy_core as Node3D
 		var core_pos: Vector3 = _get_node_pos(core_3d)
 		var core_dist: float = my_pos.distance_to(core_pos)
-		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb) and _has_line_of_sight(my_pos, core_3d):
+		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb, core_3d) and _has_line_of_sight(my_pos, core_3d):
 			var core_score: float = 90.0 - core_dist + (30.0 if prefer_high_threat else 0.0)
 			if best_target == null or core_score > best_score:
 				best_target = core_3d
@@ -1297,15 +1391,17 @@ func _update_aim_jitter(dt: float) -> void:
 	_aim_jitter_timer -= dt
 	if _aim_jitter_timer <= 0.0:
 		_aim_jitter_timer = 0.3
-		var max_rad: float = deg_to_rad(maxf(0.0, aim_inaccuracy_deg))
-		_aim_jitter_offset = Vector2(
-			randf_range(-max_rad, max_rad),
-			randf_range(-max_rad * 0.5, max_rad * 0.5)
+		_aim_jitter_norm = Vector2(
+			randf_range(-1.0, 1.0),
+			randf_range(-0.5, 0.5)
 		)
+		var max_rad: float = deg_to_rad(maxf(0.0, aim_inaccuracy_deg))
+		_aim_jitter_offset = _aim_jitter_norm * max_rad
 
 
-func _apply_aim_inaccuracy(origin: Vector3, target_point: Vector3) -> Vector3:
-	if aim_inaccuracy_deg <= 0.001:
+func _apply_aim_inaccuracy(origin: Vector3, target_point: Vector3, extra_inaccuracy_deg: float = 0.0) -> Vector3:
+	var effective_deg: float = maxf(0.0, aim_inaccuracy_deg) + maxf(0.0, extra_inaccuracy_deg)
+	if effective_deg <= 0.001:
 		return target_point
 	var to_target: Vector3 = target_point - origin
 	var dist: float = to_target.length()
@@ -1315,8 +1411,13 @@ func _apply_aim_inaccuracy(origin: Vector3, target_point: Vector3) -> Vector3:
 	var ref_up: Vector3 = Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
 	var right: Vector3 = fwd.cross(ref_up).normalized()
 	var up: Vector3 = right.cross(fwd).normalized()
-	var lateral: float = tan(_aim_jitter_offset.x) * dist
-	var vertical: float = tan(_aim_jitter_offset.y) * dist
+	var norm_x: float = _aim_jitter_norm.x
+	var norm_y: float = _aim_jitter_norm.y
+	if extra_inaccuracy_deg > 0.001 and absf(norm_x) < 0.25:
+		norm_x = 0.25 if norm_x >= 0.0 else -0.25
+	var max_rad: float = deg_to_rad(effective_deg)
+	var lateral: float = tan(norm_x * max_rad) * dist
+	var vertical: float = tan(norm_y * max_rad) * dist
 	return target_point + right * lateral + up * vertical
 
 
@@ -1407,6 +1508,87 @@ func _is_mech_low_ammo(mech_node: Node) -> bool:
 		return false
 	var current_total: int = int(status.get("ammo_in_mag", 0)) + int(status.get("reserve_ammo", 0))
 	return float(current_total) / float(total_cap) <= support_low_ammo_ratio
+
+
+func _is_mech_low_gadgets(mech_node: Node) -> bool:
+	if mech_node == null or not is_instance_valid(mech_node):
+		return false
+	if not mech_node.has_method("get_gadget_loadout"):
+		return false
+	var gl: Variant = mech_node.call("get_gadget_loadout")
+	if gl == null or not is_instance_valid(gl) or not (gl is Object):
+		return false
+	var gl_obj: Object = gl as Object
+	if "javelin_launcher" in gl_obj:
+		var jl: Variant = gl_obj.get("javelin_launcher")
+		if jl != null and is_instance_valid(jl) and "current_ammo" in jl and int(jl.get("current_ammo")) <= 0:
+			return true
+	if "has_self_repair" in gl_obj and bool(gl_obj.get("has_self_repair")):
+		if "self_repair_charges" in gl_obj and int(gl_obj.get("self_repair_charges")) <= 0:
+			return true
+	if gl_obj.has_method("get_gadget_hud_state"):
+		var entries: Variant = gl_obj.call("get_gadget_hud_state")
+		if entries is Array:
+			for entry: Variant in entries:
+				if not (entry is Dictionary):
+					continue
+				var d: Dictionary = entry as Dictionary
+				var max_c: int = int(d.get("max_charges", 0))
+				var cur_c: int = int(d.get("charges", 0))
+				var gid: String = str(d.get("id", ""))
+				if max_c > 0 and cur_c <= 0 and not (mech_node == _mech and gid == "ammo_pack"):
+					return true
+	return false
+
+
+func _has_active_smoke_within(point: Vector3, radius: float, bb: AIBlackboard) -> bool:
+	var tree: SceneTree = _mech.get_tree() if (_mech != null and is_instance_valid(_mech) and _mech.is_inside_tree()) else null
+	if bb != null:
+		return bb.has_active_smoke_near(point, radius, tree)
+	var clouds: Array = _get_active_smoke_clouds(bb)
+	var radius_sq: float = maxf(0.0, radius) * maxf(0.0, radius)
+	for cloud: Variant in clouds:
+		if not is_instance_valid(cloud) or not (cloud is Object):
+			continue
+		var obj: Object = cloud as Object
+		if "is_expired" in obj and bool(obj.get("is_expired")):
+			continue
+		if obj.has_method("is_point_obscured") and bool(obj.call("is_point_obscured", point)):
+			return true
+		if cloud is Node3D and _get_node_pos(cloud as Node3D).distance_squared_to(point) <= radius_sq:
+			return true
+	return false
+
+
+func _has_smoke_obscured_enemy(my_pos: Vector3, bb: AIBlackboard) -> bool:
+	if bb == null:
+		return false
+	for enemy: Variant in bb.enemy_mechs:
+		if not is_instance_valid(enemy) or not (enemy is Node3D):
+			continue
+		var enemy_3d: Node3D = enemy as Node3D
+		if enemy_3d == _mech or not _is_mech_alive(enemy_3d):
+			continue
+		var enemy_pos: Vector3 = _get_node_pos(enemy_3d)
+		var dist: float = my_pos.distance_to(enemy_pos)
+		if dist <= engage_range and dist > SMOKE_CQB_VISIBLE_RANGE and _is_raw_smoke_obscured(my_pos, enemy_pos, bb) and not _is_point_detected_by_friendly_recon(enemy_pos, bb):
+			return true
+	return false
+
+
+func _has_nearby_enemy(bb: AIBlackboard, pos: Vector3, max_range: float) -> bool:
+	if bb == null:
+		return false
+	var max_dist_sq: float = maxf(0.0, max_range) * maxf(0.0, max_range)
+	for enemy: Variant in bb.enemy_mechs:
+		if not is_instance_valid(enemy) or not (enemy is Node3D):
+			continue
+		var enemy_3d: Node3D = enemy as Node3D
+		if enemy_3d == _mech or not _is_mech_alive(enemy_3d):
+			continue
+		if _get_node_pos(enemy_3d).distance_squared_to(pos) <= max_dist_sq:
+			return true
+	return false
 
 
 func _get_mech_role(node: Node) -> String:

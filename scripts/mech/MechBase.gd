@@ -30,13 +30,13 @@ var dust_vfx: DustTrailVFX = null
 var part_damage: PartDamageComponent = null
 var damage_vfx: DamageStatusVFX = null
 var repair_torch: RepairTorch = null
-var smoke_launcher: SmokeLauncher = null
 var at_assembler: ATAssembler = null
 var gadget_loadout: Node = null
 var current_preset: MechPresetData = null
 
 var _current_input: MechInputState = null
 var _gadget_ticked_this_frame: bool = false
+var _muzzle_flash_reveal_timer: float = 0.0
 
 var has_ammo_pack_dispenser: bool = false
 var ammo_pack_charges: int = 0
@@ -109,7 +109,7 @@ func _ensure_part_damage_setup() -> void:
 			(node as PartHitbox).set_damage_component(part_damage)
 
 
-func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadget_id: String = "") -> void:
+func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadget_id: String = "", x_gadget_id: String = "") -> void:
 	if preset == null:
 		return
 	current_preset = preset
@@ -148,6 +148,8 @@ func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadg
 	_ensure_gadget_loadout_setup()
 	if not q_gadget_id.is_empty():
 		set_q_gadget(q_gadget_id)
+	if not x_gadget_id.is_empty():
+		set_x_gadget(x_gadget_id)
 
 
 func set_q_gadget(gadget_id: String) -> void:
@@ -161,6 +163,27 @@ func get_q_gadget() -> String:
 	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("get_q_gadget"):
 		return str(gadget_loadout.call("get_q_gadget"))
 	return ""
+
+
+func set_x_gadget(gadget_id: String) -> void:
+	if gadget_loadout == null or not is_instance_valid(gadget_loadout):
+		_ensure_gadget_loadout_setup()
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("set_x_gadget"):
+		gadget_loadout.call("set_x_gadget", gadget_id)
+
+
+func get_x_gadget() -> String:
+	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("get_x_gadget"):
+		return str(gadget_loadout.call("get_x_gadget"))
+	return ""
+
+
+func notify_weapon_fired(reveal_duration: float = 2.0) -> void:
+	_muzzle_flash_reveal_timer = maxf(_muzzle_flash_reveal_timer, maxf(0.0, reveal_duration))
+
+
+func is_muzzle_flash_revealed() -> bool:
+	return _muzzle_flash_reveal_timer > 0.0
 
 
 func get_at_assembler() -> ATAssembler:
@@ -192,13 +215,6 @@ func _configure_support_equipment(equipment_ids: Array[String]) -> void:
 		repair_torch.set_owner_body(self)
 		mount_parent.add_child(repair_torch)
 
-	if equipment_ids.has("smoke_launcher"):
-		smoke_launcher = SmokeLauncher.new()
-		smoke_launcher.name = "SmokeLauncher"
-		smoke_launcher.position = Vector3(0.0, 0.85, -0.35)
-		smoke_launcher.set_owner_body(self)
-		mount_parent.add_child(smoke_launcher)
-
 	if equipment_ids.has("ammo_pack"):
 		has_ammo_pack_dispenser = true
 		ammo_pack_charges = max_ammo_pack_charges
@@ -210,16 +226,14 @@ func _clear_support_equipment() -> void:
 		repair_torch.queue_free()
 	repair_torch = null
 
-	if smoke_launcher != null and is_instance_valid(smoke_launcher):
-		smoke_launcher.queue_free()
-	smoke_launcher = null
-
 	has_ammo_pack_dispenser = false
 	ammo_pack_charges = 0
 	ammo_pack_cooldown = 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if _muzzle_flash_reveal_timer > 0.0:
+		_muzzle_flash_reveal_timer = maxf(0.0, _muzzle_flash_reveal_timer - maxf(0.0, delta))
 	if _gadget_ticked_this_frame:
 		_gadget_ticked_this_frame = false
 		return
@@ -354,19 +368,17 @@ func repair_all(amount: float) -> float:
 	return comp.repair_all(amount)
 
 
-func resupply_ammo(ratio: float = 1.0) -> bool:
+func resupply_ammo(ratio: float = 1.0, include_gadgets: bool = true) -> bool:
 	var changed: bool = false
 	if weapon_controller != null:
 		if weapon_controller.resupply_ammo(ratio):
 			changed = true
-	if smoke_launcher != null and ratio >= 0.5:
-		if smoke_launcher.resupply(1 if ratio < 1.0 else -1) > 0:
-			changed = true
-	if has_ammo_pack_dispenser and ratio >= 0.5 and ammo_pack_charges < max_ammo_pack_charges:
-		ammo_pack_charges = mini(max_ammo_pack_charges, ammo_pack_charges + (1 if ratio < 1.0 else max_ammo_pack_charges))
-		changed = true
-	if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("resupply"):
-		if bool(gadget_loadout.call("resupply", ratio)):
+	if include_gadgets:
+		if gadget_loadout != null and is_instance_valid(gadget_loadout) and gadget_loadout.has_method("resupply"):
+			if bool(gadget_loadout.call("resupply", ratio)):
+				changed = true
+		elif has_ammo_pack_dispenser and ammo_pack_charges < max_ammo_pack_charges:
+			ammo_pack_charges = mini(max_ammo_pack_charges, ammo_pack_charges + (1 if ratio < 1.0 else max_ammo_pack_charges))
 			changed = true
 	return changed
 
@@ -385,14 +397,6 @@ func use_repair_torch(delta: float, target: Node = null) -> float:
 		repair_torch.set_active(false)
 		return 0.0
 	return repair_torch.try_repair_target(resolved_target, delta)
-
-
-func fire_smoke(target_position: Vector3 = Vector3.INF) -> SmokeCloud:
-	if smoke_launcher == null or not is_instance_valid(smoke_launcher):
-		return null
-	if part_damage != null and part_damage.is_destroyed():
-		return null
-	return smoke_launcher.fire_smoke(target_position)
 
 
 func deploy_ammo_pack() -> AmmoPack:

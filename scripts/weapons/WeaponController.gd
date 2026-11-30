@@ -228,6 +228,9 @@ func _fire_shot(aim_target: Vector3, has_aim_target: bool, is_anchored: bool) ->
 
 	_notify_audio_fire(muzzle_pos)
 
+	if _owner_body != null and is_instance_valid(_owner_body) and _owner_body.has_method("notify_weapon_fired"):
+		_owner_body.call("notify_weapon_fired", 2.0)
+
 	var recoil_strength: float = recoil_kick * (0.4 if is_anchored else 1.0)
 	fired.emit(recoil_strength)
 

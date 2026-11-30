@@ -59,7 +59,8 @@ func test_apply_preset_configures_hp_mobility_weapon_and_support_gear(check: Cal
 	check.call(assault.get_role_id() == "assault", "Assault role_id applied")
 	check.call(is_equal_approx(assault_pdc.get_part_max_hp("torso"), assault_preset.max_torso_hp), "Assault torso max HP applied")
 	check.call(is_equal_approx(assault.max_forward_speed, assault_preset.move_speed), "Assault move speed applied")
-	check.call(assault.repair_torch == null and assault.smoke_launcher == null, "Assault has no support gear")
+	check.call(assault.repair_torch == null, "Assault has no repair_torch by default")
+	check.call(assault.get_x_gadget() == GadgetLoadoutComponent.GADGET_FLARE, "Assault defaults X-slot to flare")
 
 	# Heavy preset
 	var heavy_scene := ResourceLoader.load(heavy_preset.mech_scene_path) as PackedScene
@@ -70,6 +71,7 @@ func test_apply_preset_configures_hp_mobility_weapon_and_support_gear(check: Cal
 	check.call(heavy.get_role_id() == "heavy", "Heavy role_id applied")
 	check.call(is_equal_approx(heavy_pdc.get_part_max_hp("torso"), heavy_preset.max_torso_hp), "Heavy torso max HP applied")
 	check.call(is_equal_approx(heavy.max_speed, heavy_preset.move_speed), "Heavy max_speed applied")
+	check.call(heavy.get_x_gadget() == GadgetLoadoutComponent.GADGET_AMMO_PACK, "Heavy defaults X-slot to ammo_pack")
 
 	# Support preset
 	var support_scene := ResourceLoader.load(support_preset.mech_scene_path) as PackedScene
@@ -78,8 +80,7 @@ func test_apply_preset_configures_hp_mobility_weapon_and_support_gear(check: Cal
 	support.apply_preset(support_preset)
 	check.call(support.get_role_id() == "support", "Support role_id applied")
 	check.call(support.repair_torch != null, "Support preset attaches RepairTorch")
-	check.call(support.smoke_launcher != null, "Support preset attaches SmokeLauncher")
-	check.call(support.has_ammo_pack_dispenser, "Support preset enables AmmoPack dispenser")
+	check.call(support.get_x_gadget() == GadgetLoadoutComponent.GADGET_SMOKE, "Support defaults X-slot to smoke")
 
 	await _cleanup_arena(tree, arena)
 
@@ -240,16 +241,22 @@ func test_support_mech_gear_and_resupply(check: Callable) -> void:
 	var ally_legs_after: float = ally.get_part_damage_component().get_part_hp("legs")
 	check.call(healed > 0.0 and ally_legs_after > ally_legs_before, "Support RepairTorch heals nearby friendly mech")
 
-	# Smoke launcher spawns SmokeCloud
-	var charges_before: int = support.smoke_launcher.current_charges
-	var cloud: SmokeCloud = support.fire_smoke()
-	check.call(cloud != null and is_instance_valid(cloud), "Support fire_smoke spawns SmokeCloud")
-	check.call(support.smoke_launcher.current_charges == charges_before - 1, "fire_smoke consumes 1 smoke charge")
+	# X-slot optical smoke spawns compact SmokeCloud
+	var smoke_disp: ChaffSmokeDispenser = support.gadget_loadout.smoke_dispenser as ChaffSmokeDispenser
+	check.call(smoke_disp != null, "Support default X-slot attaches smoke_dispenser")
+	var cloud: SmokeCloud = null
+	if smoke_disp != null:
+		var charges_before: int = smoke_disp.current_charges
+		var clouds: Array = smoke_disp.deploy_smoke()
+		cloud = clouds[0] as SmokeCloud if not clouds.is_empty() else null
+		check.call(cloud != null and is_instance_valid(cloud), "Support X-slot smoke_dispenser spawns SmokeCloud")
+		check.call(smoke_disp.current_charges == charges_before - 1, "deploy_smoke consumes 1 smoke charge")
 
-	# Ammo pack deployment and resupply on ally
+	# Equip X-slot ammo_pack and verify deployment & resupply on ally
+	support.set_x_gadget(GadgetLoadoutComponent.GADGET_AMMO_PACK)
 	ally.weapon_controller.reserve_ammo = 10
 	var pack: AmmoPack = support.deploy_ammo_pack()
-	check.call(pack != null and is_instance_valid(pack), "Support deploy_ammo_pack spawns AmmoPack")
+	check.call(pack != null and is_instance_valid(pack), "Support deploy_ammo_pack spawns AmmoPack when X=ammo_pack")
 	var consumed: bool = pack.consume_by(ally)
 	check.call(consumed, "Friendly mech consumes deployed AmmoPack")
 	check.call(ally.weapon_controller.reserve_ammo > 10, "AmmoPack restores ally reserve_ammo via resupply_ammo")

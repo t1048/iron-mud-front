@@ -15,4 +15,4 @@ move_speed = 15.2
 turn_speed = 7.2
 primary_weapon_paths = Array[String](["res://data/weapons/smg.tres", "res://data/weapons/heavy_mg.tres"])
 default_weapon_path = "res://data/weapons/smg.tres"
-support_equipment = Array[String](["repair_torch", "smoke_launcher", "ammo_pack"])
+support_equipment = Array[String](["repair_torch"])

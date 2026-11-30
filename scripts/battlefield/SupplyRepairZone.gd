@@ -113,8 +113,11 @@ func _apply_repair(mech: Node, amount: float) -> float:
 func _apply_resupply(mech: Node, ratio: float) -> float:
 	if ratio <= 0.0:
 		return 0.0
+	if mech is MechBase:
+		var ok: bool = (mech as MechBase).resupply_ammo(ratio, true)
+		return ratio if ok else 0.0
 	if mech.has_method("resupply_ammo"):
-		var raw: Variant = mech.call("resupply_ammo", ratio)
+		var raw: Variant = mech.call("resupply_ammo", ratio, true) if _method_accepts_arg_count(mech, "resupply_ammo", 2) else mech.call("resupply_ammo", ratio)
 		return _interpret_ammo_amount(raw, ratio)
 
 	var wc: Object = _find_weapon_controller(mech)
@@ -128,6 +131,14 @@ func _apply_resupply(mech: Node, ratio: float) -> float:
 			wc.set("reserve_ammo", int(wc.get("reserve_ammo")) + add_rounds)
 			return float(add_rounds)
 	return 0.0
+
+
+func _method_accepts_arg_count(obj: Object, method_name: String, arg_count: int) -> bool:
+	for m in obj.get_method_list():
+		if str(m.get("name", "")) == method_name:
+			var args: Array = m.get("args", []) as Array
+			return args.size() >= arg_count
+	return false
 
 
 func _interpret_ammo_amount(raw: Variant, fallback_ratio: float) -> float:

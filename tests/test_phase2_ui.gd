@@ -33,17 +33,40 @@ func test_loadout_select_ui_instantiates_switches_and_deploys(check: Callable) -
 	ui.select_weapon("heavy_mg")
 	check.call(ui.get_selected_weapon_id() == "heavy_mg", "select_weapon('heavy_mg') updates selected weapon")
 
+	# Verify Q (4) & X (4) gadget selection and role-switch default X behavior
+	check.call(ui.get_selected_x_gadget_id() == GadgetLoadoutComponent.GADGET_SMOKE, "Support role defaults X-slot to smoke")
+	ui.select_role("assault")
+	check.call(ui.get_selected_x_gadget_id() == GadgetLoadoutComponent.GADGET_FLARE, "Switching to assault updates default X-slot to flare")
+	ui.select_role("heavy")
+	check.call(ui.get_selected_x_gadget_id() == GadgetLoadoutComponent.GADGET_AMMO_PACK, "Switching to heavy updates default X-slot to ammo_pack")
+	ui.select_x_gadget(GadgetLoadoutComponent.GADGET_RECON_SENSOR)
+	check.call(ui.get_selected_x_gadget_id() == GadgetLoadoutComponent.GADGET_RECON_SENSOR, "select_x_gadget('recon_sensor') updates X-slot")
+	ui.select_role("support")
+	check.call(ui.get_selected_x_gadget_id() == GadgetLoadoutComponent.GADGET_RECON_SENSOR, "Explicit X-slot selection persists across role switch")
+	ui.select_weapon("heavy_mg")
+	ui.select_gadget(GadgetLoadoutComponent.GADGET_JAVELIN)
+	check.call(ui.get_selected_q_gadget_id() == GadgetLoadoutComponent.GADGET_JAVELIN, "select_gadget('javelin') updates Q-slot")
+
 	var emitted: Array = []
 	ui.deploy_requested.connect(func(role_id: String, weapon_id: String) -> void:
 		emitted.append({"role_id": role_id, "weapon_id": weapon_id})
 	)
+	var emitted_full: Array = []
+	ui.loadout_deployed.connect(func(role_id: String, weapon_id: String, q_id: String, x_id: String) -> void:
+		emitted_full.append({"role_id": role_id, "weapon_id": weapon_id, "q_id": q_id, "x_id": x_id})
+	)
 
 	ui.request_deploy()
 	check.call(emitted.size() == 1, "request_deploy emits deploy_requested once")
+	check.call(emitted_full.size() == 1, "request_deploy emits loadout_deployed once")
 	if emitted.size() == 1:
 		var payload: Dictionary = emitted[0]
 		check.call(str(payload.get("role_id", "")) == "support", "deploy_requested role_id matches 'support'")
 		check.call(str(payload.get("weapon_id", "")) == "heavy_mg", "deploy_requested weapon_id matches 'heavy_mg'")
+	if emitted_full.size() == 1:
+		var full_payload: Dictionary = emitted_full[0]
+		check.call(str(full_payload.get("q_id", "")) == GadgetLoadoutComponent.GADGET_JAVELIN, "loadout_deployed q_gadget_id matches 'javelin'")
+		check.call(str(full_payload.get("x_id", "")) == GadgetLoadoutComponent.GADGET_RECON_SENSOR, "loadout_deployed x_gadget_id matches 'recon_sensor'")
 	check.call(not ui.is_menu_open(), "request_deploy closes menu overlay")
 
 	ui.open_menu("assault")

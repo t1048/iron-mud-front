@@ -73,12 +73,19 @@ func test_audio_sfx_generation_and_playback(check: Callable) -> void:
 	await tree.process_frame
 
 
-func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
+func test_unified_q_x_loadout_and_all_four_by_four_gadgets(check: Callable) -> void:
 	var tree := _get_tree()
 	var root := Node3D.new()
 	tree.root.add_child(root)
 
-	# 1. Assault default: Q=roller_boost, X=chaff_smoke (always 2 slots)
+	check.call(GadgetLoadoutComponent.ALL_Q_GADGETS.size() == 4, "ALL_Q_GADGETS has 4 items")
+	check.call(GadgetLoadoutComponent.Q_GADGET_CATALOG.size() == 4, "Q_GADGET_CATALOG has 4 items")
+	check.call(GadgetLoadoutComponent.ALL_X_GADGETS.size() == 4, "ALL_X_GADGETS has 4 items")
+	check.call(GadgetLoadoutComponent.X_GADGET_CATALOG.size() == 4, "X_GADGET_CATALOG has 4 items")
+	check.call(not GadgetLoadoutComponent.ALL_Q_GADGETS.has("ammo_pack"), "ammo_pack moved out of Q-slot")
+	check.call(GadgetLoadoutComponent.ALL_X_GADGETS.has("ammo_pack"), "ammo_pack is in X-slot")
+
+	# 1. Assault default: Q=roller_boost, X=flare (always 2 slots)
 	var assault := _make_test_mech("assault", 0, Vector3.ZERO)
 	root.add_child(assault)
 	var assault_gl := _get_or_setup_loadout(assault)
@@ -86,7 +93,7 @@ func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
 	var assault_slots := assault_gl.get_gadget_hud_state()
 	check.call(assault_slots.size() == 2, "Assault has unified 2 gadget slots (Q, X)")
 	check.call(str(assault_slots[0]["key"]) == "Q" and str(assault_slots[0]["id"]) == "roller_boost", "Assault default Q is roller_boost")
-	check.call(str(assault_slots[1]["key"]) == "X" and str(assault_slots[1]["id"]) == "chaff_smoke", "Assault X is chaff_smoke")
+	check.call(str(assault_slots[1]["key"]) == "X" and str(assault_slots[1]["id"]) == "flare", "Assault default X is flare")
 	for slot in assault_slots:
 		for req_key in ["key", "name", "ammo", "max_ammo", "cooldown_ratio", "ready", "active", "status_text"]:
 			check.call(slot.has(req_key), "HUD slot has required key: " + req_key)
@@ -98,7 +105,7 @@ func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
 	check.call(assault_gl.is_roller_boost_active(), "Pressing Q activates roller_boost")
 	check.call(assault_gl.get_move_speed_multiplier() > 1.3, "Roller boost increases move speed multiplier")
 
-	# 2. Heavy default: Q=self_repair, X=chaff_smoke (always 2 slots)
+	# 2. Heavy default: Q=self_repair, X=ammo_pack (always 2 slots)
 	var heavy := _make_test_mech("heavy", 0, Vector3(10.0, 0.0, 0.0))
 	root.add_child(heavy)
 	var heavy_gl := _get_or_setup_loadout(heavy)
@@ -106,7 +113,7 @@ func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
 	var heavy_slots := heavy_gl.get_gadget_hud_state()
 	check.call(heavy_slots.size() == 2, "Heavy has unified 2 gadget slots (Q, X)")
 	check.call(str(heavy_slots[0]["key"]) == "Q" and str(heavy_slots[0]["id"]) == "self_repair", "Heavy default Q is self_repair")
-	check.call(str(heavy_slots[1]["key"]) == "X" and str(heavy_slots[1]["id"]) == "chaff_smoke", "Heavy X is chaff_smoke")
+	check.call(str(heavy_slots[1]["key"]) == "X" and str(heavy_slots[1]["id"]) == "ammo_pack", "Heavy default X is ammo_pack")
 
 	# Verify Q self-repair heals torso damage
 	heavy.apply_part_damage("torso", 50.0)
@@ -120,7 +127,7 @@ func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
 	var hp_after: float = heavy.get_part_damage_component().get_part_hp("torso")
 	check.call(hp_after > hp_before + 20.0, "Q self-repair kit heals damaged AT")
 
-	# 3. Support default: Q=repair_torch, X=chaff_smoke (always 2 slots), and can freely switch to ammo_pack / javelin
+	# 3. Support default: Q=repair_torch, X=smoke (always 2 slots), and can freely switch X to ammo_pack
 	var support := _make_test_mech("support", 0, Vector3(20.0, 0.0, 0.0))
 	root.add_child(support)
 	var support_gl := _get_or_setup_loadout(support)
@@ -128,14 +135,18 @@ func test_unified_q_x_loadout_and_all_five_gadgets(check: Callable) -> void:
 	var support_slots := support_gl.get_gadget_hud_state()
 	check.call(support_slots.size() == 2, "Support has unified 2 gadget slots (Q, X)")
 	check.call(str(support_slots[0]["key"]) == "Q" and str(support_slots[0]["id"]) == "repair_torch", "Support default Q is repair_torch")
+	check.call(str(support_slots[1]["key"]) == "X" and str(support_slots[1]["id"]) == "smoke", "Support default X is smoke")
 
-	support_gl.set_q_gadget("ammo_pack")
-	check.call(str(support_gl.get_gadget_hud_state()[0]["id"]) == "ammo_pack", "Any role can freely equip ammo_pack on Q")
+	support_gl.set_x_gadget("ammo_pack")
+	check.call(str(support_gl.get_gadget_hud_state()[1]["id"]) == "ammo_pack", "Any role can freely equip ammo_pack on X")
 	var s_inp := MechInputState.new()
-	s_inp.use_gadget_q = true
+	s_inp.use_flare = true
 	support_gl.process_input(s_inp, 0.05)
-	check.call(support.ammo_pack_charges == support.max_ammo_pack_charges - 1, "Pressing Q deploys ammo pack when equipped")
+	check.call(support.ammo_pack_charges == support.max_ammo_pack_charges - 1, "Pressing X deploys ammo pack when equipped")
 
+	for n in tree.get_nodes_in_group("ammo_packs"):
+		if is_instance_valid(n):
+			n.queue_free()
 	root.queue_free()
 	await tree.process_frame
 
@@ -245,7 +256,7 @@ func test_javelin_hold_q_los_lock_and_release_fire(check: Callable) -> void:
 	await tree.process_frame
 
 
-func test_chaff_smoke_full_deception(check: Callable) -> void:
+func test_flare_decoys_javelin_without_smoke_and_smoke_does_not_block_javelin(check: Callable) -> void:
 	var tree := _get_tree()
 	var root := Node3D.new()
 	tree.root.add_child(root)
@@ -261,6 +272,7 @@ func test_chaff_smoke_full_deception(check: Callable) -> void:
 
 	var shooter_gl := _get_or_setup_loadout(shooter, "javelin")
 	var target_gl := _get_or_setup_loadout(target, "roller_boost")
+	target_gl.set_x_gadget(GadgetLoadoutComponent.GADGET_FLARE)
 
 	# Lock (hold Q) & launch (release Q) from shooter
 	var s_inp := MechInputState.new()
@@ -285,28 +297,20 @@ func test_chaff_smoke_full_deception(check: Callable) -> void:
 	var target_warn := target_gl.get_missile_warning_state()
 	check.call(bool(target_warn.get("incoming_missile", false)), "Target receives incoming missile warning")
 
-	# Target deploys [X] Chaff Smoke around itself
+	# Target deploys [X] Flare around itself -> decoys only, NO smoke clouds
 	t_inp.use_flare = true
 	target_gl.process_input(t_inp, 0.05)
-	var clouds := tree.get_nodes_in_group("disruptor_smoke")
+	var clouds_after_flare := tree.get_nodes_in_group("smoke_clouds")
 	var decoys := tree.get_nodes_in_group("flare_decoy")
-	check.call(clouds.size() >= 4, "ChaffSmokeDispenser spawns radial disruptor smoke clouds around AT")
-	check.call(decoys.size() >= 4, "ChaffSmokeDispenser ejects radial chaff decoys")
+	check.call(clouds_after_flare.is_empty(), "FlareDispenser spawns NO SmokeCloud (no vision blocking)")
+	check.call(decoys.size() >= 4, "FlareDispenser ejects radial flare decoys")
 
-	# Verify shooter cannot re-lock target through chaff smoke
+	# Verify shooter cannot re-lock target while flare decoys are active
 	shooter_gl.javelin_launcher.cooldown_remaining = 0.0
 	s_inp.use_gadget_q = true
 	for _i in range(10):
 		shooter_gl.process_input(s_inp, 0.05)
-	check.call(float(shooter_gl.get_missile_warning_state().get("lock_progress", 0.0)) == 0.0, "Chaff smoke blocks enemy missile lock-on")
-
-	# Verify defense turret cannot target enemy inside chaff smoke
-	var turret := TURRET_SCENE.instantiate() as DefenseTurret
-	turret.team_id = 0
-	turret.position = Vector3(0.0, 0.0, -35.0)
-	root.add_child(turret)
-	await tree.physics_frame
-	check.call(turret.find_best_target() == null, "DefenseTurret cannot acquire target concealed in chaff smoke")
+	check.call(float(shooter_gl.get_missile_warning_state().get("lock_progress", 0.0)) == 0.0, "Active flare decoys break/block enemy Javelin lock-on")
 
 	# Step decoys & missile -> verify diversion & zero damage
 	if fired_missile != null:
@@ -325,10 +329,75 @@ func test_chaff_smoke_full_deception(check: Callable) -> void:
 			else:
 				break
 
-	check.call(bool(ev["diverted"]), "Incoming Javelin is diverted by chaff smoke / decoys")
+	check.call(bool(ev["diverted"]), "Incoming Javelin is diverted by flare decoys")
 	check.call(bool(ev["detonated"]), "Diverted Javelin detonates safely on decoy")
 	var hp_after: float = pdc.get_part_hp("torso")
-	check.call(is_equal_approx(hp_after, hp_before), "Target takes zero damage after chaff smoke diversion (before=%.1f, after=%.1f)" % [hp_before, hp_after])
+	check.call(is_equal_approx(hp_after, hp_before), "Target takes zero damage after flare diversion (before=%.1f, after=%.1f)" % [hp_before, hp_after])
+
+	for n in tree.get_nodes_in_group("flare_decoy"):
+		if is_instance_valid(n):
+			n.queue_free()
+	await tree.process_frame
+
+	# Now switch target to X=smoke: verify compact smoke blocks turret at 15m, but does NOT block Javelin lock or decoy Javelin!
+	target_gl.set_x_gadget(GadgetLoadoutComponent.GADGET_SMOKE)
+	t_inp.use_flare = false
+	target_gl.process_input(t_inp, 0.05)
+	t_inp.use_flare = true
+	target_gl.process_input(t_inp, 0.05)
+
+	var smoke_clouds := tree.get_nodes_in_group("smoke_clouds")
+	var decoys_from_smoke := tree.get_nodes_in_group("flare_decoy")
+	check.call(smoke_clouds.size() == 1, "Compact optical smoke spawns single tight SmokeCloud (got %d)" % smoke_clouds.size())
+	check.call(decoys_from_smoke.is_empty(), "Optical smoke spawns NO flare_decoy")
+	if not smoke_clouds.is_empty() and smoke_clouds[0] is SmokeCloud:
+		var sc: SmokeCloud = smoke_clouds[0] as SmokeCloud
+		check.call(sc.cloud_radius <= 6.0 and sc.duration <= 7.0, "Compact smoke has radius<=6m and duration<=7s (r=%.1f, d=%.1f)" % [sc.cloud_radius, sc.duration])
+
+	# Verify defense turret at >12m (18m to the side, not blocking shooter->target ray) cannot target enemy concealed in optical smoke
+	var turret := TURRET_SCENE.instantiate() as DefenseTurret
+	turret.team_id = 0
+	turret.position = Vector3(18.0, 0.0, -50.0)
+	root.add_child(turret)
+	await tree.physics_frame
+	var turret_target: Node3D = turret.find_best_target()
+	check.call(turret_target == null, "DefenseTurret (>12m) cannot acquire target concealed in optical smoke (got=%s, target_pos=%s, cloud_pos=%s)" % [
+		str(turret_target),
+		str(target.global_position),
+		str((smoke_clouds[0] as Node3D).global_position) if not smoke_clouds.is_empty() else "none",
+	])
+
+	# Verify Javelin STILL locks onto target through optical smoke and hits it!
+	shooter_gl.javelin_launcher.current_ammo = 2
+	shooter_gl.javelin_launcher.cooldown_remaining = 0.0
+	s_inp.use_gadget_q = true
+	for _i in range(44):
+		shooter_gl.process_input(s_inp, 0.05)
+	var warn_through_smoke := shooter_gl.get_missile_warning_state()
+	check.call(bool(warn_through_smoke.get("lock_ready", false)), "Optical smoke does NOT block Javelin lock-on")
+
+	var ev2 := {"missile": null, "diverted": false, "detonated": false}
+	shooter_gl.javelin_launcher.missile_fired.connect(func(m: JavelinMissile, _t: Node3D) -> void:
+		ev2["missile"] = m
+	)
+	s_inp.use_gadget_q = false
+	shooter_gl.process_input(s_inp, 0.05)
+	var m2: JavelinMissile = ev2["missile"] as JavelinMissile
+	check.call(m2 != null, "Javelin fires at target inside optical smoke")
+	if m2 != null:
+		m2.diverted_to_flare.connect(func(_f: Node3D) -> void:
+			ev2["diverted"] = true
+		)
+		m2.detonated.connect(func(_pos: Vector3, _direct: Node, _affected: Array) -> void:
+			ev2["detonated"] = true
+		)
+		for _step in range(180):
+			if is_instance_valid(m2) and not bool(ev2["detonated"]):
+				m2.step_flight(0.05)
+			else:
+				break
+	check.call(not bool(ev2["diverted"]), "Optical smoke does NOT decoy Javelin missile")
+	check.call(bool(ev2["detonated"]) and pdc.get_part_hp("torso") < hp_before, "Javelin hits target through optical smoke")
 
 	for n in tree.get_nodes_in_group("flare_decoy"):
 		if is_instance_valid(n):

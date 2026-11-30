@@ -244,10 +244,8 @@ func _check_flare_decoy() -> void:
 	if tree == null:
 		return
 
-	# Prefer active chaff/flare decoys ejected away from the target over stationary smoke clouds
+	# Only active flare/chaff decoys distract incoming missiles (optical smoke does not)
 	var flares: Array = tree.get_nodes_in_group("flare_decoy")
-	if flares.is_empty():
-		flares = tree.get_nodes_in_group("disruptor_smoke")
 	if flares.is_empty():
 		return
 
@@ -312,7 +310,7 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 		var tree: SceneTree = get_tree()
 		if tree != null:
 			var candidates: Array = []
-			for grp in ["lockable_target", "mechs", "defense_turret", "base_cores", "destructible_barricades"]:
+			for grp in ["lockable_target", "mechs", "defense_turret", "base_cores", "destructible_barricades", "recon_sensors"]:
 				for n in tree.get_nodes_in_group(grp):
 					if not candidates.has(n):
 						candidates.append(n)

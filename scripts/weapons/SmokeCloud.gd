@@ -3,12 +3,12 @@ extends Area3D
 
 signal cloud_expired(cloud: SmokeCloud)
 
-@export var duration: float = 11.0
-@export var cloud_radius: float = 6.5
-@export var fade_out_time: float = 2.0
+@export var duration: float = 6.5
+@export var cloud_radius: float = 5.5
+@export var fade_out_time: float = 1.5
 @export var team_id: int = -1
 @export var is_disruptor: bool = false
-@export var decoy_radius: float = 18.0
+@export var decoy_radius: float = 0.0
 
 var elapsed: float = 0.0
 var is_expired: bool = false
@@ -41,7 +41,8 @@ func step_lifetime(delta: float) -> void:
 		if _smoke_particles != null:
 			_smoke_particles.emitting = false
 		if _visual_root != null:
-			var s: float = lerpf(0.25, 1.0, ratio)
+			var base_scale: float = cloud_radius / 6.5 if cloud_radius > 0.0 else 1.0
+			var s: float = lerpf(0.25, 1.0, ratio) * base_scale
 			_visual_root.scale = Vector3.ONE * s
 
 	if elapsed >= duration:

@@ -63,6 +63,7 @@ var _current_mech_index: int = 0
 var _current_role_id: String = "assault"
 var _current_weapon_id: String = ""
 var _current_gadget_id: String = ""
+var _current_x_gadget_id: String = ""
 var _bound_part_component: Node = null
 var _status_message: String = ""
 var _status_timer: float = 0.0
@@ -223,7 +224,8 @@ func deploy_loadout(
 	weapon_id: String = "",
 	preserve_transform: bool = false,
 	spawn_transform: Variant = null,
-	gadget_id: String = ""
+	gadget_id: String = "",
+	x_gadget_id: String = ""
 ) -> bool:
 	var target_role: String = role_id.to_lower().strip_edges()
 	var preset: Resource = _preset_by_role.get(target_role, null) as Resource
@@ -248,11 +250,24 @@ func deploy_loadout(
 	if resolved_gadget_id.is_empty():
 		resolved_gadget_id = GadgetLoadoutComponent.get_default_q_gadget_for_role(target_role)
 
-	var spawned: bool = _spawn_mech_from_path(mech_path, preserve_transform, preset, weapon_data, spawn_transform, resolved_gadget_id)
+	var resolved_x_gadget_id: String = x_gadget_id.to_lower().strip_edges()
+	if resolved_x_gadget_id.is_empty():
+		resolved_x_gadget_id = GadgetLoadoutComponent.get_default_x_gadget_for_role(target_role)
+
+	var spawned: bool = _spawn_mech_from_path(
+		mech_path,
+		preserve_transform,
+		preset,
+		weapon_data,
+		spawn_transform,
+		resolved_gadget_id,
+		resolved_x_gadget_id
+	)
 	if spawned:
 		_current_role_id = target_role
 		_current_weapon_id = resolved_weapon_id
 		_current_gadget_id = resolved_gadget_id
+		_current_x_gadget_id = resolved_x_gadget_id
 		for i in range(_mech_presets.size()):
 			if _mech_presets[i] == preset:
 				_current_mech_index = i
@@ -427,6 +442,14 @@ func get_current_role_id() -> String:
 
 func get_current_weapon_id() -> String:
 	return _current_weapon_id
+
+
+func get_current_gadget_id() -> String:
+	return _current_gadget_id
+
+
+func get_current_x_gadget_id() -> String:
+	return _current_x_gadget_id
 
 
 func get_mech_presets() -> Array[Resource]:
@@ -827,7 +850,8 @@ func _spawn_mech_from_path(
 	preset: Resource,
 	weapon_data: Resource,
 	explicit_spawn_transform: Variant = null,
-	q_gadget_id: String = ""
+	q_gadget_id: String = "",
+	x_gadget_id: String = ""
 ) -> bool:
 	var spawn_xform: Transform3D = _get_initial_spawn_transform()
 	if explicit_spawn_transform is Transform3D:
@@ -863,6 +887,9 @@ func _spawn_mech_from_path(
 		active_mech.call("apply_preset", preset, weapon_data, q_gadget_id)
 	elif not q_gadget_id.is_empty() and active_mech.has_method("set_q_gadget"):
 		active_mech.call("set_q_gadget", q_gadget_id)
+
+	if not x_gadget_id.is_empty() and active_mech.has_method("set_x_gadget"):
+		active_mech.call("set_x_gadget", x_gadget_id)
 
 	if active_mech.has_signal("weapon_fired"):
 		active_mech.connect("weapon_fired", _on_mech_weapon_fired)
@@ -1002,20 +1029,38 @@ func _update_tactical_hud(aim_yaw: float) -> void:
 		if is_instance_valid(squad_roster):
 			units = squad_roster.get_minimap_units(active_mech)
 
-		combat_hud.call("update_minimap", player_pos, player_yaw, plants, cores, units)
+		var recon_sensors: Array = _collect_minimap_recon_sensors()
+		combat_hud.call("update_minimap", player_pos, player_yaw, plants, cores, units, recon_sensors)
+
+
+func _collect_minimap_recon_sensors() -> Array:
+	var sensors: Array = []
+	if not is_inside_tree():
+		return sensors
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return sensors
+	for node in tree.get_nodes_in_group("recon_sensors"):
+		if node == null or not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if "is_expired" in node and bool(node.get("is_expired")):
+			continue
+		if node.has_method("is_alive") and not bool(node.call("is_alive")):
+			continue
+		var s3d := node as Node3D
+		var s_team: int = int(node.get("team_id")) if "team_id" in node else -1
+		var s_radius: float = float(node.get("sensor_radius")) if "sensor_radius" in node else 35.0
+		sensors.append({
+			"team_id": s_team,
+			"position": s3d.global_position if s3d.is_inside_tree() else s3d.position,
+			"radius": s_radius,
+		})
+	return sensors
 
 
 func _set_status_message(msg: String, duration: float) -> void:
 	_status_message = msg
 	_status_timer = duration
-
-
-func _trigger_smoke_launcher() -> void:
-	if not is_instance_valid(active_mech) or not active_mech.has_method("fire_smoke"):
-		return
-	var cloud: Variant = active_mech.call("fire_smoke")
-	if cloud != null:
-		_set_status_message("SMOKE LAUNCHED", 2.0)
 
 
 func _trigger_ammo_pack() -> void:
@@ -1058,7 +1103,8 @@ func _on_mech_weapon_fired(recoil_strength: float) -> void:
 func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
 	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
-	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id)
+	var x_gadget_id: String = loadout_ui.get_selected_x_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_x_gadget_id") else ""
+	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1148,7 +1194,7 @@ func _on_rematch_requested() -> void:
 	if is_instance_valid(squad_roster):
 		squad_roster.reset_squads()
 	_refresh_loadout_spawn_points()
-	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id)
+	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id, _current_x_gadget_id)
 	_update_ai_blackboards()
 	_update_tactical_hud(0.0)
 	if DisplayServer.get_name() != "headless":
@@ -1160,10 +1206,12 @@ func _update_ai_blackboards() -> void:
 		return
 
 	var smoke_clouds: Array = []
+	var recon_sensors: Array = []
 	if is_inside_tree():
 		var tree: SceneTree = get_tree()
 		if tree != null:
 			smoke_clouds = tree.get_nodes_in_group("smoke_clouds")
+			recon_sensors = tree.get_nodes_in_group("recon_sensors")
 
 	var friendly_mechs: Array = []
 	if is_instance_valid(active_mech):
@@ -1191,7 +1239,8 @@ func _update_ai_blackboards() -> void:
 		_enemy_core,
 		smoke_clouds,
 		team0_radio,
-		team0_clock
+		team0_clock,
+		recon_sensors
 	)
 	var bb_enemy: AIBlackboard = _build_team_blackboard(
 		1,
@@ -1201,7 +1250,8 @@ func _update_ai_blackboards() -> void:
 		_friendly_core,
 		smoke_clouds,
 		{},
-		0.0
+		0.0,
+		recon_sensors
 	)
 
 	for ctrl in squad_roster.get_all_ai_controllers(0):
@@ -1228,7 +1278,8 @@ func _build_team_blackboard(
 	enemy_core: Node,
 	smoke_clouds: Array,
 	active_order: Dictionary,
-	clock_time: float
+	clock_time: float,
+	recon_sensors: Array = []
 ) -> AIBlackboard:
 	var bb := AIBlackboard.new()
 	bb.team_id = team_id
@@ -1238,6 +1289,8 @@ func _build_team_blackboard(
 	bb.friendly_mechs = friendly_mechs
 	bb.enemy_mechs = enemy_mechs
 	bb.smoke_clouds = smoke_clouds
+	if "recon_sensors" in bb:
+		bb.set("recon_sensors", recon_sensors)
 	bb.active_radio_order = active_order
 	bb.nav_graph = _nav_graph
 	bb.current_time = clock_time

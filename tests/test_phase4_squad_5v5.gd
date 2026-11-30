@@ -135,6 +135,27 @@ func test_squad_5v5_initial_spawn_roster_roles_and_scatter(check: Callable) -> v
 		enemy_roles.append(str(m.get("role_id")))
 	check.call(enemy_roles == ["assault", "assault", "heavy", "heavy", "support"], "Enemy AI roles match 5vs5 spec")
 
+	# Verify 5vs5 X-slot distribution (max 1 smoke per team)
+	var friendly_x: Array[String] = []
+	var friendly_smoke_count: int = 0
+	for m in friendly_mechs:
+		var x_id: String = str(m.call("get_x_gadget")) if m.has_method("get_x_gadget") else ""
+		friendly_x.append(x_id)
+		if x_id == GadgetLoadoutComponent.GADGET_SMOKE:
+			friendly_smoke_count += 1
+	check.call(friendly_x == SquadRosterManager.FRIENDLY_X_GADGETS, "Friendly AI X-gadgets match SquadRosterManager.FRIENDLY_X_GADGETS")
+	check.call(friendly_smoke_count <= 1, "Friendly AI team has at most 1 smoke carrier (got %d)" % friendly_smoke_count)
+
+	var enemy_x: Array[String] = []
+	var enemy_smoke_count: int = 0
+	for m in enemy_mechs:
+		var x_id: String = str(m.call("get_x_gadget")) if m.has_method("get_x_gadget") else ""
+		enemy_x.append(x_id)
+		if x_id == GadgetLoadoutComponent.GADGET_SMOKE:
+			enemy_smoke_count += 1
+	check.call(enemy_x == SquadRosterManager.ENEMY_X_GADGETS, "Enemy AI X-gadgets match SquadRosterManager.ENEMY_X_GADGETS")
+	check.call(enemy_smoke_count <= 1, "Enemy AI team has at most 1 smoke carrier (got %d)" % enemy_smoke_count)
+
 	# Verify callsigns and AI controllers
 	var all_ctrls: Array[Node] = roster.get_all_ai_controllers()
 	var friendly_ctrls: Array[Node] = roster.get_all_ai_controllers(0)

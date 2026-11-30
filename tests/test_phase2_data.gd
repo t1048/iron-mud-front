@@ -105,5 +105,5 @@ func test_mech_preset_resources_load_and_valid(check: Callable) -> void:
 		check.call(heavy.max_torso_hp > assault.max_torso_hp, "Heavy has more torso HP than Assault")
 		check.call(heavy.move_speed < assault.move_speed, "Heavy is slower than Assault")
 		check.call(support.support_equipment.has("repair_torch"), "Support has repair_torch")
-		check.call(support.support_equipment.has("smoke_launcher"), "Support has smoke_launcher")
-		check.call(support.support_equipment.has("ammo_pack"), "Support has ammo_pack")
+		check.call(not support.support_equipment.has("smoke_launcher"), "Support retired legacy smoke_launcher (moved to X-slot)")
+		check.call(not support.support_equipment.has("ammo_pack"), "Support retired legacy ammo_pack preset flag (moved to X-slot)")

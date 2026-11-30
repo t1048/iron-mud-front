@@ -12,6 +12,7 @@ const COLOR_FRIENDLY := Color(0.22, 0.72, 0.92, 1.0)
 const COLOR_ENEMY := Color(0.92, 0.28, 0.16, 1.0)
 const COLOR_REBUILDING := Color(0.95, 0.64, 0.12, 1.0)
 const COLOR_OFFLINE := Color(0.18, 0.16, 0.15, 1.0)
+const SMOKE_CQB_VISIBLE_RANGE: float = 12.0
 
 @export var team_id: int = 0
 @export_enum("autocannon", "heavy_mg", "heavy_cannon") var turret_tier: String = "autocannon"
@@ -23,6 +24,7 @@ const COLOR_OFFLINE := Color(0.18, 0.16, 0.15, 1.0)
 @export var turn_speed_deg: float = 115.0
 @export var rebuild_duration: float = 75.0
 @export var require_line_of_sight: bool = true
+@export var smoke_return_fire_spread_deg: float = 8.5
 
 var current_hp: float = 280.0
 var _destroyed: bool = false
@@ -31,6 +33,7 @@ var _fire_cooldown: float = 0.0
 var _current_target: Node3D = null
 var _status_material: StandardMaterial3D = null
 var _tier_applied: bool = false
+var _last_shot_smoke_muzzle_flash: bool = false
 
 @onready var _turret_head: Node3D = get_node_or_null("TurretHead") as Node3D
 @onready var _gun_pitch_pivot: Node3D = get_node_or_null("TurretHead/GunPitchPivot") as Node3D
@@ -192,6 +195,11 @@ func fire_at_target(target: Node3D) -> BallisticProjectile:
 		return null
 	var dir: Vector3 = to_target.normalized()
 
+	var is_smoke_flash_shot: bool = _is_muzzle_flash_only_through_smoke(muzzle_pos, aim_pos, target)
+	_last_shot_smoke_muzzle_flash = is_smoke_flash_shot
+	if is_smoke_flash_shot and smoke_return_fire_spread_deg > 0.001:
+		dir = _apply_spread_to_direction(dir, smoke_return_fire_spread_deg)
+
 	var proj_node: Node = PROJECTILE_SCENE.instantiate()
 	if not (proj_node is BallisticProjectile):
 		if proj_node != null:
@@ -293,22 +301,118 @@ func _track_target(target: Node3D, dt: float) -> bool:
 	return absf(yaw_diff) <= deg_to_rad(14.0)
 
 
+func was_last_shot_smoke_flash_suppressed() -> bool:
+	return _last_shot_smoke_muzzle_flash
+
+
+func is_target_obscured_by_smoke(origin: Vector3, target_pos: Vector3, target_node: Node3D = null) -> bool:
+	if not _is_smoke_obscured_raw(origin, target_pos):
+		return false
+
+	# Exception (a): Close-quarters <= 12.0m is NOT obscured by smoke.
+	var dist: float = origin.distance_to(target_pos)
+	var target_base_pos: Vector3 = target_pos
+	if target_node != null and is_instance_valid(target_node):
+		var my_base_pos: Vector3 = global_position if is_inside_tree() else position
+		target_base_pos = target_node.global_position if target_node.is_inside_tree() else target_node.position
+		dist = minf(dist, my_base_pos.distance_to(target_base_pos))
+	if dist <= SMOKE_CQB_VISIBLE_RANGE:
+		return false
+
+	# Exception (b): Friendly ReconSensorBeacon reveals target through smoke.
+	if _is_point_detected_by_friendly_recon(target_base_pos) or _is_point_detected_by_friendly_recon(target_pos):
+		return false
+
+	# Exception (c): Muzzle-flash reveal allows spotting/returning fire through smoke (with reduced accuracy).
+	if _is_target_muzzle_flash_revealed(target_node):
+		return false
+
+	return true
+
+
+func _is_muzzle_flash_only_through_smoke(origin: Vector3, target_pos: Vector3, target_node: Node3D) -> bool:
+	if not _is_target_muzzle_flash_revealed(target_node):
+		return false
+	if not _is_smoke_obscured_raw(origin, target_pos):
+		return false
+	var dist: float = origin.distance_to(target_pos)
+	var target_base_pos: Vector3 = target_pos
+	if target_node != null and is_instance_valid(target_node):
+		var my_base_pos: Vector3 = global_position if is_inside_tree() else position
+		target_base_pos = target_node.global_position if target_node.is_inside_tree() else target_node.position
+		dist = minf(dist, my_base_pos.distance_to(target_base_pos))
+	if dist <= SMOKE_CQB_VISIBLE_RANGE:
+		return false
+	if _is_point_detected_by_friendly_recon(target_base_pos) or _is_point_detected_by_friendly_recon(target_pos):
+		return false
+	return true
+
+
+func _is_smoke_obscured_raw(origin: Vector3, target_pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return false
+	for cloud_node in tree.get_nodes_in_group("smoke_clouds"):
+		if not is_instance_valid(cloud_node):
+			continue
+		if "is_expired" in cloud_node and bool(cloud_node.get("is_expired")):
+			continue
+		if cloud_node.has_method("is_point_obscured") and bool(cloud_node.call("is_point_obscured", target_pos)):
+			return true
+		if cloud_node.has_method("is_segment_obscured") and bool(cloud_node.call("is_segment_obscured", origin, target_pos)):
+			return true
+	return false
+
+
+func _is_point_detected_by_friendly_recon(world_pos: Vector3) -> bool:
+	if not is_inside_tree():
+		return false
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return false
+	for sensor in tree.get_nodes_in_group("recon_sensors"):
+		if not is_instance_valid(sensor):
+			continue
+		if "is_expired" in sensor and bool(sensor.get("is_expired")):
+			continue
+		if sensor.has_method("is_alive") and not bool(sensor.call("is_alive")):
+			continue
+		if "team_id" in sensor and int(sensor.get("team_id")) != team_id:
+			continue
+		if sensor.has_method("is_point_detected") and bool(sensor.call("is_point_detected", world_pos)):
+			return true
+	return false
+
+
+func _is_target_muzzle_flash_revealed(target_node: Node3D) -> bool:
+	if target_node == null or not is_instance_valid(target_node):
+		return false
+	return target_node.has_method("is_muzzle_flash_revealed") and bool(target_node.call("is_muzzle_flash_revealed"))
+
+
+func _apply_spread_to_direction(dir: Vector3, max_spread_deg: float) -> Vector3:
+	var max_rad: float = deg_to_rad(maxf(0.0, max_spread_deg))
+	if max_rad <= 0.0001:
+		return dir
+	var fwd: Vector3 = dir.normalized()
+	var ref_up: Vector3 = Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	var right: Vector3 = fwd.cross(ref_up).normalized()
+	var up: Vector3 = right.cross(fwd).normalized()
+	var theta: float = randf_range(0.0, TAU)
+	var phi: float = randf_range(max_rad * 0.35, max_rad)
+	var offset: Vector3 = (right * cos(theta) + up * sin(theta)) * tan(phi)
+	return (fwd + offset).normalized()
+
+
 func _has_line_of_sight(origin: Vector3, target_pos: Vector3, target_node: Node3D) -> bool:
 	if not is_inside_tree():
 		return true
 
-	# Smoke / disruptor chaff smoke blocks turret sensors and targeting
-	var tree: SceneTree = get_tree()
-	if tree != null:
-		for cloud_node in tree.get_nodes_in_group("smoke_clouds"):
-			if not is_instance_valid(cloud_node):
-				continue
-			if "is_expired" in cloud_node and bool(cloud_node.get("is_expired")):
-				continue
-			if cloud_node.has_method("is_point_obscured") and bool(cloud_node.call("is_point_obscured", target_pos)):
-				return false
-			if cloud_node.has_method("is_segment_obscured") and bool(cloud_node.call("is_segment_obscured", origin, target_pos)):
-				return false
+	# Smoke blocks mid/long-range turret sensors unless <= 12m, recon-detected, or muzzle-flash revealed
+	if is_target_obscured_by_smoke(origin, target_pos, target_node):
+		return false
 
 	var world: World3D = get_world_3d()
 	if world == null:

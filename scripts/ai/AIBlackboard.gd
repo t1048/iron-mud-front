@@ -14,6 +14,8 @@ var friendly_supply_pos: Vector3 = Vector3.ZERO
 var has_friendly_supply_pos: bool = false
 ## Active SmokeCloud nodes (or duck-typed objects with is_point_obscured / is_segment_obscured).
 var smoke_clouds: Array = []
+## Active ReconSensorBeacon nodes (in group "recon_sensors") with team_id, is_expired, is_alive(), is_point_detected().
+var recon_sensors: Array = []
 ## Active radio order dictionary:
 ## { command_id: "ATTACK"|"REGROUP"|"REPAIR"|"DEFEND", target_position: Vector3,
 ##   issuer_position: Vector3, expires_at: float, team_id: int (optional), issuer_node: Node (optional) }
@@ -119,9 +121,11 @@ func sync_from_world_state(tree: SceneTree = null) -> void:
 		return
 	_world_synced = true
 
-	# 1. Auto-discover defense turrets from SceneTree if not explicitly populated.
+	# 1. Auto-discover defense turrets and recon sensors from SceneTree if not explicitly populated.
 	if defense_turrets.is_empty() and tree != null:
 		defense_turrets = tree.get_nodes_in_group("defense_turret")
+	if recon_sensors.is_empty() and tree != null:
+		recon_sensors = tree.get_nodes_in_group("recon_sensors")
 
 	# 2. Auto-detect core attack / base intrusion from friendly_core or MatchManager.
 	if not scramble_defense_active:
@@ -260,6 +264,51 @@ func is_line_obscured_by_smoke(from_pos: Vector3, to_pos: Vector3) -> bool:
 			if bool(obj.call("is_segment_obscured", from_pos, to_pos)):
 				return true
 	return false
+
+
+func is_point_detected_by_recon(point: Vector3, observer_team: int = -1, tree: SceneTree = null) -> bool:
+	var check_team: int = observer_team if observer_team >= 0 else team_id
+	var sensors: Array = recon_sensors
+	if sensors.is_empty() and tree != null:
+		sensors = tree.get_nodes_in_group("recon_sensors")
+	for sensor: Variant in sensors:
+		if not _is_valid_recon_sensor(sensor):
+			continue
+		var obj: Object = sensor as Object
+		if "team_id" in obj and int(obj.get("team_id")) != check_team:
+			continue
+		if obj.has_method("is_point_detected") and bool(obj.call("is_point_detected", point)):
+			return true
+	return false
+
+
+func has_active_smoke_near(point: Vector3, radius: float = 12.0, tree: SceneTree = null) -> bool:
+	var clouds: Array = smoke_clouds
+	if clouds.is_empty() and tree != null:
+		clouds = tree.get_nodes_in_group("smoke_clouds")
+	var radius_sq: float = maxf(0.0, radius) * maxf(0.0, radius)
+	for cloud: Variant in clouds:
+		if not _is_valid_smoke_cloud(cloud):
+			continue
+		var obj: Object = cloud as Object
+		if obj.has_method("is_point_obscured") and bool(obj.call("is_point_obscured", point)):
+			return true
+		if cloud is Node3D:
+			var cloud_pos: Vector3 = _extract_pos(cloud as Node3D)
+			if cloud_pos.distance_squared_to(point) <= radius_sq:
+				return true
+	return false
+
+
+static func _is_valid_recon_sensor(sensor: Variant) -> bool:
+	if not is_instance_valid(sensor) or not (sensor is Object):
+		return false
+	var obj: Object = sensor as Object
+	if "is_expired" in obj and bool(obj.get("is_expired")):
+		return false
+	if obj.has_method("is_alive") and not bool(obj.call("is_alive")):
+		return false
+	return true
 
 
 static func get_plant_owner_team(plant: Variant) -> int:

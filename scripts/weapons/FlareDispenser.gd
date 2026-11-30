@@ -1,21 +1,20 @@
 class_name FlareDispenser
 extends Node3D
 
-signal flares_deployed(flares: Array, origin: Vector3)
+signal flares_deployed(decoys: Array, origin: Vector3)
 
 const FLARE_DECOY_SCENE: PackedScene = preload("res://scenes/vfx/FlareDecoy.tscn")
 
 @export var max_charges: int = 3
 @export var cooldown_time: float = 12.0
-@export var burst_count: int = 6
-@export var flare_lifetime: float = 4.5
-@export var eject_side_speed: float = 10.5
-@export var eject_back_speed: float = 7.5
-@export var eject_up_speed: float = 7.2
+@export var flare_burst_count: int = 4
+@export var flare_lifetime: float = 4.0
+@export var decoy_radius: float = 28.0
 @export var flare_scene: PackedScene = FLARE_DECOY_SCENE
 
 var current_charges: int = 3
 var cooldown_remaining: float = 0.0
+var external_cooldown_tick: bool = false
 
 var _owner_body: Node = null
 
@@ -25,7 +24,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	update_cooldown(delta)
+	if not external_cooldown_tick:
+		update_cooldown(delta)
 
 
 func set_owner_body(body: Node) -> void:
@@ -42,7 +42,7 @@ func can_deploy() -> bool:
 
 func get_unavailable_reason() -> String:
 	if current_charges <= 0:
-		return "NO FLARES"
+		return "EMPTY"
 	if cooldown_remaining > 0.0:
 		return "CD %.1fs" % cooldown_remaining
 	return "READY"
@@ -61,66 +61,51 @@ func deploy_flares() -> Array:
 	if not can_deploy():
 		return []
 
-	var origin: Vector3 = global_position if is_inside_tree() else position
-	var basis_ref: Basis = global_basis if is_inside_tree() else basis
-	if _owner_body is Node3D and is_instance_valid(_owner_body):
-		var owner_3d: Node3D = _owner_body as Node3D
-		basis_ref = owner_3d.global_basis if owner_3d.is_inside_tree() else owner_3d.basis
-
-	var right_dir: Vector3 = basis_ref.x.normalized()
-	var back_dir: Vector3 = basis_ref.z.normalized()
-	var up_dir: Vector3 = Vector3.UP
-	var owner_team: int = -1
-	if _owner_body != null and is_instance_valid(_owner_body) and "team_id" in _owner_body:
-		owner_team = int(_owner_body.get("team_id"))
-
+	var origin: Vector3 = _get_owner_origin()
+	var owner_team: int = _get_owner_team()
 	var spawn_parent: Node = _get_spawn_parent()
-	var spawned_flares: Array = []
-	var count: int = maxi(2, burst_count)
+	var spawned_decoys: Array = []
 
-	for i in range(count):
-		var side_sign: float = -1.0 if (i % 2 == 0) else 1.0
-		var tier: float = float(i / 2)
-		var fan_ratio: float = 0.72 + tier * 0.24
-		var flare: Node3D = _instantiate_flare()
-		if flare == null:
+	var burst_n: int = maxi(2, flare_burst_count)
+	for i in range(burst_n):
+		var angle: float = (TAU / float(burst_n)) * float(i)
+		var radial_dir := Vector3(cos(angle), 0.0, sin(angle)).normalized()
+		var decoy: Node3D = _instantiate_flare()
+		if decoy == null:
 			continue
 
-		var spawn_offset: Vector3 = right_dir * (side_sign * 0.95) + back_dir * 0.65 + up_dir * (0.4 + tier * 0.15)
-		var spawn_pos: Vector3 = origin + spawn_offset
-		var launch_vel: Vector3 = (
-			right_dir * (side_sign * eject_side_speed * fan_ratio)
-			+ back_dir * (eject_back_speed * (0.85 + tier * 0.22))
-			+ up_dir * (eject_up_speed + tier * 1.1)
-		)
+		var spawn_pos: Vector3 = origin + radial_dir * 1.2 + Vector3(0.0, 1.6, 0.0)
+		var launch_vel: Vector3 = radial_dir * 11.5 + Vector3(0.0, 7.2, 0.0)
 
-		if "velocity" in flare:
-			flare.set("velocity", launch_vel)
-		if "lifetime" in flare:
-			flare.set("lifetime", flare_lifetime)
-		if "team_id" in flare:
-			flare.set("team_id", owner_team)
-		if "owner_body" in flare:
-			flare.set("owner_body", _owner_body)
-		if not flare.is_in_group("flare_decoy"):
-			flare.add_to_group("flare_decoy")
+		if "velocity" in decoy:
+			decoy.set("velocity", launch_vel)
+		if "lifetime" in decoy:
+			decoy.set("lifetime", flare_lifetime)
+		if "team_id" in decoy:
+			decoy.set("team_id", owner_team)
+		if "owner_body" in decoy:
+			decoy.set("owner_body", _owner_body)
+		if "decoy_radius" in decoy:
+			decoy.set("decoy_radius", decoy_radius)
+		if not decoy.is_in_group("flare_decoy"):
+			decoy.add_to_group("flare_decoy")
 
 		if spawn_parent != null:
-			spawn_parent.add_child(flare)
-			if flare.is_inside_tree():
-				flare.global_position = spawn_pos
+			spawn_parent.add_child(decoy)
+			if decoy.is_inside_tree():
+				decoy.global_position = spawn_pos
 			else:
-				flare.position = spawn_pos
+				decoy.position = spawn_pos
 		else:
-			flare.position = spawn_pos
+			decoy.position = spawn_pos
 
-		spawned_flares.append(flare)
+		spawned_decoys.append(decoy)
 
 	current_charges = maxi(0, current_charges - 1)
 	cooldown_remaining = maxf(0.0, cooldown_time)
-	_play_flare_audio(origin)
-	flares_deployed.emit(spawned_flares, origin)
-	return spawned_flares
+	_play_deploy_audio(origin)
+	flares_deployed.emit(spawned_decoys, origin)
+	return spawned_decoys
 
 
 func get_status() -> Dictionary:
@@ -148,7 +133,20 @@ func _instantiate_flare() -> Node3D:
 	return fallback
 
 
-func _play_flare_audio(world_pos: Vector3) -> void:
+func _get_owner_origin() -> Vector3:
+	if _owner_body is Node3D and is_instance_valid(_owner_body):
+		var o3d: Node3D = _owner_body as Node3D
+		return o3d.global_position if o3d.is_inside_tree() else o3d.position
+	return global_position if is_inside_tree() else position
+
+
+func _get_owner_team() -> int:
+	if _owner_body != null and is_instance_valid(_owner_body) and "team_id" in _owner_body:
+		return int(_owner_body.get("team_id"))
+	return -1
+
+
+func _play_deploy_audio(world_pos: Vector3) -> void:
 	if not is_inside_tree():
 		return
 	var tree: SceneTree = get_tree()
