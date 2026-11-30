@@ -456,6 +456,7 @@ func _clear_slot_container(slot_name: String) -> void:
 	if slot_name == "leg":
 		for promoted: Node in _promoted_leg_nodes:
 			if promoted != null and is_instance_valid(promoted):
+				_clear_material_overrides_recursive(promoted)
 				if promoted.get_parent() != null:
 					promoted.get_parent().remove_child(promoted)
 				promoted.queue_free()
@@ -463,10 +464,30 @@ func _clear_slot_container(slot_name: String) -> void:
 	if _slot_containers.has(slot_name):
 		var old_node: Node = _slot_containers[slot_name] as Node
 		if old_node != null and is_instance_valid(old_node):
+			_clear_material_overrides_recursive(old_node)
 			if old_node.get_parent() != null:
 				old_node.get_parent().remove_child(old_node)
 			old_node.queue_free()
 		_slot_containers.erase(slot_name)
+
+
+func _clear_material_overrides_recursive(root: Node) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	if root is MeshInstance3D:
+		var mi: MeshInstance3D = root as MeshInstance3D
+		mi.material_override = null
+		mi.material_overlay = null
+		if mi.mesh != null:
+			var surf_count: int = mi.mesh.get_surface_count()
+			for s in range(surf_count):
+				mi.set_surface_override_material(s, null)
+	elif root is GeometryInstance3D:
+		var gi: GeometryInstance3D = root as GeometryInstance3D
+		gi.material_override = null
+		gi.material_overlay = null
+	for child: Node in root.get_children():
+		_clear_material_overrides_recursive(child)
 
 
 func _instantiate_part_model(part: ATPartData) -> Node3D:
@@ -616,6 +637,7 @@ func _make_armor_shader_material(
 
 func _rebuild_team_marking(torso_part: ATPartData) -> void:
 	if _team_marking_node != null and is_instance_valid(_team_marking_node):
+		_clear_material_overrides_recursive(_team_marking_node)
 		if _team_marking_node.get_parent() != null:
 			_team_marking_node.get_parent().remove_child(_team_marking_node)
 		_team_marking_node.queue_free()

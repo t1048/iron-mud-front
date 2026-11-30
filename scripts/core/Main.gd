@@ -6,6 +6,8 @@ const CAMERA_RIG_PATH: String = "res://scenes/ui/TpsCameraRig.tscn"
 const COMBAT_HUD_PATH: String = "res://scenes/ui/CombatHUD.tscn"
 const LOADOUT_UI_PATH: String = "res://scenes/ui/LoadoutSelectUI.tscn"
 const MATCH_RESULT_UI_PATH: String = "res://scenes/ui/MatchResultUI.tscn"
+const SETTINGS_UI_PATH: String = "res://scenes/ui/SettingsUI.tscn"
+const TITLE_SCREEN_PATH: String = "res://scenes/TitleScreen.tscn"
 const MECH_PATHS: Array[String] = [
 	"res://scenes/mechs/BipedRollerMech.tscn",
 	"res://scenes/mechs/QuadTankMech.tscn",
@@ -46,6 +48,7 @@ var camera_rig: Node3D = null
 var combat_hud: CanvasLayer = null
 var loadout_ui: LoadoutSelectUI = null
 var match_result_ui: MatchResultUI = null
+var settings_ui: Control = null
 var match_manager: MatchManager = null
 var squad_roster: SquadRosterManager = null
 var radio_system: RadioCommandSystem = null
@@ -79,10 +82,12 @@ func _ready() -> void:
 	_setup_combat_hud()
 	_setup_loadout_ui()
 	_setup_match_result_ui()
+	_setup_settings_ui()
 	_setup_match_manager()
 	_setup_radio_system()
 	_setup_squad_roster()
 	_configure_hud_minimap()
+	_setup_settings_manager_bindings()
 
 	if not _mech_presets.is_empty():
 		var first_preset: Resource = _mech_presets[0]
@@ -94,6 +99,16 @@ func _ready() -> void:
 	_update_ai_blackboards()
 	_update_tactical_hud(0.0)
 
+	var sm: Node = _get_settings_manager()
+	if sm != null and sm.has_method("consume_pending_open_loadout") and bool(sm.call("consume_pending_open_loadout")):
+		open_loadout_menu()
+
+
+func _exit_tree() -> void:
+	var sm: Node = _get_settings_manager()
+	if sm != null and sm.has_signal("settings_changed") and sm.is_connected("settings_changed", _on_settings_changed):
+		sm.disconnect("settings_changed", _on_settings_changed)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_match_result_visible():
@@ -101,6 +116,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event := event as InputEventKey
 		if key_event.pressed and not key_event.echo:
+			if key_event.keycode == KEY_ESCAPE:
+				if is_loadout_menu_open():
+					return
+				if not is_settings_menu_open():
+					open_settings_menu()
+					var vp_esc := get_viewport()
+					if vp_esc != null:
+						vp_esc.set_input_as_handled()
+				return
+
+			if is_settings_menu_open():
+				return
+
 			if key_event.keycode == KEY_B:
 				toggle_loadout_menu()
 				var vp := get_viewport()
@@ -139,7 +167,7 @@ func _physics_process(delta: float) -> void:
 		if _status_timer <= 0.0:
 			_status_message = ""
 
-	var overlay_open: bool = is_loadout_menu_open() or is_match_result_visible()
+	var overlay_open: bool = is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open()
 	var match_ended: bool = is_instance_valid(match_manager) and match_manager.is_match_ended
 
 	var aim_yaw: float = 0.0
@@ -233,7 +261,7 @@ func deploy_loadout(
 
 
 func open_loadout_menu() -> void:
-	if is_match_result_visible():
+	if is_match_result_visible() or is_settings_menu_open():
 		return
 	if is_instance_valid(loadout_ui):
 		_refresh_loadout_spawn_points()
@@ -256,6 +284,63 @@ func toggle_loadout_menu() -> void:
 
 func is_loadout_menu_open() -> bool:
 	return is_instance_valid(loadout_ui) and loadout_ui.is_menu_open()
+
+
+func open_settings_menu() -> void:
+	if is_match_result_visible() or is_loadout_menu_open():
+		return
+	if not is_instance_valid(settings_ui):
+		return
+	_update_roller_audio(true)
+	if settings_ui.has_method("open_menu"):
+		settings_ui.call("open_menu", 1)
+	else:
+		settings_ui.visible = true
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = true
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_settings_menu() -> void:
+	if is_instance_valid(settings_ui):
+		if settings_ui.has_method("close_menu"):
+			settings_ui.call("close_menu")
+		else:
+			settings_ui.visible = false
+	var tree := get_tree()
+	if tree != null and tree.paused:
+		tree.paused = false
+
+
+func toggle_settings_menu() -> void:
+	if is_settings_menu_open():
+		close_settings_menu()
+	else:
+		open_settings_menu()
+
+
+func is_settings_menu_open() -> bool:
+	if not is_instance_valid(settings_ui):
+		return false
+	if settings_ui.has_method("is_menu_open"):
+		return bool(settings_ui.call("is_menu_open"))
+	return settings_ui.visible
+
+
+func get_settings_ui() -> Control:
+	return settings_ui
+
+
+func return_to_title() -> void:
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if tree != null:
+		tree.change_scene_to_file(TITLE_SCREEN_PATH)
 
 
 func is_match_result_visible() -> bool:
@@ -303,7 +388,7 @@ func get_audio_manager() -> AudioManager:
 
 
 func issue_player_radio_command(command_id: String) -> Dictionary:
-	if is_loadout_menu_open() or is_match_result_visible():
+	if is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open():
 		return {}
 	if not is_instance_valid(radio_system):
 		return {}
@@ -534,6 +619,75 @@ func _setup_match_result_ui() -> void:
 		match_result_ui.hide_result()
 		if not match_result_ui.rematch_requested.is_connected(_on_rematch_requested):
 			match_result_ui.rematch_requested.connect(_on_rematch_requested)
+		if match_result_ui.has_signal("return_to_title_requested") and not match_result_ui.is_connected("return_to_title_requested", return_to_title):
+			match_result_ui.connect("return_to_title_requested", return_to_title)
+
+
+func _setup_settings_ui() -> void:
+	settings_ui = get_node_or_null("SettingsLayer/SettingsUI") as Control
+	if settings_ui == null and ResourceLoader.exists(SETTINGS_UI_PATH):
+		var packed := ResourceLoader.load(SETTINGS_UI_PATH) as PackedScene
+		if packed != null:
+			var layer := CanvasLayer.new()
+			layer.name = "SettingsLayer"
+			layer.layer = 30
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(layer)
+			var instance := packed.instantiate() as Control
+			if instance != null:
+				instance.process_mode = Node.PROCESS_MODE_ALWAYS
+				layer.add_child(instance)
+				settings_ui = instance
+
+	if is_instance_valid(settings_ui):
+		settings_ui.visible = false
+		if settings_ui.has_signal("closed") and not settings_ui.is_connected("closed", _on_settings_menu_closed):
+			settings_ui.connect("closed", _on_settings_menu_closed)
+		if settings_ui.has_signal("return_to_title_requested") and not settings_ui.is_connected("return_to_title_requested", return_to_title):
+			settings_ui.connect("return_to_title_requested", return_to_title)
+		if settings_ui.has_signal("quit_game_requested") and not settings_ui.is_connected("quit_game_requested", _on_quit_game_requested):
+			settings_ui.connect("quit_game_requested", _on_quit_game_requested)
+
+
+func _get_settings_manager() -> Node:
+	return get_node_or_null("/root/SettingsManager")
+
+
+func _setup_settings_manager_bindings() -> void:
+	var sm: Node = _get_settings_manager()
+	if sm == null:
+		return
+	if is_instance_valid(input_provider) and "mouse_sensitivity" in sm:
+		input_provider.mouse_sensitivity = float(sm.get("mouse_sensitivity"))
+	if sm.has_method("apply_graphics_quality"):
+		sm.call("apply_graphics_quality", self)
+	if sm.has_signal("settings_changed") and not sm.is_connected("settings_changed", _on_settings_changed):
+		sm.connect("settings_changed", _on_settings_changed)
+
+
+func _on_settings_changed(_snapshot: Dictionary) -> void:
+	var sm: Node = _get_settings_manager()
+	if sm == null:
+		return
+	if is_instance_valid(input_provider) and "mouse_sensitivity" in sm:
+		input_provider.mouse_sensitivity = float(sm.get("mouse_sensitivity"))
+	if sm.has_method("apply_graphics_quality"):
+		sm.call("apply_graphics_quality", self)
+
+
+func _on_settings_menu_closed() -> void:
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = false
+	if DisplayServer.get_name() != "headless" and not is_loadout_menu_open() and not is_match_result_visible():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_quit_game_requested() -> void:
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = false
+		tree.quit()
 
 
 func _setup_match_manager() -> void:
@@ -873,20 +1027,20 @@ func _trigger_ammo_pack() -> void:
 
 
 func _on_look_delta(delta_yaw: float, delta_pitch: float) -> void:
-	if is_loadout_menu_open() or is_match_result_visible():
+	if is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open():
 		return
 	if is_instance_valid(camera_rig) and camera_rig.has_method("apply_look_delta"):
 		camera_rig.call("apply_look_delta", delta_yaw, delta_pitch)
 
 
 func _on_switch_mech_requested() -> void:
-	if is_match_result_visible():
+	if is_match_result_visible() or is_settings_menu_open():
 		return
 	toggle_loadout_menu()
 
 
 func _on_radio_requested(slot: int) -> void:
-	if is_loadout_menu_open() or is_match_result_visible():
+	if is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open():
 		return
 	var cmd: String = str(RADIO_SLOT_COMMANDS.get(slot, ""))
 	if not cmd.is_empty():
@@ -965,6 +1119,8 @@ func _on_match_state_updated(snapshot: Dictionary) -> void:
 
 
 func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> void:
+	if is_settings_menu_open():
+		close_settings_menu()
 	if is_loadout_menu_open():
 		close_loadout_menu()
 	if is_instance_valid(match_result_ui):
@@ -974,6 +1130,9 @@ func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> v
 
 
 func _on_rematch_requested() -> void:
+	var tree := get_tree()
+	if tree != null:
+		tree.paused = false
 	if is_instance_valid(match_result_ui):
 		match_result_ui.hide_result()
 	if is_instance_valid(match_manager):

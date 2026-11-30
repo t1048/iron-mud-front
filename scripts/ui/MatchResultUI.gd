@@ -2,6 +2,7 @@ class_name MatchResultUI
 extends Control
 
 signal rematch_requested()
+signal return_to_title_requested()
 
 const COLOR_NORMAL := Color(0.88, 0.90, 0.80, 1.0)
 const COLOR_MUTED := Color(0.68, 0.72, 0.60, 1.0)
@@ -18,6 +19,10 @@ var _ally_gauge_value: Label = null
 var _enemy_gauge_value: Label = null
 var _time_value: Label = null
 var _rematch_button: Button = null
+var _return_title_button: Button = null
+var _confirm_overlay: Control = null
+var _confirm_yes_button: Button = null
+var _confirm_cancel_button: Button = null
 
 var _winner_team: int = -1
 var _outcome_text: String = "DRAW"
@@ -45,6 +50,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func handle_hotkey(keycode: Key) -> bool:
 	if not visible:
 		return false
+	if is_confirm_overlay_visible():
+		match keycode:
+			KEY_ESCAPE:
+				cancel_return_to_title_confirm()
+				return true
+			KEY_ENTER, KEY_KP_ENTER:
+				confirm_return_to_title()
+				return true
+			_:
+				return false
 	match keycode:
 		KEY_ENTER, KEY_KP_ENTER, KEY_R:
 			request_rematch()
@@ -113,10 +128,12 @@ func show_result(winner_team: int, reason: String, summary: Dictionary) -> void:
 		var total_sec: int = int(floor(time_remaining + 0.0001))
 		_time_value.text = "%02d:%02d" % [int(total_sec / 60), total_sec % 60]
 
+	_set_confirm_overlay_visible(false)
 	visible = true
 
 
 func hide_result() -> void:
+	_set_confirm_overlay_visible(false)
 	visible = false
 
 
@@ -125,8 +142,29 @@ func is_result_visible() -> bool:
 
 
 func request_rematch() -> void:
+	_set_confirm_overlay_visible(false)
 	visible = false
 	rematch_requested.emit()
+
+
+func open_return_to_title_confirm() -> void:
+	_ensure_nodes()
+	_connect_buttons()
+	_set_confirm_overlay_visible(true)
+
+
+func cancel_return_to_title_confirm() -> void:
+	_set_confirm_overlay_visible(false)
+
+
+func confirm_return_to_title() -> void:
+	_set_confirm_overlay_visible(false)
+	visible = false
+	return_to_title_requested.emit()
+
+
+func is_confirm_overlay_visible() -> bool:
+	return _confirm_overlay != null and _confirm_overlay.visible
 
 
 func get_outcome_text() -> String:
@@ -175,9 +213,32 @@ func _on_rematch_button_pressed() -> void:
 	request_rematch()
 
 
+func _on_return_title_button_pressed() -> void:
+	open_return_to_title_confirm()
+
+
+func _on_confirm_yes_button_pressed() -> void:
+	confirm_return_to_title()
+
+
+func _on_confirm_cancel_button_pressed() -> void:
+	cancel_return_to_title_confirm()
+
+
+func _set_confirm_overlay_visible(shown: bool) -> void:
+	if _confirm_overlay != null:
+		_confirm_overlay.visible = shown
+
+
 func _connect_buttons() -> void:
 	if _rematch_button != null and not _rematch_button.pressed.is_connected(_on_rematch_button_pressed):
 		_rematch_button.pressed.connect(_on_rematch_button_pressed)
+	if _return_title_button != null and not _return_title_button.pressed.is_connected(_on_return_title_button_pressed):
+		_return_title_button.pressed.connect(_on_return_title_button_pressed)
+	if _confirm_yes_button != null and not _confirm_yes_button.pressed.is_connected(_on_confirm_yes_button_pressed):
+		_confirm_yes_button.pressed.connect(_on_confirm_yes_button_pressed)
+	if _confirm_cancel_button != null and not _confirm_cancel_button.pressed.is_connected(_on_confirm_cancel_button_pressed):
+		_confirm_cancel_button.pressed.connect(_on_confirm_cancel_button_pressed)
 
 
 func _ensure_nodes() -> void:
@@ -199,3 +260,11 @@ func _ensure_nodes() -> void:
 		_time_value = get_node_or_null("CenterPanel/Margin/MainVBox/StatsPanel/StatsMargin/StatsGrid/TimeValue") as Label
 	if _rematch_button == null:
 		_rematch_button = get_node_or_null("CenterPanel/Margin/MainVBox/RematchButton") as Button
+	if _return_title_button == null:
+		_return_title_button = get_node_or_null("CenterPanel/Margin/MainVBox/ReturnTitleButton") as Button
+	if _confirm_overlay == null:
+		_confirm_overlay = get_node_or_null("ConfirmOverlay") as Control
+	if _confirm_yes_button == null:
+		_confirm_yes_button = get_node_or_null("ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ButtonRow/ConfirmYesButton") as Button
+	if _confirm_cancel_button == null:
+		_confirm_cancel_button = get_node_or_null("ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ButtonRow/ConfirmCancelButton") as Button

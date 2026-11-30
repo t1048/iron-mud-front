@@ -1,0 +1,513 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/SettingsUI.gd" id="1_settings_ui"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inner_panel"]
+bg_color = Color(0.05, 0.06, 0.04, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.39, 0.3, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
+bg_color = Color(0.24, 0.27, 0.14, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
+bg_color = Color(0.32, 0.34, 0.16, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.32, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
+bg_color = Color(0.18, 0.2, 0.1, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_normal"]
+bg_color = Color(0.12, 0.14, 0.1, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_hover"]
+bg_color = Color(0.18, 0.21, 0.14, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.68, 0.72, 0.56, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_pressed"]
+bg_color = Color(0.09, 0.11, 0.08, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_normal"]
+bg_color = Color(0.24, 0.11, 0.09, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.32, 0.24, 0.92)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_hover"]
+bg_color = Color(0.34, 0.14, 0.11, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.98, 0.42, 0.32, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_pressed"]
+bg_color = Color(0.18, 0.08, 0.07, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.32, 0.24, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_confirm_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="SettingsUI" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_settings_ui")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.03, 0.82)
+
+[node name="CenterPanel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -290.0
+offset_right = 320.0
+offset_bottom = 290.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="Margin" type="MarginContainer" parent="CenterPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 22
+
+[node name="MainVBox" type="VBoxContainer" parent="CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTag" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "システム設定 // SYSTEM SETTINGS"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 28
+text = "SETTINGS"
+horizontal_alignment = 1
+
+[node name="DividerTop" type="HSeparator" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="SettingsPanel" type="Panel" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_inner_panel")
+
+[node name="SettingsMargin" type="MarginContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="SettingsVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MasterVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MasterVolumeLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "主音量 / MASTER VOLUME"
+
+[node name="MasterVolumeSlider" type="HSlider" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.01
+value = 0.8
+
+[node name="MasterVolumeValue" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "80%"
+horizontal_alignment = 2
+
+[node name="FullscreenRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FullscreenLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/FullscreenRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "フルスクリーン / FULLSCREEN"
+
+[node name="FullscreenCheck" type="CheckButton" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/FullscreenRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "OFF"
+
+[node name="GraphicsQualityRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GraphicsQualityLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/GraphicsQualityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "画質設定 / GRAPHICS QUALITY"
+
+[node name="GraphicsQualityOption" type="OptionButton" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/GraphicsQualityRow"]
+custom_minimum_size = Vector2(220, 32)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+
+[node name="VSyncRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VSyncLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/VSyncRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "垂直同期 / VSYNC"
+
+[node name="VSyncCheck" type="CheckButton" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/VSyncRow"]
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+button_pressed = true
+text = "ON"
+
+[node name="MouseSensitivityRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MouseSensitivityLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MouseSensitivityRow"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "マウス感度 / MOUSE SENSITIVITY"
+
+[node name="MouseSensitivitySlider" type="HSlider" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MouseSensitivityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.2
+max_value = 3.0
+step = 0.05
+value = 1.0
+
+[node name="MouseSensitivityValue" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MouseSensitivityRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "1.00x"
+horizontal_alignment = 2
+
+[node name="DividerBottom" type="HSeparator" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+
+[node name="ActionVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResumeButton" type="Button" parent="CenterPanel/Margin/MainVBox/ActionVBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+text = "閉じる // BACK [ESC]"
+
+[node name="SecondaryRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/ActionVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResetButton" type="Button" parent="CenterPanel/Margin/MainVBox/ActionVBox/SecondaryRow"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 0.92, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "初期設定に戻す // RESET DEFAULTS"
+
+[node name="ReturnToTitleButton" type="Button" parent="CenterPanel/Margin/MainVBox/ActionVBox/SecondaryRow"]
+visible = false
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 0.92, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "タイトルへ戻る // RETURN TO TITLE"
+
+[node name="QuitButton" type="Button" parent="CenterPanel/Margin/MainVBox/ActionVBox"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.96, 0.68, 0.62, 1)
+theme_override_colors/font_hover_color = Color(1, 0.82, 0.78, 1)
+theme_override_colors/font_pressed_color = Color(0.96, 0.68, 0.62, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_pressed")
+text = "ゲーム終了 // QUIT GAME"
+
+[node name="ConfirmOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ConfirmBackdrop" type="ColorRect" parent="ConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.02, 0.72)
+
+[node name="ConfirmPanel" type="Panel" parent="ConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -230.0
+offset_top = -110.0
+offset_right = 230.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_confirm_panel")
+
+[node name="ConfirmMargin" type="MarginContainer" parent="ConfirmOverlay/ConfirmPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="ConfirmVBox" type="VBoxContainer" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ConfirmHeader" type="Label" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "確認 // CONFIRMATION"
+horizontal_alignment = 1
+
+[node name="ConfirmMessageLabel" type="Label" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "ゲームを終了しますか？"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="ConfirmButtonsRow" type="HBoxContainer" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CancelButton" type="Button" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ConfirmButtonsRow"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 0.92, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "キャンセル // CANCEL [ESC]"
+
+[node name="ConfirmButton" type="Button" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ConfirmButtonsRow"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.96, 0.68, 0.62, 1)
+theme_override_colors/font_hover_color = Color(1, 0.82, 0.78, 1)
+theme_override_colors/font_pressed_color = Color(0.96, 0.68, 0.62, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_pressed")
+text = "確定 // CONFIRM"

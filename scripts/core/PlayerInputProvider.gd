@@ -7,6 +7,7 @@ signal radio_requested(slot: int)
 
 @export var mouse_sensitivity: float = 0.0025
 @export var auto_capture_mouse: bool = true
+@export var handle_escape_mouse_toggle: bool = false
 
 var _mouse_captured: bool = false
 
@@ -27,11 +28,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_mouse_currently_captured() and not _is_headless():
+		var tree := get_tree()
+		var is_paused: bool = tree != null and tree.paused
+		if not is_paused and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _is_mouse_currently_captured() and not _is_headless():
 			set_mouse_captured(true)
 			return
 
-	if _is_event_action_pressed(event, "toggle_mouse_capture"):
+	if handle_escape_mouse_toggle and _is_event_action_pressed(event, "toggle_mouse_capture"):
 		if not _is_headless():
 			set_mouse_captured(not _is_mouse_currently_captured())
 		return

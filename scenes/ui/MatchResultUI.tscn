@@ -62,6 +62,42 @@ corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_normal"]
+bg_color = Color(0.13, 0.15, 0.11, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_hover"]
+bg_color = Color(0.19, 0.22, 0.15, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.74, 0.56, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_pressed"]
+bg_color = Color(0.1, 0.11, 0.08, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.58, 0.44, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
 [node name="MatchResultUI" type="Control"]
 visible = false
 layout_mode = 3
@@ -89,9 +125,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -280.0
-offset_top = -210.0
+offset_top = -238.0
 offset_right = 280.0
-offset_bottom = 210.0
+offset_bottom = 238.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
@@ -248,3 +284,105 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_rematch_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_rematch_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_rematch_pressed")
 text = "再戦 / REMATCH [ENTER / R]"
+
+[node name="ReturnTitleButton" type="Button" parent="CenterPanel/Margin/MainVBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.84, 0.86, 0.76, 1)
+theme_override_colors/font_hover_color = Color(0.96, 0.98, 0.88, 1)
+theme_override_colors/font_pressed_color = Color(0.84, 0.86, 0.76, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "タイトルへ戻る // RETURN TO TITLE"
+
+[node name="ConfirmOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.025, 0.02, 0.78)
+
+[node name="ConfirmPanel" type="Panel" parent="ConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -95.0
+offset_right = 220.0
+offset_bottom = 95.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="ConfirmMargin" type="MarginContainer" parent="ConfirmOverlay/ConfirmPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="ConfirmVBox" type="VBoxContainer" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ConfirmTitle" type="Label" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "確認 // CONFIRMATION"
+horizontal_alignment = 1
+
+[node name="ConfirmMessage" type="Label" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 15
+text = "タイトル画面へ戻りますか？"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ConfirmCancelButton" type="Button" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ButtonRow"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.84, 0.86, 0.76, 1)
+theme_override_colors/font_hover_color = Color(0.96, 0.98, 0.88, 1)
+theme_override_colors/font_pressed_color = Color(0.84, 0.86, 0.76, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "キャンセル / CANCEL"
+
+[node name="ConfirmYesButton" type="Button" parent="ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ButtonRow"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_rematch_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_rematch_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_rematch_pressed")
+text = "タイトルへ戻る / YES"

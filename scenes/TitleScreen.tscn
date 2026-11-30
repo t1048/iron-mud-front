@@ -1,0 +1,666 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/TitleScreen.gd" id="1_title_script"]
+[ext_resource type="PackedScene" path="res://scenes/maps/IndustrialRuinsMap.tscn" id="2_ruins_map"]
+[ext_resource type="PackedScene" path="res://scenes/mechs/BipedRollerMech.tscn" id="3_biped_mech"]
+[ext_resource type="PackedScene" path="res://scenes/mechs/QuadTankMech.tscn" id="4_quad_mech"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main_panel"]
+bg_color = Color(0.08, 0.09, 0.07, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_inner_panel"]
+bg_color = Color(0.05, 0.06, 0.04, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.39, 0.3, 0.85)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_normal"]
+bg_color = Color(0.24, 0.27, 0.14, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_hover"]
+bg_color = Color(0.32, 0.34, 0.16, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.32, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_primary_pressed"]
+bg_color = Color(0.18, 0.2, 0.1, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.95, 0.68, 0.18, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_normal"]
+bg_color = Color(0.12, 0.14, 0.1, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.48, 0.36, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_hover"]
+bg_color = Color(0.19, 0.22, 0.15, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.68, 0.18, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_secondary_pressed"]
+bg_color = Color(0.09, 0.11, 0.08, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 0.54, 0.16, 0.95)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_normal"]
+bg_color = Color(0.22, 0.1, 0.08, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.78, 0.3, 0.22, 0.9)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_hover"]
+bg_color = Color(0.32, 0.13, 0.1, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.38, 0.28, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_pressed"]
+bg_color = Color(0.16, 0.07, 0.06, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.85, 0.32, 0.24, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+
+[node name="TitleScreen" type="Node3D"]
+script = ExtResource("1_title_script")
+
+[node name="World3D" type="Node3D" parent="."]
+
+[node name="IndustrialRuinsMap" parent="World3D" instance=ExtResource("2_ruins_map")]
+
+[node name="ShowcaseATs" type="Node3D" parent="World3D"]
+
+[node name="ShowcaseBipedAT" parent="World3D/ShowcaseATs" instance=ExtResource("3_biped_mech")]
+transform = Transform3D(-0.951057, 0, -0.309017, 0, 1, 0, 0.309017, 0, -0.951057, -0.6, 0.03, 25.4)
+team_id = 0
+
+[node name="ShowcaseQuadAT" parent="World3D/ShowcaseATs" instance=ExtResource("4_quad_mech")]
+transform = Transform3D(-0.951057, 0, 0.309017, 0, 1, 0, -0.309017, 0, -0.951057, 3.1, 0.03, 23.6)
+team_id = 0
+
+[node name="TitleCamera" type="Camera3D" parent="World3D"]
+transform = Transform3D(1, 0, 0, 0, 0.984808, 0.173648, 0, -0.173648, 0.984808, 4.2, 3.3, 31.4)
+current = true
+fov = 48.0
+near = 0.1
+far = 400.0
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="MenuRoot" type="Control" parent="UILayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LeftScrim" type="ColorRect" parent="UILayer/MenuRoot"]
+layout_mode = 1
+anchors_preset = -1
+anchor_right = 0.42
+anchor_bottom = 1.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.04, 0.03, 0.56)
+
+[node name="LeftAccentBar" type="ColorRect" parent="UILayer/MenuRoot"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 4.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.95, 0.68, 0.18, 0.9)
+
+[node name="LeftColumn" type="MarginContainer" parent="UILayer/MenuRoot"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = 44.0
+offset_right = 492.0
+offset_bottom = -44.0
+grow_vertical = 2
+
+[node name="MenuPanel" type="Panel" parent="UILayer/MenuRoot/LeftColumn"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="MenuMargin" type="MarginContainer" parent="UILayer/MenuRoot/LeftColumn/MenuPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="MenuVBox" type="VBoxContainer" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTag" type="Label" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "作戦司令部 // TACTICAL COMMAND TERMINAL"
+
+[node name="TitleLabel" type="Label" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.93, 0.84, 1)
+theme_override_font_sizes/font_size = 38
+text = "IRON MUD FRONT"
+
+[node name="SubtitleLabel" type="Label" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "5vs5 ARMORED TROOPER TACTICAL COMBAT"
+
+[node name="HeaderDivider" type="HSeparator" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+
+[node name="StatusStrip" type="Label" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 12
+text = "SECTOR: INDUSTRIAL RUINS  //  SQUAD STATUS: STANDBY"
+
+[node name="TopSpacer" type="Control" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+
+[node name="ButtonList" type="VBoxContainer" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SortieButton" type="Button" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox/ButtonList"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+text = "出撃 // SORTIE"
+
+[node name="SettingsButton" type="Button" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox/ButtonList"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "設定 // SETTINGS [ESC]"
+
+[node name="ControlsButton" type="Button" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox/ButtonList"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "操作ガイド // CONTROLS"
+
+[node name="QuitButton" type="Button" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox/ButtonList"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.72, 0.66, 1)
+theme_override_colors/font_hover_color = Color(1, 0.56, 0.46, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.72, 0.66, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_pressed")
+text = "ゲーム終了 // QUIT GAME"
+
+[node name="BottomSpacer" type="Control" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FooterDivider" type="HSeparator" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+
+[node name="FooterLabel" type="Label" parent="UILayer/MenuRoot/LeftColumn/MenuPanel/MenuMargin/MenuVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "[ESC] 設定メニュー  //  AT SHOWCASE LIVE FEED"
+
+[node name="ControlsOverlay" type="Control" parent="UILayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="UILayer/ControlsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.03, 0.82)
+
+[node name="CenterPanel" type="Panel" parent="UILayer/ControlsOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -330.0
+offset_top = -265.0
+offset_right = 330.0
+offset_bottom = 265.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="Margin" type="MarginContainer" parent="UILayer/ControlsOverlay/CenterPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UILayer/ControlsOverlay/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTag" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "操縦マニュアル // ARMORED TROOPER CONTROLS"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 26
+text = "操作ガイド // CONTROLS"
+horizontal_alignment = 1
+
+[node name="Divider" type="HSeparator" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="BindingsPanel" type="Panel" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_inner_panel")
+
+[node name="BindingsMargin" type="MarginContainer" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="BindingsGrid" type="GridContainer" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin"]
+layout_mode = 2
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 10
+columns = 2
+
+[node name="KeyMove" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "WASD"
+
+[node name="DescMove" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "ローラー滑走移動 // Roller Glide Movement"
+
+[node name="KeyAim" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "Mouse"
+
+[node name="DescAim" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "照準・砲塔旋回 // Aim & Turret Traverse"
+
+[node name="KeyFire" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "LMB"
+
+[node name="DescFire" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "主兵装射撃 // Fire Primary Weapon"
+
+[node name="KeyTurnPick" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "RMB / Shift"
+
+[node name="DescTurnPick" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "ターンピック・構え // Turn-Pick & Anchor Stance"
+
+[node name="KeyReload" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "R"
+
+[node name="DescReload" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "リロード // Reload"
+
+[node name="KeyGadget" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "Q"
+
+[node name="DescGadget" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "選択ガジェット // Active Gadget"
+
+[node name="KeySmoke" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "X"
+
+[node name="DescSmoke" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "かく乱スモーク // Defensive Smoke"
+
+[node name="KeyLoadout" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "B / Tab"
+
+[node name="DescLoadout" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "兵科・武装ロードアウト // Class & Weapon Loadout"
+
+[node name="KeyRadio" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "1 - 4"
+
+[node name="DescRadio" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "味方AIラジオ指示 // Squad AI Radio Orders"
+
+[node name="KeyEsc" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 14
+text = "ESC"
+
+[node name="DescEsc" type="Label" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox/BindingsPanel/BindingsMargin/BindingsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "設定メニュー // Settings Menu"
+
+[node name="CloseControlsButton" type="Button" parent="UILayer/ControlsOverlay/CenterPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_hover_color = Color(1, 0.84, 0.4, 1)
+theme_override_colors/font_pressed_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("StyleBoxFlat_primary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_primary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_primary_pressed")
+text = "閉じる // CLOSE [ESC]"
+
+[node name="QuitConfirmOverlay" type="Control" parent="UILayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="ColorRect" parent="UILayer/QuitConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.04, 0.03, 0.84)
+
+[node name="CenterPanel" type="Panel" parent="UILayer/QuitConfirmOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -120.0
+offset_right = 240.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
+
+[node name="Margin" type="MarginContainer" parent="UILayer/QuitConfirmOverlay/CenterPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderTag" type="Label" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.72, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "終了確認 // SYSTEM SHUTDOWN"
+horizontal_alignment = 1
+
+[node name="TitleLabel" type="Label" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.93, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = "ゲームを終了しますか？"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 12
+text = "QUIT IRON MUD FRONT TO DESKTOP?"
+horizontal_alignment = 1
+
+[node name="Divider" type="HSeparator" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ButtonRow" type="HBoxContainer" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="CancelQuitButton" type="Button" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_colors/font_hover_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_colors/font_pressed_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_secondary_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_secondary_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_secondary_pressed")
+text = "キャンセル // CANCEL [ESC]"
+
+[node name="ConfirmQuitButton" type="Button" parent="UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox/ButtonRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 0.72, 0.64, 1)
+theme_override_colors/font_hover_color = Color(1, 0.9, 0.86, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.72, 0.64, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_danger_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_danger_pressed")
+text = "終了する // QUIT"
+
+[node name="SettingsLayer" type="CanvasLayer" parent="."]
+layer = 30

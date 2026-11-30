@@ -11,9 +11,13 @@ config_version=5
 [application]
 
 config/name="Iron Mud Front"
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/TitleScreen.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+SettingsManager="*res://scripts/core/SettingsManager.gd"
 
 [display]
 
