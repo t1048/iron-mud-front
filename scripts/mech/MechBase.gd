@@ -109,7 +109,13 @@ func _ensure_part_damage_setup() -> void:
 			(node as PartHitbox).set_damage_component(part_damage)
 
 
-func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadget_id: String = "", x_gadget_id: String = "") -> void:
+func apply_preset(
+	preset: MechPresetData,
+	weapon_data: WeaponData = null,
+	q_gadget_id: String = "",
+	x_gadget_id: String = "",
+	part_paths: Dictionary = {}
+) -> void:
 	if preset == null:
 		return
 	current_preset = preset
@@ -143,7 +149,16 @@ func apply_preset(preset: MechPresetData, weapon_data: WeaponData = null, q_gadg
 	if at_assembler != null:
 		at_assembler.set_team_id(team_id)
 		var resolved_weapon_id: String = resolved_weapon.weapon_id if resolved_weapon != null else ""
-		at_assembler.apply_role_and_weapon(preset.role_id, resolved_weapon_id)
+		if not part_paths.is_empty():
+			var merged_paths: Dictionary = ATAssembler.get_role_default_part_paths(preset.role_id, resolved_weapon_id)
+			for slot_key_var in part_paths.keys():
+				var slot_key: String = str(slot_key_var).to_lower().strip_edges()
+				var p_val: String = str(part_paths[slot_key_var]).strip_edges()
+				if not p_val.is_empty():
+					merged_paths[slot_key] = p_val
+			at_assembler.assemble_from_paths(merged_paths)
+		else:
+			at_assembler.apply_role_and_weapon(preset.role_id, resolved_weapon_id)
 
 	_ensure_gadget_loadout_setup()
 	if not q_gadget_id.is_empty():

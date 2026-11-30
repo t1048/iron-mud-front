@@ -64,6 +64,7 @@ var _current_role_id: String = "assault"
 var _current_weapon_id: String = ""
 var _current_gadget_id: String = ""
 var _current_x_gadget_id: String = ""
+var _current_part_paths: Dictionary = {}
 var _bound_part_component: Node = null
 var _status_message: String = ""
 var _status_timer: float = 0.0
@@ -225,7 +226,8 @@ func deploy_loadout(
 	preserve_transform: bool = false,
 	spawn_transform: Variant = null,
 	gadget_id: String = "",
-	x_gadget_id: String = ""
+	x_gadget_id: String = "",
+	part_paths: Dictionary = {}
 ) -> bool:
 	var target_role: String = role_id.to_lower().strip_edges()
 	var preset: Resource = _preset_by_role.get(target_role, null) as Resource
@@ -254,6 +256,13 @@ func deploy_loadout(
 	if resolved_x_gadget_id.is_empty():
 		resolved_x_gadget_id = GadgetLoadoutComponent.get_default_x_gadget_for_role(target_role)
 
+	var resolved_part_paths: Dictionary = ATAssembler.get_role_default_part_paths(target_role, resolved_weapon_id)
+	for slot_key_var in part_paths.keys():
+		var slot_key: String = str(slot_key_var).to_lower().strip_edges()
+		var p_val: String = str(part_paths[slot_key_var]).strip_edges()
+		if not p_val.is_empty():
+			resolved_part_paths[slot_key] = p_val
+
 	var spawned: bool = _spawn_mech_from_path(
 		mech_path,
 		preserve_transform,
@@ -261,13 +270,15 @@ func deploy_loadout(
 		weapon_data,
 		spawn_transform,
 		resolved_gadget_id,
-		resolved_x_gadget_id
+		resolved_x_gadget_id,
+		resolved_part_paths
 	)
 	if spawned:
 		_current_role_id = target_role
 		_current_weapon_id = resolved_weapon_id
 		_current_gadget_id = resolved_gadget_id
 		_current_x_gadget_id = resolved_x_gadget_id
+		_current_part_paths = resolved_part_paths.duplicate()
 		for i in range(_mech_presets.size()):
 			if _mech_presets[i] == preset:
 				_current_mech_index = i
@@ -281,6 +292,8 @@ func open_loadout_menu() -> void:
 	if is_instance_valid(loadout_ui):
 		_refresh_loadout_spawn_points()
 		loadout_ui.open_menu(_current_role_id)
+		if not _current_part_paths.is_empty() and loadout_ui.has_method("apply_part_paths"):
+			loadout_ui.call("apply_part_paths", _current_part_paths)
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -450,6 +463,10 @@ func get_current_gadget_id() -> String:
 
 func get_current_x_gadget_id() -> String:
 	return _current_x_gadget_id
+
+
+func get_current_part_paths() -> Dictionary:
+	return _current_part_paths.duplicate()
 
 
 func get_mech_presets() -> Array[Resource]:
@@ -851,7 +868,8 @@ func _spawn_mech_from_path(
 	weapon_data: Resource,
 	explicit_spawn_transform: Variant = null,
 	q_gadget_id: String = "",
-	x_gadget_id: String = ""
+	x_gadget_id: String = "",
+	part_paths: Dictionary = {}
 ) -> bool:
 	var spawn_xform: Transform3D = _get_initial_spawn_transform()
 	if explicit_spawn_transform is Transform3D:
@@ -884,12 +902,14 @@ func _spawn_mech_from_path(
 	active_mech = instance
 
 	if preset != null and active_mech.has_method("apply_preset"):
-		active_mech.call("apply_preset", preset, weapon_data, q_gadget_id)
-	elif not q_gadget_id.is_empty() and active_mech.has_method("set_q_gadget"):
-		active_mech.call("set_q_gadget", q_gadget_id)
-
-	if not x_gadget_id.is_empty() and active_mech.has_method("set_x_gadget"):
-		active_mech.call("set_x_gadget", x_gadget_id)
+		active_mech.call("apply_preset", preset, weapon_data, q_gadget_id, x_gadget_id, part_paths)
+	else:
+		if not q_gadget_id.is_empty() and active_mech.has_method("set_q_gadget"):
+			active_mech.call("set_q_gadget", q_gadget_id)
+		if not x_gadget_id.is_empty() and active_mech.has_method("set_x_gadget"):
+			active_mech.call("set_x_gadget", x_gadget_id)
+		if not part_paths.is_empty() and active_mech.has_method("apply_at_parts"):
+			active_mech.call("apply_at_parts", part_paths)
 
 	if active_mech.has_signal("weapon_fired"):
 		active_mech.connect("weapon_fired", _on_mech_weapon_fired)
@@ -1104,7 +1124,8 @@ func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
 	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
 	var x_gadget_id: String = loadout_ui.get_selected_x_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_x_gadget_id") else ""
-	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id)
+	var part_paths: Dictionary = loadout_ui.get_selected_part_paths() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_part_paths") else {}
+	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id, part_paths)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1194,7 +1215,7 @@ func _on_rematch_requested() -> void:
 	if is_instance_valid(squad_roster):
 		squad_roster.reset_squads()
 	_refresh_loadout_spawn_points()
-	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id, _current_x_gadget_id)
+	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id, _current_x_gadget_id, _current_part_paths)
 	_update_ai_blackboards()
 	_update_tactical_hud(0.0)
 	if DisplayServer.get_name() != "headless":

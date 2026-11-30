@@ -705,8 +705,8 @@ func _update_weapon_mount_position(
 		_default_weapon_mount_recorded = true
 
 	var is_quad: bool = false
-	if leg_part != null and leg_part.chassis_type == "quad":
-		is_quad = true
+	if leg_part != null:
+		is_quad = (leg_part.chassis_type == "quad")
 	elif "mech_type" in mech_root and str(mech_root.get("mech_type")) == "quad_tank":
 		is_quad = true
 

@@ -337,7 +337,57 @@ func select_part(slot_name: String, part_path: String) -> void:
 		if part_data != null and not part_data.weapon_id.is_empty():
 			_selected_weapon_id = part_data.weapon_id
 			_update_weapon_button_visuals()
+			var preset: Dictionary = _find_preset(_selected_role_id)
+			var chosen_weapon: Dictionary = _find_weapon_entry_for_summary(preset, _selected_weapon_id, part_data)
+			if _weapon_stats_label != null:
+				var summary_text: String = str(chosen_weapon.get("summary", ""))
+				_weapon_stats_label.text = summary_text if not summary_text.is_empty() else "AT実弾主武装"
+			_update_selection_summary(preset, chosen_weapon)
 	assembly_changed.emit(_selected_part_paths.duplicate())
+
+
+func apply_part_paths(part_paths: Dictionary) -> void:
+	_ensure_styles()
+	_ensure_nodes()
+	_load_part_catalog()
+	if part_paths.is_empty():
+		return
+	var weapon_updated: bool = false
+	for slot_name: String in PART_SLOTS:
+		if not part_paths.has(slot_name):
+			continue
+		var candidate: String = str(part_paths[slot_name]).strip_edges()
+		var paths: Array = _part_catalog_cache.get(slot_name, [])
+		if not candidate.is_empty() and paths.has(candidate):
+			_selected_part_paths[slot_name] = candidate
+			if slot_name == "weapon":
+				weapon_updated = true
+	_update_part_slot_visuals()
+	if weapon_updated:
+		var part_data: ATPartData = get_selected_part_data("weapon")
+		if part_data != null and not part_data.weapon_id.is_empty():
+			_selected_weapon_id = part_data.weapon_id
+			_update_weapon_button_visuals()
+			var preset: Dictionary = _find_preset(_selected_role_id)
+			var chosen_weapon: Dictionary = _find_weapon_entry_for_summary(preset, _selected_weapon_id, part_data)
+			if _weapon_stats_label != null:
+				var summary_text: String = str(chosen_weapon.get("summary", ""))
+				_weapon_stats_label.text = summary_text if not summary_text.is_empty() else "AT実弾主武装"
+			_update_selection_summary(preset, chosen_weapon)
+
+
+func _find_weapon_entry_for_summary(preset: Dictionary, weapon_id: String, part_data: ATPartData = null) -> Dictionary:
+	for w in preset.get("weapons", []):
+		if w is Dictionary and str((w as Dictionary).get("weapon_id", "")) == weapon_id:
+			return w as Dictionary
+	var weapon_res_path: String = "res://data/weapons/%s.tres" % weapon_id
+	if ResourceLoader.exists(weapon_res_path):
+		return _resolve_weapon_entry(weapon_res_path)
+	return {
+		"weapon_id": weapon_id,
+		"display_name": part_data.display_name if part_data != null else weapon_id,
+		"summary": part_data.description if part_data != null else "",
+	}
 
 
 func cycle_part(slot_name: String, step: int = 1) -> void:

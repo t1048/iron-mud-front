@@ -247,3 +247,64 @@ func test_glb_leg_suspension_turnpick_and_gadget_contract(check: Callable) -> vo
 
 	mech.queue_free()
 	await tree.process_frame
+
+
+func test_loadout_assembly_parts_reflect_on_spawned_mech(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var main_packed := ResourceLoader.load("res://scenes/Main.tscn") as PackedScene
+	check.call(main_packed != null, "Main.tscn loads for assembly deploy integration test")
+	if main_packed == null:
+		return
+
+	var main := main_packed.instantiate()
+	tree.root.add_child(main)
+	await tree.process_frame
+	await tree.process_frame
+
+	main.call("open_loadout_menu")
+	var ui: LoadoutSelectUI = main.call("get_loadout_ui") as LoadoutSelectUI
+	check.call(ui != null and ui.is_menu_open(), "LoadoutSelectUI opens from Main")
+	if ui == null:
+		main.queue_free()
+		await tree.process_frame
+		return
+
+	ui.select_role("assault")
+	ui.select_part("torso", "res://data/parts/torso_heavy.tres")
+	ui.select_part("head", "res://data/parts/head_recon.tres")
+	ui.select_part("arm", "res://data/parts/arm_heavy.tres")
+	ui.select_part("leg", "res://data/parts/leg_quad_tank.tres")
+	ui.select_part("weapon", "res://data/parts/weapon_smoothbore.tres")
+
+	ui.request_deploy()
+	await tree.process_frame
+
+	var mech: MechBase = main.call("get_active_mech") as MechBase
+	check.call(mech != null, "Active mech spawned after loadout deploy")
+	if mech != null:
+		var assembler: ATAssembler = mech.get_at_assembler()
+		check.call(assembler != null, "Spawned mech has ATAssembler")
+		if assembler != null:
+			check.call(assembler.get_part("torso") != null and assembler.get_part("torso").part_id == "torso_heavy", "Spawned mech reflects selected torso_heavy")
+			check.call(assembler.get_part("head") != null and assembler.get_part("head").part_id == "head_recon", "Spawned mech reflects selected head_recon")
+			check.call(assembler.get_part("arm") != null and assembler.get_part("arm").part_id == "arm_heavy", "Spawned mech reflects selected arm_heavy")
+			check.call(assembler.get_part("leg") != null and assembler.get_part("leg").part_id == "leg_quad_tank", "Spawned mech reflects selected leg_quad_tank")
+			check.call(assembler.get_part("weapon") != null and assembler.get_part("weapon").part_id == "weapon_smoothbore", "Spawned mech reflects selected weapon_smoothbore")
+			var assembled_slots: Array = assembler.last_assembly_summary.get("assembled_slots", [])
+			check.call(assembled_slots.size() == 5, "All 5 customized slots assembled on spawned mech (got %d)" % assembled_slots.size())
+
+		var lower_body: Node3D = mech.get_node_or_null("LowerBody") as Node3D
+		check.call(lower_body != null and lower_body.get_node_or_null("LegFL") != null, "Quad leg swap promotes LegFL onto LowerBody")
+		var leg_anim: LegSuspensionAnimator = mech.get_node_or_null("LegSuspensionAnimator") as LegSuspensionAnimator
+		check.call(leg_anim != null and leg_anim.mode == "quad_tank", "LegSuspensionAnimator switches mode to quad_tank for quad leg part")
+		if mech.weapon_controller != null:
+			check.call(mech.weapon_controller.weapon_id == "smoothbore_cannon", "WeaponController reflects weapon_smoothbore selection")
+
+	# Re-opening loadout menu preserves customized part selection
+	main.call("open_loadout_menu")
+	var restored_parts: Dictionary = ui.get_selected_part_paths()
+	check.call(str(restored_parts.get("torso", "")).ends_with("torso_heavy.tres"), "Re-opened loadout menu preserves torso_heavy")
+	check.call(str(restored_parts.get("leg", "")).ends_with("leg_quad_tank.tres"), "Re-opened loadout menu preserves leg_quad_tank")
+
+	main.queue_free()
+	await tree.process_frame

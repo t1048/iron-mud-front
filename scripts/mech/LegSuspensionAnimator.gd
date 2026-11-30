@@ -86,6 +86,19 @@ func bind_from_parent() -> void:
 		_nodes_bound = false
 		return
 
+	_pelvis = null
+	_chassis_hull = null
+	_front_glacis = null
+	_left_leg = null
+	_right_leg = null
+	_left_upper = null
+	_right_upper = null
+	_left_knee = null
+	_right_knee = null
+	_left_foot = null
+	_right_foot = null
+	_quad_legs.clear()
+
 	if mode == "quad_tank":
 		_bind_quad_nodes()
 	else:
