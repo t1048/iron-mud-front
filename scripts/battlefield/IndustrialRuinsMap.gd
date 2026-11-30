@@ -127,10 +127,23 @@ func get_defense_turrets(team_id_filter: int = -1) -> Array[DefenseTurret]:
 	return result
 
 
+func get_destructible_barricades() -> Array[DestructibleBarricade]:
+	var result: Array[DestructibleBarricade] = []
+	_collect_destructible_barricades(self, result)
+	return result
+
+
+func reset_barricades() -> void:
+	for barricade in get_destructible_barricades():
+		if barricade != null and is_instance_valid(barricade):
+			barricade.reset_barricade()
+
+
 func get_nav_graph() -> TacticalNavGraph:
 	var graph: TacticalNavGraph = nav_graph if nav_graph != null else get_node_or_null("TacticalNavGraph") as TacticalNavGraph
 	if graph != null and graph.get_waypoint_count() == 0 and graph.auto_build_default:
-		graph.build_default_industrial_ruins_graph()
+		if not graph.build_from_map(self):
+			graph.build_default_industrial_ruins_graph()
 	return graph
 
 
@@ -725,6 +738,8 @@ func _build_sandbag_details(parent: Node3D) -> void:
 		holder.name = body.name + "_Details"
 		holder.transform = _node_map_transform(body)
 		parent.add_child(holder)
+		if body.has_method("register_detail_node"):
+			body.call("register_detail_node", holder)
 
 		# Staggered top sandbag pillows
 		for i in range(8):
@@ -995,6 +1010,14 @@ func _collect_defense_turrets(root: Node, out_turrets: Array[DefenseTurret], tea
 				out_turrets.append(turret)
 		else:
 			_collect_defense_turrets(child, out_turrets, team_id_filter)
+
+
+func _collect_destructible_barricades(root: Node, out_barricades: Array[DestructibleBarricade]) -> void:
+	for child in root.get_children():
+		if child is DestructibleBarricade:
+			out_barricades.append(child as DestructibleBarricade)
+		else:
+			_collect_destructible_barricades(child, out_barricades)
 
 
 func _collect_minimap_obstacles(root: Node, out_rects: Array[Rect2]) -> void:

@@ -64,6 +64,12 @@ var _last_input_state: MechInputState = MechInputState.new()
 var _stance_active: bool = false
 var _obstacle_avoider: RefCounted = null
 var _avoider_checked: bool = false
+var _stuck_timer: float = 0.0
+var _stuck_anchor_pos: Vector3 = Vector3.INF
+var _unstuck_timer: float = 0.0
+var _unstuck_dir: Vector3 = Vector3.ZERO
+var _unstuck_side: float = 1.0
+var _blocking_barricade: Node3D = null
 
 
 func _physics_process(delta: float) -> void:
@@ -94,6 +100,11 @@ func bind_mech(mech: MechBase, role_id: String = "", callsign: String = "") -> v
 	_path = PackedVector3Array()
 	_path_index = 0
 	_path_destination = Vector3.INF
+	_stuck_timer = 0.0
+	_stuck_anchor_pos = Vector3.INF
+	_unstuck_timer = 0.0
+	_unstuck_dir = Vector3.ZERO
+	_blocking_barricade = null
 
 
 func get_bound_mech() -> MechBase:
@@ -475,7 +486,7 @@ func _evaluate_support_role(bb: AIBlackboard) -> void:
 		_set_move_target(_get_node_pos(needy_ally), bb)
 		return
 
-	var escort_ally: Node3D = _find_nearest_alive_ally(bb)
+	var escort_ally: Node3D = _find_frontline_ally(bb)
 	if escort_ally != null:
 		_current_goal = "ESCORT_ALLY"
 		_set_move_target(_get_node_pos(escort_ally), bb)
@@ -499,14 +510,19 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	if _role_id == ROLE_SUPPORT:
 		actively_repairing = _execute_support_actions(dt, bb, my_pos)
 
-	# Validate combat target visibility & range every step (including smoke obscuration!)
+	# Validate combat target visibility & range every step (smoke + static geometry LOS)
 	var valid_combat_target: Node3D = null
 	if _combat_target != null and is_instance_valid(_combat_target) and _is_combat_target_alive(_combat_target):
 		var target_pos: Vector3 = _get_node_pos(_combat_target)
 		var max_fire_range: float = maxf(engage_range, heavy_preferred_max_range) if _role_id == ROLE_HEAVY else engage_range
 		var dist_to_target: float = my_pos.distance_to(target_pos)
-		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb):
+		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb) and _has_line_of_sight(my_pos, _combat_target):
 			valid_combat_target = _combat_target
+
+	# Clear invalid or destroyed blocking barricade reference
+	if _blocking_barricade != null:
+		if not is_instance_valid(_blocking_barricade) or not _is_barricade_intact(_blocking_barricade) or my_pos.distance_to(_get_node_pos(_blocking_barricade)) > 10.0:
+			_blocking_barricade = null
 
 	# Movement steering
 	var desired_world_move: Vector3 = Vector3.ZERO
@@ -520,6 +536,8 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		var high_threat: bool = _is_high_threat_target(valid_combat_target, bb)
 		if dist > heavy_preferred_max_range:
 			desired_world_move = _compute_nav_direction(my_pos, target_pos)
+			if desired_world_move.length_squared() > 0.001:
+				desired_world_move = _apply_obstacle_avoidance(my_pos, desired_world_move)
 		elif dist < heavy_anchor_min_range and valid_combat_target != bb.enemy_core:
 			# Back up gently to preserve firing lane distance instead of brawling CQB.
 			if dist > 0.01:
@@ -534,6 +552,13 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 			desired_world_move = _compute_nav_direction(my_pos, _target_position)
 			if desired_world_move.length_squared() > 0.001:
 				desired_world_move = _apply_obstacle_avoidance(my_pos, desired_world_move)
+
+	# Stuck detection, automatic escape steering, and breaching blocking barricades
+	if not should_anchor and not actively_repairing and desired_world_move.length_squared() > 0.001:
+		desired_world_move = _update_stuck_recovery(dt, my_pos, desired_world_move)
+	else:
+		_stuck_timer = 0.0
+		_stuck_anchor_pos = my_pos
 
 	# Aiming
 	var aim_yaw: float = _mech.global_rotation.y if _mech.is_inside_tree() else _mech.rotation.y
@@ -550,6 +575,17 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		input_state.aim_yaw = aim_yaw
 		input_state.aim_pitch = clampf(atan2(to_aim.y, maxf(horiz_dist, 0.001)), -0.52, 0.70)
 		input_state.aim_world_point = jittered_point
+		input_state.has_aim_point = true
+		input_state.fire_pressed = true
+	elif _blocking_barricade != null and is_instance_valid(_blocking_barricade) and not actively_repairing:
+		var bar_point: Vector3 = _get_node_pos(_blocking_barricade) + Vector3(0.0, 0.6, 0.0)
+		var muzzle_origin: Vector3 = _get_muzzle_origin()
+		var to_bar: Vector3 = bar_point - muzzle_origin
+		var horiz_dist: float = Vector2(to_bar.x, to_bar.z).length()
+		aim_yaw = atan2(-to_bar.x, -to_bar.z)
+		input_state.aim_yaw = aim_yaw
+		input_state.aim_pitch = clampf(atan2(to_bar.y, maxf(horiz_dist, 0.001)), -0.52, 0.70)
+		input_state.aim_world_point = bar_point
 		input_state.has_aim_point = true
 		input_state.fire_pressed = true
 	elif actively_repairing and _repair_target != null and is_instance_valid(_repair_target):
@@ -805,6 +841,8 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 			continue
 		if is_target_obscured(my_pos, enemy_pos, bb):
 			continue
+		if not _has_line_of_sight(my_pos, enemy_3d):
+			continue
 
 		var score: float = 100.0 - dist
 		if prefer_high_threat:
@@ -838,6 +876,8 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 			continue
 		if is_target_obscured(my_pos, t_pos, bb):
 			continue
+		if not _has_line_of_sight(my_pos, turret_3d):
+			continue
 		var t_score: float = 95.0 - t_dist + (40.0 if prefer_high_threat else 5.0)
 		if t_score > best_score:
 			best_score = t_score
@@ -847,7 +887,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 		var core_3d: Node3D = bb.enemy_core as Node3D
 		var core_pos: Vector3 = _get_node_pos(core_3d)
 		var core_dist: float = my_pos.distance_to(core_pos)
-		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb):
+		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb) and _has_line_of_sight(my_pos, core_3d):
 			var core_score: float = 90.0 - core_dist + (30.0 if prefer_high_threat else 0.0)
 			if best_target == null or core_score > best_score:
 				best_target = core_3d
@@ -1009,6 +1049,27 @@ func _find_nearest_alive_ally(bb: AIBlackboard) -> Node3D:
 	return nearest
 
 
+func _find_frontline_ally(bb: AIBlackboard) -> Node3D:
+	if bb == null:
+		return null
+	if not (is_instance_valid(bb.enemy_core) and bb.enemy_core is Node3D):
+		return _find_nearest_alive_ally(bb)
+	var enemy_core_pos: Vector3 = _get_node_pos(bb.enemy_core as Node3D)
+	var best_ally: Node3D = null
+	var best_dist_sq: float = INF
+	for ally: Variant in bb.friendly_mechs:
+		if not is_instance_valid(ally) or ally == _mech or not (ally is Node3D):
+			continue
+		var ally_3d: Node3D = ally as Node3D
+		if not _is_mech_alive(ally_3d):
+			continue
+		var d_sq: float = _get_node_pos(ally_3d).distance_squared_to(enemy_core_pos)
+		if d_sq < best_dist_sq:
+			best_dist_sq = d_sq
+			best_ally = ally_3d
+	return best_ally
+
+
 func _resolve_supply_position(bb: AIBlackboard) -> Vector3:
 	if bb == null:
 		return Vector3.INF
@@ -1047,9 +1108,16 @@ func _compute_nav_direction(my_pos: Vector3, fallback_dest: Vector3) -> Vector3:
 		var horiz_dist: float = Vector2(wp.x - my_pos.x, wp.z - my_pos.z).length()
 		if horiz_dist <= waypoint_reach_distance and _path_index < _path.size() - 1:
 			_path_index += 1
-		else:
-			waypoint = wp
-			break
+			continue
+		if _path_index < _path.size() - 1:
+			var next_wp: Vector3 = _path[_path_index + 1]
+			var next_horiz_dist: float = Vector2(next_wp.x - my_pos.x, next_wp.z - my_pos.z).length()
+			# Skip past an already-overshot waypoint when the next waypoint is closer and on the same elevation.
+			if absf(next_wp.y - wp.y) < 1.0 and next_horiz_dist + 1.5 < horiz_dist:
+				_path_index += 1
+				continue
+		waypoint = wp
+		break
 	var delta_vec: Vector3 = waypoint - my_pos
 	delta_vec.y = 0.0
 	if delta_vec.length_squared() < 0.0001:
@@ -1070,13 +1138,127 @@ func _apply_obstacle_avoidance(my_pos: Vector3, desired_dir: Vector3) -> Vector3
 	if avoider == null or not avoider.has_method("compute_avoidance_dir"):
 		return desired_dir
 	var exclude: Array = [_mech.get_rid()]
-	var steered: Variant = avoider.call("compute_avoidance_dir", space_state, my_pos + Vector3(0.0, 1.0, 0.0), desired_dir, exclude, 4.5)
+	# Pass ground-level my_pos directly; ObstacleAvoider applies its own ray_height_offset (0.95m)
+	# so low barricades (1.8m) and overpass parapets (1.1m) are reliably detected.
+	var steered: Variant = avoider.call("compute_avoidance_dir", space_state, my_pos, desired_dir, exclude, 5.0)
 	if steered is Vector3 and (steered as Vector3).length_squared() > 0.001:
 		var v: Vector3 = steered as Vector3
 		v.y = 0.0
 		if v.length_squared() > 0.001:
 			return v.normalized()
 	return desired_dir
+
+
+func _update_stuck_recovery(dt: float, my_pos: Vector3, desired_dir: Vector3) -> Vector3:
+	if _unstuck_timer > 0.0:
+		_unstuck_timer = maxf(0.0, _unstuck_timer - dt)
+		if _unstuck_dir.length_squared() > 0.001:
+			return _unstuck_dir
+
+	if not _stuck_anchor_pos.is_finite():
+		_stuck_anchor_pos = my_pos
+		_stuck_timer = 0.0
+		return desired_dir
+
+	var moved_horiz: float = Vector2(my_pos.x - _stuck_anchor_pos.x, my_pos.z - _stuck_anchor_pos.z).length()
+	if moved_horiz >= 0.8:
+		_stuck_anchor_pos = my_pos
+		_stuck_timer = 0.0
+		return desired_dir
+
+	_stuck_timer += dt
+	if _stuck_timer < 0.9:
+		return desired_dir
+
+	_stuck_timer = 0.0
+	_stuck_anchor_pos = my_pos
+
+	# Check if a destructible barricade is directly blocking our path and target it to breach.
+	var blocker: Node3D = _find_blocking_barricade(my_pos, desired_dir, 4.8)
+	if blocker != null:
+		_blocking_barricade = blocker
+
+	# Trigger brief lateral-back escape steering and force nav path refresh.
+	_unstuck_side = -_unstuck_side
+	var side_vec: Vector3 = desired_dir.rotated(Vector3.UP, deg_to_rad(105.0 * _unstuck_side))
+	var escape_vec: Vector3 = side_vec - desired_dir * 0.25
+	escape_vec.y = 0.0
+	_unstuck_dir = escape_vec.normalized() if escape_vec.length_squared() > 0.001 else side_vec.normalized()
+	_unstuck_timer = 0.8
+	_path = PackedVector3Array()
+	_path_index = 0
+	return _unstuck_dir
+
+
+func _find_blocking_barricade(my_pos: Vector3, desired_dir: Vector3, probe_distance: float) -> Node3D:
+	if _mech == null or not _mech.is_inside_tree():
+		return null
+	var world_3d: World3D = _mech.get_world_3d()
+	if world_3d == null:
+		return null
+	var space_state: PhysicsDirectSpaceState3D = world_3d.direct_space_state
+	if space_state == null:
+		return null
+	var flat_dir := Vector3(desired_dir.x, 0.0, desired_dir.z)
+	if flat_dir.length_squared() < 0.001:
+		return null
+	flat_dir = flat_dir.normalized()
+	var origin: Vector3 = my_pos + Vector3(0.0, 0.95, 0.0)
+	var exclude: Array[RID] = [_mech.get_rid()]
+	for angle_deg in [0.0, 22.0, -22.0]:
+		var dir: Vector3 = flat_dir.rotated(Vector3.UP, deg_to_rad(angle_deg))
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * probe_distance, 1, exclude)
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var collider: Object = hit.get("collider", null)
+		if collider is Node3D and _is_barricade_intact(collider as Node):
+			return collider as Node3D
+	return null
+
+
+func _is_barricade_intact(node: Node) -> bool:
+	if node == null or not is_instance_valid(node):
+		return false
+	if not node.is_in_group("destructible_barricades"):
+		return false
+	if node.has_method("is_intact"):
+		return bool(node.call("is_intact"))
+	return true
+
+
+func _has_line_of_sight(from_pos: Vector3, target: Node3D) -> bool:
+	if _mech == null or not _mech.is_inside_tree() or target == null or not is_instance_valid(target):
+		return true
+	var world_3d: World3D = _mech.get_world_3d()
+	if world_3d == null:
+		return true
+	var space_state: PhysicsDirectSpaceState3D = world_3d.direct_space_state
+	if space_state == null:
+		return true
+	var start: Vector3 = from_pos + Vector3(0.0, 1.6, 0.0)
+	var end: Vector3 = _get_node_pos(target) + Vector3(0.0, 1.5, 0.0)
+	if start.distance_squared_to(end) < 0.25:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(start, end, 1, [_mech.get_rid()])
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit: Dictionary = space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var collider: Object = hit.get("collider", null)
+	if collider == target:
+		return true
+	if collider is Node:
+		var col_node := collider as Node
+		if target.is_ancestor_of(col_node) or col_node.is_ancestor_of(target):
+			return true
+		# Allow shooting through/breaking destructible barricades and past other mechs
+		if col_node.is_in_group("destructible_barricades") or col_node is MechBase:
+			return true
+	return false
 
 
 func _get_obstacle_avoider() -> RefCounted:
@@ -1100,7 +1282,7 @@ func _get_goal_stop_distance() -> float:
 		"ORDER_REGROUP":
 			return 6.0
 		"HOLD_LANE":
-			return heavy_preferred_min_range
+			return 5.0
 		"CAPTURE_PLANT", "ORDER_DEFEND":
 			return 3.5
 		"SCRAMBLE_DEFENSE":

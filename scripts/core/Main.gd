@@ -1137,6 +1137,8 @@ func _on_rematch_requested() -> void:
 		match_result_ui.hide_result()
 	if is_instance_valid(match_manager):
 		match_manager.reset_match()
+	if is_instance_valid(test_field) and test_field.has_method("reset_barricades"):
+		test_field.call("reset_barricades")
 	if is_instance_valid(radio_system):
 		radio_system.reset()
 	if is_instance_valid(combat_hud) and combat_hud.has_method("get_radio_log_hud"):

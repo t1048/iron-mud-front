@@ -8,7 +8,7 @@ const FRIENDLY_ROLES: Array[String] = ["assault", "assault", "heavy", "support"]
 const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "support"]
 
 # Max 1 missile carrier per team (Heavy slot), remaining AI dispersed across other Q-gadgets
-const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "ammo_pack", "javelin", "repair_torch"]
+const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "repair_torch"]
 const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "self_repair", "repair_torch"]
 
 const DEFAULT_PRESET_PATHS: Dictionary = {
