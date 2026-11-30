@@ -316,130 +316,229 @@ static func create_battlefield_ambience() -> AudioStreamWAV:
 
 
 static func create_turnpick_plant() -> AudioStreamWAV:
-	# Heavy metal pile-driver spike slamming into asphalt/bedrock ("ガツン！")
-	var duration := 0.30
+	# Dry heavy steel spike slamming into asphalt/concrete ("ガツン！")
+	# Built from broadband impact crunch + short damped inharmonic steel ring + ground thud.
+	var duration := 0.28
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 901
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
 	var lp_low := 0.0
 	var lp_mid := 0.0
-	var thud_phase := 0.0
+	var lp_high := 0.0
+
+	# Resonant bandpass state for dry forged-steel impact ring (2-pole SVF)
+	var steel_f1 := 2.0 * sin(PI * 1180.0 / sr)
+	var steel_f2 := 2.0 * sin(PI * 2340.0 / sr)
+	var s1_low := 0.0
+	var s1_band := 0.0
+	var s2_low := 0.0
+	var s2_band := 0.0
 
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
-		var progress := float(i) / float(max(count - 1, 1))
+		var t := float(i) / sr
 		var raw_noise := rng.randf_range(-1.0, 1.0)
-		lp_low += 0.10 * (raw_noise - lp_low)
-		lp_mid += 0.44 * (raw_noise - lp_mid)
-		var crunch_band := lp_mid - lp_low
+		lp_sub += 0.045 * (raw_noise - lp_sub)
+		lp_low += 0.14 * (raw_noise - lp_low)
+		lp_mid += 0.45 * (raw_noise - lp_mid)
+		lp_high += 0.78 * (raw_noise - lp_high)
 
-		var attack := clampf(t / 0.002, 0.0, 1.0)
-		var thud_freq := lerpf(165.0, 42.0, pow(progress, 0.42))
-		thud_phase += TAU * thud_freq / float(SAMPLE_RATE)
-		var sub_thud := sin(thud_phase) * exp(-t * 14.5) * 0.92
+		var attack := clampf(t / 0.0015, 0.0, 1.0)
+		# Sharp initial hammer impulse exciting the steel spike resonance
+		var exciter := raw_noise * exp(-t * 95.0)
+		s1_low += steel_f1 * s1_band
+		var s1_high := exciter - s1_low - 0.14 * s1_band
+		s1_band += steel_f1 * s1_high
 
-		var steel_clang := (
-			sin(TAU * 520.0 * t) * 0.44 +
-			sin(TAU * 890.0 * t) * 0.34 +
-			sin(TAU * 1370.0 * t) * 0.24 +
-			sin(TAU * 2140.0 * t) * 0.16
-		) * exp(-t * 16.5)
+		s2_low += steel_f2 * s2_band
+		var s2_high := exciter - s2_low - 0.18 * s2_band
+		s2_band += steel_f2 * s2_high
 
-		var gravel_crunch := crunch_band * exp(-t * 24.0) * 0.85
-		var bedrock_rumble := lp_low * exp(-t * 10.5) * 0.72
-		var mixed := (sub_thud + steel_clang * 0.82 + gravel_crunch + bedrock_rumble) * attack
-		samples[i] = tanh(mixed * 1.55)
+		var steel_strike := (s1_band * 1.15 + s2_band * 0.85) * exp(-t * 18.0)
+
+		# Dry concrete/asphalt cracking & gravel burst on entry
+		var crack_burst := (lp_mid - lp_low) * exp(-t * 28.0) * 1.35 + (lp_high - lp_mid) * exp(-t * 48.0) * 0.95
+		# Secondary micro-fractures of shattered pavement (10ms-60ms)
+		var shard := 0.0
+		if t > 0.008 and t < 0.085 and rng.randf() < 0.035:
+			shard = rng.randf_range(-1.0, 1.0) * exp(-t * 24.0) * 0.75
+
+		# Non-tonal heavy ground-borne thump
+		var ground_thud := lp_sub * exp(-t * 12.0) * 2.2 + lp_low * exp(-t * 18.0) * 0.9
+
+		var mixed := (steel_strike + crack_burst + shard + ground_thud) * attack
+		samples[i] = tanh(mixed * 1.65)
 
 	return _samples_to_wav(samples, 0.66, false)
 
 
 static func create_turnpick_grind_loop() -> AudioStreamWAV:
-	# Visceral metal-on-bedrock/asphalt torsion grind ("グギギギ！！！")
-	# Duration 0.8s -> base frequency 1.25Hz; all harmonic/LFO frequencies are multiples of 1.25Hz.
-	var duration := 0.8
+	# Heavy excavator claw / bulldozer blade gouging dry asphalt & concrete.
+	# Purely physical noise + resonant metal scrape + irregular aggregate stone fractures.
+	# Zero sine oscillators or periodic LFO wobble.
+	var duration := 1.2
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 902
+	rng.seed = 907
+	var sr := float(SAMPLE_RATE)
+
+	# Multi-band noise filters for asphalt drag, dry grit, and sub-ground rumble
+	var lp_sub := 0.0
 	var lp_low := 0.0
 	var lp_mid := 0.0
-	var lp_high := 0.0
+	var lp_hi := 0.0
+
+	# Irregular random-walk friction pressure (natural non-periodic catch & tear)
+	var pressure := 0.75
+	var pressure_target := 0.75
+	var pressure_hold := 0
+
+	# Irregular rock/asphalt fracture crackle envelope ("ガリッ・バキッ")
+	var crack_env := 0.0
+	var crack_decay := 0.985
+	var crack_bright := 0.5
+	var catch_env := 0.0
+
+	# 4 damped inharmonic steel-blade resonance filters (SVF bandpass) driven by grit/cracks
+	var f1 := 2.0 * sin(PI * 940.0 / sr)
+	var f2 := 2.0 * sin(PI * 1610.0 / sr)
+	var f3 := 2.0 * sin(PI * 2490.0 / sr)
+	var f4 := 2.0 * sin(PI * 3680.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+	var b3_l := 0.0
+	var b3_b := 0.0
+	var b4_l := 0.0
+	var b4_b := 0.0
 
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
-		var raw_noise := rng.randf_range(-1.0, 1.0)
-		lp_low += 0.07 * (raw_noise - lp_low)
-		lp_mid += 0.28 * (raw_noise - lp_mid)
-		lp_high += 0.62 * (raw_noise - lp_high)
+		var raw := rng.randf_range(-1.0, 1.0)
+		var raw2 := rng.randf_range(-1.0, 1.0)
 
-		# Stick-slip rhythmic shudder ("グ・ギ・ギ・ギ！")
-		var slip_lfo := 0.58 + 0.26 * sin(TAU * 15.0 * t) + 0.16 * sin(TAU * 22.5 * t + 0.9)
-		var fm_wobble := 0.35 * sin(TAU * 15.0 * t) + 0.18 * sin(TAU * 35.0 * t)
+		# Slowly varying non-periodic friction load
+		pressure_hold -= 1
+		if pressure_hold <= 0:
+			pressure_hold = rng.randi_range(380, 1650)
+			pressure_target = rng.randf_range(0.55, 1.15)
+		pressure += 0.004 * (pressure_target - pressure)
 
-		var groan := (
-			sin(TAU * 105.0 * t + fm_wobble) * 0.42 +
-			sin(TAU * 155.0 * t + fm_wobble * 1.3) * 0.36 +
-			sin(TAU * 235.0 * t + fm_wobble * 1.7) * 0.28 +
-			sin(TAU * 340.0 * t) * 0.22 +
-			sin(TAU * 495.0 * t) * 0.18
+		# Random stone/concrete fracture impulses (Poisson-like)
+		if rng.randf() < 0.0048:
+			crack_env = maxf(crack_env, rng.randf_range(0.45, 1.0))
+			crack_decay = rng.randf_range(0.955, 0.988)
+			crack_bright = rng.randf_range(0.25, 0.95)
+		else:
+			crack_env *= crack_decay
+
+		# Occasional heavier snag / bite on pavement edge ("ガッ！")
+		if rng.randf() < 0.00075:
+			catch_env = rng.randf_range(0.65, 1.0)
+		else:
+			catch_env *= 0.9945
+
+		# Filter broadband noise into physical ground-gouge bands
+		lp_sub += 0.032 * (raw - lp_sub)
+		lp_low += 0.12 * (raw - lp_low)
+		lp_mid += 0.36 * (raw - lp_mid)
+		lp_hi += 0.72 * (raw - lp_hi)
+
+		var gravel_body := (lp_mid - lp_low) * (0.90 + 0.55 * pressure)
+		var dry_rasp := (lp_hi - lp_mid) * (0.65 + 0.45 * pressure)
+		var fine_spark_grit := (raw - lp_hi) * (0.28 + 0.35 * pressure)
+
+		# Stone fracture pops & pavement crumbling
+		var crack_sig := (
+			raw2 * crack_bright * 0.65
+			+ (lp_mid - lp_low) * (1.0 - crack_bright) * 1.15
+		) * crack_env * 1.25
+
+		# Exciter for steel spike/blade structural scrape resonance
+		var metal_in := (dry_rasp * 0.65 + crack_sig * 0.90 + raw2 * catch_env * 0.85)
+
+		b1_l += f1 * b1_b
+		b1_b += f1 * (metal_in - b1_l - 0.16 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (metal_in - b2_l - 0.14 * b2_b)
+		b3_l += f3 * b3_b
+		b3_b += f3 * (metal_in - b3_l - 0.18 * b3_b)
+		b4_l += f4 * b4_b
+		b4_b += f4 * (metal_in - b4_l - 0.22 * b4_b)
+
+		var steel_scrape := (
+			b1_b * 0.58 +
+			b2_b * 0.54 +
+			b3_b * 0.44 +
+			b4_b * 0.28
 		)
-		var metallic_bite := (
-			sin(TAU * 760.0 * t + fm_wobble * 2.0) * 0.16 +
-			sin(TAU * 1140.0 * t) * 0.12 +
-			sin(TAU * 1620.0 * t) * 0.08
+
+		# Physical low-end ground vibration from gouging + snags (pure filtered noise)
+		var earth_rumble := lp_sub * (1.55 + 1.25 * catch_env) + lp_low * (0.45 + 0.40 * catch_env)
+
+		var mixed := (
+			gravel_body * 0.95
+			+ dry_rasp * 0.75
+			+ fine_spark_grit * 0.40
+			+ crack_sig * 0.85
+			+ steel_scrape * 0.82
+			+ earth_rumble * 0.78
 		)
-		var asphalt_scrape := (lp_mid - lp_low) * 0.95 + (lp_high - lp_mid) * 0.48
-		var heavy_rumble := lp_low * 0.85
+		samples[i] = tanh(mixed * 1.45)
 
-		var raw_mix := ((groan + metallic_bite) * 0.88 + asphalt_scrape * 0.72) * slip_lfo + heavy_rumble * 0.45
-		samples[i] = tanh(raw_mix * 2.25)
-
-	_apply_loop_crossfade(samples, 550)
-	return _samples_to_wav(samples, 0.62, true)
+	_apply_loop_crossfade(samples, 1100)
+	return _samples_to_wav(samples, 0.64, true)
 
 
 static func create_turnpick_retract() -> AudioStreamWAV:
-	# Hydraulic latch release & spike retraction clack ("ガシャッ！")
-	var duration := 0.18
+	# Subtle dry mechanical metal click/clack when spike pulls free ("カチャッ")
+	var duration := 0.16
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 903
+	var sr := float(SAMPLE_RATE)
 	var lp_low := 0.0
-	var lp_high := 0.0
-	var slide_phase := 0.0
+	var lp_mid := 0.0
+
+	var f1 := 2.0 * sin(PI * 1420.0 / sr)
+	var f2 := 2.0 * sin(PI * 2680.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
 
 	for i in range(count):
-		var t := float(i) / float(SAMPLE_RATE)
-		var progress := float(i) / float(max(count - 1, 1))
-		var raw_noise := rng.randf_range(-1.0, 1.0)
-		lp_low += 0.14 * (raw_noise - lp_low)
-		lp_high += 0.58 * (raw_noise - lp_high)
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_low += 0.12 * (raw - lp_low)
+		lp_mid += 0.48 * (raw - lp_mid)
 
-		var attack := clampf(t / 0.002, 0.0, 1.0)
-		var latch := (
-			sin(TAU * 980.0 * t) * 0.45 +
-			sin(TAU * 1740.0 * t) * 0.30 +
-			sin(TAU * 2820.0 * t) * 0.16
-		) * exp(-t * 46.0)
+		# Subtle initial unseat grit + clean mechanical latch click at t = 0.045s
+		var unseat := (lp_mid - lp_low) * exp(-t * 42.0) * 0.35
+		var click_exc := 0.0
+		if t >= 0.042:
+			var ct := t - 0.042
+			click_exc = raw * exp(-ct * 130.0) * 1.2
 
-		var slide_freq := lerpf(640.0, 1180.0, progress)
-		slide_phase += TAU * slide_freq / float(SAMPLE_RATE)
-		var slide_tone := sin(slide_phase) * exp(-t * 22.0) * 0.34
+		b1_l += f1 * b1_b
+		b1_b += f1 * (click_exc - b1_l - 0.16 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (click_exc - b2_l - 0.20 * b2_b)
 
-		var hiss_env := clampf((t - 0.012) / 0.015, 0.0, 1.0) * exp(-maxf(0.0, t - 0.012) * 18.0)
-		var pneumatic_hiss := (lp_high - lp_low) * hiss_env * 0.68
+		var latch_clack := (b1_b * 0.75 + b2_b * 0.55) + lp_low * (exp(-maxf(0.0, t - 0.042) * 55.0) if t >= 0.042 else 0.0) * 0.45
+		samples[i] = tanh((unseat + latch_clack) * 1.35)
 
-		samples[i] = tanh((latch + slide_tone + pneumatic_hiss) * attack * 1.35)
-
-	return _samples_to_wav(samples, 0.52, false)
+	return _samples_to_wav(samples, 0.42, false)
 
 
 static func create_javelin_lock() -> AudioStreamWAV:

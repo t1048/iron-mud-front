@@ -24,6 +24,13 @@ var _initialized: bool = false
 var _motion_phase: float = 0.0
 var _current_knee_bend_rad: float = 0.0
 var _extra_body_drop: float = 0.0
+var _sustained_compression_target: float = 0.0
+var _brace_pitch_target: float = 0.0
+var _brace_roll_target: float = 0.0
+var _brace_pitch_current: float = 0.0
+var _brace_roll_current: float = 0.0
+var _vibration_intensity: float = 0.0
+var _vibration_phase: float = 0.0
 
 # Cached scene nodes
 var _lower_body: Node3D = null
@@ -46,8 +53,12 @@ var _right_foot: Node3D = null
 var _quad_legs: Array[Dictionary] = []
 
 # Base positions recorded at bind time
+var _base_upper_x: float = 0.0
 var _base_upper_y: float = 1.55
+var _base_upper_z: float = 0.0
+var _base_pelvis_x: float = 0.0
 var _base_pelvis_y: float = 1.35
+var _base_pelvis_z: float = 0.0
 var _base_left_leg_y: float = 1.24
 var _base_right_leg_y: float = 1.24
 var _base_hull_y: float = 1.05
@@ -67,7 +78,9 @@ func bind_from_parent() -> void:
 	_lower_body = parent_node.get_node_or_null("LowerBody") as Node3D
 	_upper_body = parent_node.get_node_or_null("UpperBody") as Node3D
 	if _upper_body != null:
+		_base_upper_x = _upper_body.position.x
 		_base_upper_y = _upper_body.position.y
+		_base_upper_z = _upper_body.position.z
 
 	if _lower_body == null:
 		_nodes_bound = false
@@ -83,7 +96,9 @@ func bind_from_parent() -> void:
 func _bind_biped_nodes() -> void:
 	_pelvis = _lower_body.get_node_or_null("Pelvis") as Node3D
 	if _pelvis != null:
+		_base_pelvis_x = _pelvis.position.x
 		_base_pelvis_y = _pelvis.position.y
+		_base_pelvis_z = _pelvis.position.z
 
 	_left_leg = _lower_body.get_node_or_null("LeftLeg") as Node3D
 	_right_leg = _lower_body.get_node_or_null("RightLeg") as Node3D
@@ -138,6 +153,26 @@ func set_extra_body_drop(drop_meters: float) -> void:
 	_extra_body_drop = maxf(0.0, drop_meters)
 
 
+func set_bracing_state(
+	target_compression: float,
+	pitch_rad: float = 0.0,
+	roll_rad: float = 0.0,
+	vibration_intensity: float = 0.0
+) -> void:
+	_sustained_compression_target = clampf(target_compression, 0.0, 1.0)
+	_brace_pitch_target = clampf(pitch_rad, -0.35, 0.35)
+	_brace_roll_target = clampf(roll_rad, -0.25, 0.25)
+	_vibration_intensity = clampf(vibration_intensity, 0.0, 1.5)
+
+
+func get_vibration_intensity() -> float:
+	return _vibration_intensity
+
+
+func get_brace_pitch_rad() -> float:
+	return _brace_pitch_current
+
+
 func apply_shock_impulse(strength: float) -> void:
 	if strength <= 0.0:
 		return
@@ -182,12 +217,25 @@ func step_suspension(
 	if recoil_impulse > 0.0:
 		apply_shock_impulse(recoil_impulse * recoil_impulse_scale)
 
-	var target_comp: float = 0.0
+	var target_comp: float = _sustained_compression_target
 	if is_on_floor and horizontal_speed > 0.5:
 		_motion_phase += dt * clampf(horizontal_speed * 0.9, 2.0, 14.0)
-		target_comp = clampf(horizontal_speed * 0.003, 0.0, 0.04)
+		target_comp = maxf(target_comp, clampf(horizontal_speed * 0.003, 0.0, 0.04))
 	else:
 		_motion_phase = move_toward(_motion_phase, 0.0, dt * 2.0)
+
+	var brace_blend: float = clampf(dt * 11.0, 0.0, 1.0)
+	_brace_pitch_current = lerpf(_brace_pitch_current, _brace_pitch_target, brace_blend)
+	_brace_roll_current = lerpf(_brace_roll_current, _brace_roll_target, brace_blend)
+	if absf(_brace_pitch_current) < 0.0005 and absf(_brace_pitch_target) < 0.0005:
+		_brace_pitch_current = 0.0
+	if absf(_brace_roll_current) < 0.0005 and absf(_brace_roll_target) < 0.0005:
+		_brace_roll_current = 0.0
+
+	if _vibration_intensity > 0.001:
+		_vibration_phase += dt * 86.0
+	else:
+		_vibration_phase = 0.0
 
 	var spring_accel: float = -spring_stiffness * (compression - target_comp) - spring_damping * compression_velocity
 	compression_velocity += spring_accel * dt
@@ -225,10 +273,56 @@ func _apply_pose(_delta: float, horizontal_speed: float, is_on_floor: bool) -> v
 	match mode:
 		"standard_biped":
 			_apply_standard_biped_pose(stride_bob)
+			_apply_bracing_and_vibration()
 		"reverse_joint":
 			_apply_reverse_joint_pose(stride_bob)
+			_apply_bracing_and_vibration()
 		"quad_tank":
 			_apply_quad_tank_pose(stride_bob)
+
+
+func _apply_bracing_and_vibration() -> void:
+	var vib_x: float = 0.0
+	var vib_y: float = 0.0
+	var vib_z: float = 0.0
+	var vib_pitch: float = 0.0
+	var vib_roll: float = 0.0
+
+	if _vibration_intensity > 0.001:
+		# Irregular multi-harmonic stick-slip shudder
+		var p: float = _vibration_phase
+		var chatter_x: float = sin(p) * 0.58 + sin(p * 1.73 + 0.6) * 0.42
+		var chatter_y: float = sin(p * 1.37 + 1.1) * 0.55 + sin(p * 2.41 + 0.3) * 0.45
+		var chatter_z: float = sin(p * 0.89 + 2.0) * 0.60 + sin(p * 2.13) * 0.40
+		vib_x = chatter_x * 0.026 * _vibration_intensity
+		vib_y = chatter_y * 0.018 * _vibration_intensity
+		vib_z = chatter_z * 0.022 * _vibration_intensity
+		vib_pitch = chatter_z * 0.028 * _vibration_intensity
+		vib_roll = chatter_x * 0.024 * _vibration_intensity
+
+	var total_pitch: float = _brace_pitch_current + vib_pitch
+	var total_roll: float = _brace_roll_current + vib_roll
+
+	if _pelvis != null:
+		_pelvis.position.x = _base_pelvis_x + vib_x * 0.75
+		_pelvis.position.y += vib_y * 0.75
+		_pelvis.position.z = _base_pelvis_z + vib_z * 0.75
+		_pelvis.rotation.x = total_pitch * 0.85
+		_pelvis.rotation.z = total_roll * 0.85
+
+	if _upper_body != null:
+		_upper_body.position.x = _base_upper_x + vib_x
+		_upper_body.position.y += vib_y
+		_upper_body.position.z = _base_upper_z + vib_z
+
+		var lower_yaw: float = _lower_body.rotation.y if _lower_body != null else 0.0
+		var delta_yaw: float = _upper_body.rotation.y - lower_yaw
+		var c: float = cos(delta_yaw)
+		var s: float = sin(delta_yaw)
+		var upper_pitch: float = (total_pitch * c - total_roll * s) * 0.65
+		var upper_roll: float = (total_pitch * s + total_roll * c) * 0.65
+		_upper_body.rotation.x = upper_pitch
+		_upper_body.rotation.z = upper_roll
 
 
 func _apply_standard_biped_pose(stride_bob: float) -> void:

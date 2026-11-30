@@ -257,7 +257,7 @@ func update_roller_audio(speed_ratio: float, is_drifting: bool, is_grounded: boo
 		_roller_player.play()
 		_increment_count("roller_start")
 
-	var should_drift := is_drifting and clamped_speed >= 0.10
+	var should_drift := is_drifting and clamped_speed >= 0.10 and _turnpick_grind_sources.is_empty()
 	if should_drift:
 		_drift_player.volume_db = clampf(lerpf(-18.0, -9.0, norm_speed), MIN_SAFE_DB, MAX_SAFE_DB)
 		_drift_player.pitch_scale = clampf(lerpf(0.90, 1.25, norm_speed), 0.5, 2.0)
@@ -286,16 +286,19 @@ func stop_ambience() -> void:
 
 func play_turnpick_plant(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
-	var pitch := _rng.randf_range(0.93, 1.05)
+	var pitch := _rng.randf_range(0.90, 1.02)
 	var stream: AudioStreamWAV = _streams["turnpick_plant"]
-	_play_spatial_or_2d(stream, world_pos, -5.0, pitch)
+	_play_spatial_or_2d(stream, world_pos, -4.0, pitch)
 	_increment_count("turnpick_plant")
 
 
-func set_turnpick_grind(active: bool, intensity: float = 1.0, source_id: int = 0) -> void:
+func set_turnpick_grind(active: bool, intensity: float = 1.0, source_id: int = 0, speed_ratio: float = 1.0) -> void:
 	_ensure_initialized()
 	if active:
-		_turnpick_grind_sources[source_id] = clampf(intensity, 0.1, 1.5)
+		_turnpick_grind_sources[source_id] = {
+			"intensity": clampf(intensity, 0.1, 1.5),
+			"speed_ratio": clampf(speed_ratio, 0.0, 1.2),
+		}
 	else:
 		_turnpick_grind_sources.erase(source_id)
 
@@ -305,12 +308,25 @@ func set_turnpick_grind(active: bool, intensity: float = 1.0, source_id: int = 0
 		return
 
 	var max_intensity := 0.0
+	var max_speed_ratio := 0.0
 	for val in _turnpick_grind_sources.values():
-		max_intensity = maxf(max_intensity, float(val))
+		if val is Dictionary:
+			var d: Dictionary = val
+			max_intensity = maxf(max_intensity, float(d.get("intensity", 0.5)))
+			max_speed_ratio = maxf(max_speed_ratio, float(d.get("speed_ratio", 0.5)))
+		else:
+			max_intensity = maxf(max_intensity, float(val))
+			max_speed_ratio = maxf(max_speed_ratio, float(val))
 
 	var norm := clampf(max_intensity, 0.0, 1.0)
-	_turnpick_grind_player.volume_db = clampf(lerpf(-13.0, -5.5, norm), MIN_SAFE_DB, MAX_SAFE_DB)
-	_turnpick_grind_player.pitch_scale = clampf(lerpf(0.86, 1.18, clampf(max_intensity / 1.3, 0.0, 1.0)), 0.5, 2.0)
+	var speed_norm := clampf(max_speed_ratio, 0.0, 1.0)
+	# Suppress normal roller drift screech while the metal spike is gouging the road
+	if _drift_player != null and _drift_player.playing:
+		_drift_player.stop()
+	var effective_gain := clampf(norm * (0.45 + 0.55 * speed_norm), 0.0, 1.0)
+	_turnpick_grind_player.volume_db = clampf(lerpf(-12.5, -4.0, effective_gain), MIN_SAFE_DB, MAX_SAFE_DB)
+	# Pitch lowers naturally as scraping slows and gets coarser
+	_turnpick_grind_player.pitch_scale = clampf(lerpf(0.72, 1.12, speed_norm), 0.5, 2.0)
 	if not _turnpick_grind_player.playing:
 		_turnpick_grind_player.play()
 		_increment_count("turnpick_grind_start")
@@ -318,9 +334,9 @@ func set_turnpick_grind(active: bool, intensity: float = 1.0, source_id: int = 0
 
 func play_turnpick_retract(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
-	var pitch := _rng.randf_range(0.95, 1.08)
+	var pitch := _rng.randf_range(0.94, 1.06)
 	var stream: AudioStreamWAV = _streams["turnpick_retract"]
-	_play_spatial_or_2d(stream, world_pos, -9.5, pitch)
+	_play_spatial_or_2d(stream, world_pos, -12.5, pitch)
 	_increment_count("turnpick_retract")
 
 

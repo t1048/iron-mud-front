@@ -12,12 +12,19 @@ func _ready() -> void:
 	upper_turn_speed = 14.0
 	if leg_animator != null:
 		leg_animator.mode = "reverse_joint"
+		leg_animator.spring_stiffness = 64.0
+		leg_animator.spring_damping = 11.2
+		leg_animator.max_knee_bend_deg = 42.0
 		leg_animator.bind_from_parent()
 	if turn_pick != null:
-		turn_pick.brake_deceleration = 58.0
-		turn_pick.pivot_accel_boost = 40.0
-		turn_pick.pivot_turn_boost = 3.0
-		turn_pick.cooldown_duration = 0.28
+		turn_pick.brake_deceleration = 26.5
+		turn_pick.pivot_accel_boost = 18.5
+		turn_pick.absorb_hold_duration = 0.07
+		turn_pick.min_pivot_duration = 0.28
+		turn_pick.max_pivot_duration = 0.78
+		turn_pick.pivot_turn_boost = 2.3
+		turn_pick.brace_compression_target = 0.94
+		turn_pick.cooldown_duration = 0.36
 		turn_pick.bind_from_parent()
 
 

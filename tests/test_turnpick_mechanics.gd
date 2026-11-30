@@ -159,15 +159,23 @@ func test_turnpick_triggers_on_high_speed_reverse_and_retracts(check: Callable) 
 
 	# Reverse input triggers turn-pick
 	var rev := _make_input(Vector2(0.0, -1.0))
+	var leg_anim: LegSuspensionAnimator = mech.get_leg_animator()
 	var max_deploy := 0.0
+	var max_compression := 0.0
+	var max_vibration := 0.0
+	var max_gouges := 0
 	var vfx_emitted := false
 	var grind_played := false
 	var min_spike_y := rest_spike_y
 
-	for _i in range(60):
+	for _i in range(105):
 		mech.apply_input(rev, DT)
 		await tree.physics_frame
 		max_deploy = maxf(max_deploy, tp.get_deploy_ratio())
+		if leg_anim != null:
+			max_compression = maxf(max_compression, leg_anim.get_compression())
+			max_vibration = maxf(max_vibration, leg_anim.get_vibration_intensity())
+		max_gouges = maxi(max_gouges, tp.get_skid_gouge_count())
 		if tp.are_vfx_emitting():
 			vfx_emitted = true
 		if audio_mgr.is_turnpick_grind_playing():
@@ -182,7 +190,10 @@ func test_turnpick_triggers_on_high_speed_reverse_and_retracts(check: Callable) 
 	check.call(states_seen.has("RETRACTING"), "TurnPick transitioned through RETRACTING")
 	check.call(max_deploy >= 0.95, "TurnPick spike reached full deployment (max_deploy=%.2f)" % max_deploy)
 	check.call(min_spike_y < rest_spike_y - 0.25, "Metal spike mesh physically extended downward (rest=%.2f, min=%.2f)" % [rest_spike_y, min_spike_y])
-	check.call(vfx_emitted, "TurnPick spark/mud VFX emitted during pivot")
+	check.call(max_compression >= 0.55, "Knees deeply compressed to absorb reversal inertia (max_comp=%.2f)" % max_compression)
+	check.call(max_vibration >= 0.35, "Mechanical bracing vibration active during grind (max_vib=%.2f)" % max_vibration)
+	check.call(max_gouges >= 1, "Ground skid gouge marks spawned during grind (max_gouges=%d)" % max_gouges)
+	check.call(vfx_emitted, "TurnPick spark/mud/dust VFX emitted during pivot")
 	check.call(grind_played, "TurnPick grind SE played during pivot")
 
 	# After finishing reversal, spike retracts and grind stops
@@ -253,7 +264,7 @@ func test_turnpick_reverses_faster_than_normal_deceleration(check: Callable) -> 
 
 	check.call(tp_frames > 0, "Turn-pick mech reverses to +2.0 m/s (frames=%d)" % tp_frames)
 	check.call(normal_frames > 0, "Normal drift mech reverses to +2.0 m/s (frames=%d)" % normal_frames)
-	check.call(tp_frames >= 6, "Turn-pick reversal has weighty feel, not instant warp (frames=%d >= 6)" % tp_frames)
+	check.call(tp_frames >= 28, "Turn-pick reversal has heavy inertia-killing feel, not instant snap (frames=%d >= 28)" % tp_frames)
 	check.call(
 		tp_frames < int(float(normal_frames) * 0.5),
 		"Turn-pick reverses >2x faster than normal drift (tp=%d frames vs normal=%d frames)" % [tp_frames, normal_frames]
@@ -292,7 +303,7 @@ func test_reverse_joint_mech_supports_turnpick(check: Callable) -> void:
 
 	var rev := _make_input(Vector2(0.0, -1.0))
 	var activated := false
-	for _i in range(60):
+	for _i in range(95):
 		mech.apply_input(rev, DT)
 		await tree.physics_frame
 		if mech.is_turnpicking():
