@@ -2,12 +2,14 @@ class_name ObstacleAvoider
 extends RefCounted
 
 const DEFAULT_WHISKER_ANGLE_DEG: float = 30.0
-const DEFAULT_RAY_HEIGHT_OFFSET: float = 1.2
+const DEFAULT_RAY_HEIGHT_OFFSET: float = 0.95
 const DEFAULT_COLLISION_MASK: int = 1
+const DEFAULT_WALKABLE_SLOPE_NORMAL_Y: float = 0.65
 
 var whisker_angle_deg: float = DEFAULT_WHISKER_ANGLE_DEG
 var ray_height_offset: float = DEFAULT_RAY_HEIGHT_OFFSET
 var collision_mask: int = DEFAULT_COLLISION_MASK
+var walkable_slope_normal_y: float = DEFAULT_WALKABLE_SLOPE_NORMAL_Y
 
 
 func compute_avoidance_dir(
@@ -112,4 +114,9 @@ func _cast_ray(
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * distance, collision_mask, exclude_rids)
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
-	return space_state.intersect_ray(query)
+	var hit: Dictionary = space_state.intersect_ray(query)
+	if not hit.is_empty() and hit.has("normal"):
+		var normal: Vector3 = hit["normal"]
+		if normal.y >= walkable_slope_normal_y:
+			return {}
+	return hit

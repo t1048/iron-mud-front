@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/ai/TacticalNavGraph.gd" id="5_nav_graph"]
 [ext_resource type="Shader" path="res://assets/shaders/battlefield_concrete.gdshader" id="6_concrete_shader"]
 [ext_resource type="PackedScene" path="res://scenes/battlefield/DefenseTurret.tscn" id="7_defense_turret"]
+[ext_resource type="Script" path="res://scripts/battlefield/DestructibleBarricade.gd" id="8_barricade_script"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.24, 0.28, 0.32, 1)
@@ -817,8 +818,10 @@ shape = SubResource("BoxShape3D_container")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerFarSouth"]
 mesh = SubResource("BoxMesh_container_olive")
 
-[node name="SandbagNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+[node name="SandbagNorth" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -18)
+script = ExtResource("8_barricade_script")
+max_hp = 200.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagNorth"]
 shape = SubResource("BoxShape3D_sandbag")
@@ -826,8 +829,10 @@ shape = SubResource("BoxShape3D_sandbag")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagNorth"]
 mesh = SubResource("BoxMesh_sandbag")
 
-[node name="SandbagSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+[node name="SandbagSouth" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 18)
+script = ExtResource("8_barricade_script")
+max_hp = 200.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagSouth"]
 shape = SubResource("BoxShape3D_sandbag")
@@ -835,8 +840,10 @@ shape = SubResource("BoxShape3D_sandbag")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagSouth"]
 mesh = SubResource("BoxMesh_sandbag")
 
-[node name="SandbagWest" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+[node name="SandbagWest" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.9, 32)
+script = ExtResource("8_barricade_script")
+max_hp = 200.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagWest"]
 shape = SubResource("BoxShape3D_sandbag")
@@ -844,8 +851,10 @@ shape = SubResource("BoxShape3D_sandbag")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/SandbagWest"]
 mesh = SubResource("BoxMesh_sandbag")
 
-[node name="SandbagEast" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+[node name="SandbagEast" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.9, -32)
+script = ExtResource("8_barricade_script")
+max_hp = 200.0
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/SandbagEast"]
 shape = SubResource("BoxShape3D_sandbag")

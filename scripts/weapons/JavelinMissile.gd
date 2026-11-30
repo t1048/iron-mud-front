@@ -312,7 +312,7 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 		var tree: SceneTree = get_tree()
 		if tree != null:
 			var candidates: Array = []
-			for grp in ["lockable_target", "mechs", "defense_turret", "base_cores"]:
+			for grp in ["lockable_target", "mechs", "defense_turret", "base_cores", "destructible_barricades"]:
 				for n in tree.get_nodes_in_group(grp):
 					if not candidates.has(n):
 						candidates.append(n)
