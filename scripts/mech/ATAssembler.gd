@@ -32,6 +32,7 @@ const PART_CATALOG: Dictionary = {
 		"res://data/parts/weapon_auto_cannon.tres",
 		"res://data/parts/weapon_smoothbore.tres",
 		"res://data/parts/weapon_smg.tres",
+		"res://data/parts/weapon_pile_bunker.tres",
 	],
 }
 
@@ -71,6 +72,7 @@ const WEAPON_ID_TO_PART_PATH: Dictionary = {
 	"auto_cannon": "res://data/parts/weapon_auto_cannon.tres",
 	"smoothbore_cannon": "res://data/parts/weapon_smoothbore.tres",
 	"smg": "res://data/parts/weapon_smg.tres",
+	"pile_bunker": "res://data/parts/weapon_pile_bunker.tres",
 }
 
 const TEAM_COLORS: Dictionary = {
@@ -291,6 +293,42 @@ func get_assembled_node(slot_name: String) -> Node3D:
 	return _slot_containers.get(slot_name, null) as Node3D
 
 
+func get_left_arm_node() -> Node3D:
+	var arm_container: Node3D = _slot_containers.get("arm", null) as Node3D
+	if arm_container == null or not is_instance_valid(arm_container):
+		return null
+	var left_arm: Node3D = arm_container.find_child("LeftArm", true, false) as Node3D
+	if left_arm != null and is_instance_valid(left_arm):
+		return left_arm
+	var left_holder: Node3D = arm_container.get_node_or_null("LeftArmHolder") as Node3D
+	if left_holder != null and is_instance_valid(left_holder):
+		return left_holder
+	return null
+
+
+func get_right_arm_node() -> Node3D:
+	var arm_container: Node3D = _slot_containers.get("arm", null) as Node3D
+	if arm_container == null or not is_instance_valid(arm_container):
+		return null
+	var right_arm: Node3D = arm_container.find_child("RightArm", true, false) as Node3D
+	if right_arm != null and is_instance_valid(right_arm):
+		return right_arm
+	var right_holder: Node3D = arm_container.get_node_or_null("RightArmHolder") as Node3D
+	if right_holder != null and is_instance_valid(right_holder):
+		return right_holder
+	return null
+
+
+func get_pile_spike_node() -> Node3D:
+	var weapon_container: Node3D = _slot_containers.get("weapon", null) as Node3D
+	if weapon_container == null or not is_instance_valid(weapon_container):
+		return null
+	var spike: Node3D = weapon_container.find_child("PileSpike", true, false) as Node3D
+	if spike != null and is_instance_valid(spike):
+		return spike
+	return null
+
+
 func get_total_weight() -> float:
 	var total: float = 0.0
 	for slot_name: String in ["torso", "head", "arm", "leg", "weapon"]:
@@ -360,12 +398,14 @@ func _rebuild_slot(slot_name: String, part: ATPartData, torso_part: ATPartData, 
 		left_holder.name = "LeftArmHolder"
 		left_holder.position = left_offset + part.attach_offset
 		left_holder.scale = Vector3(-1.0, 1.0, 1.0)
+		left_inst.name = "LeftArm"
 		left_holder.add_child(left_inst)
 		container.add_child(left_holder)
 
 		var right_holder := Node3D.new()
 		right_holder.name = "RightArmHolder"
 		right_holder.position = right_offset + part.attach_offset
+		right_inst.name = "RightArm"
 		right_holder.add_child(right_inst)
 		container.add_child(right_holder)
 

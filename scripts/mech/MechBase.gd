@@ -16,7 +16,7 @@ const GADGET_LOADOUT_SCRIPT_PATH: String = "res://scripts/weapons/GadgetLoadoutC
 @export var upper_turn_speed: float = 10.0
 @export var weapon_pitch_speed: float = 12.0
 @export var weapon_pitch_min_deg: float = -30.0
-@export var weapon_pitch_max_deg: float = 40.0
+@export var weapon_pitch_max_deg: float = 60.0
 @export var max_ammo_pack_charges: int = 2
 @export var ammo_pack_cooldown_time: float = 12.0
 
@@ -31,12 +31,17 @@ var part_damage: PartDamageComponent = null
 var damage_vfx: DamageStatusVFX = null
 var repair_torch: RepairTorch = null
 var at_assembler: ATAssembler = null
+var weathering: MechWeatheringComponent = null
 var gadget_loadout: Node = null
+var pile_bunker: PileBunkerComponent = null
 var current_preset: MechPresetData = null
 
 var _current_input: MechInputState = null
 var _gadget_ticked_this_frame: bool = false
+var _pile_bunker_stepped_this_frame: bool = false
 var _muzzle_flash_reveal_timer: float = 0.0
+var _grabbed_by: Node = null
+var _shattered: bool = false
 
 var has_ammo_pack_dispenser: bool = false
 var ammo_pack_charges: int = 0
@@ -74,6 +79,26 @@ func _ready() -> void:
 		at_assembler.set_team_id(team_id)
 
 	_ensure_gadget_loadout_setup()
+	_ensure_pile_bunker_setup()
+	_ensure_weathering_setup()
+
+
+func _ensure_pile_bunker_setup() -> void:
+	pile_bunker = get_node_or_null("PileBunkerComponent") as PileBunkerComponent
+	if pile_bunker == null:
+		pile_bunker = PileBunkerComponent.new()
+		pile_bunker.name = "PileBunkerComponent"
+		add_child(pile_bunker)
+	pile_bunker.setup(self)
+
+
+func _ensure_weathering_setup() -> void:
+	weathering = get_node_or_null("MechWeatheringComponent") as MechWeatheringComponent
+	if weathering == null:
+		weathering = MechWeatheringComponent.new()
+		weathering.name = "MechWeatheringComponent"
+		add_child(weathering)
+	weathering.bind_to_mech(self)
 
 
 func _ensure_gadget_loadout_setup() -> void:
@@ -118,6 +143,8 @@ func apply_preset(
 ) -> void:
 	if preset == null:
 		return
+	if _shattered:
+		restore_visuals_from_shatter()
 	current_preset = preset
 	role_id = preset.role_id
 	mech_display_name = preset.display_name
@@ -249,6 +276,12 @@ func _clear_support_equipment() -> void:
 func _physics_process(delta: float) -> void:
 	if _muzzle_flash_reveal_timer > 0.0:
 		_muzzle_flash_reveal_timer = maxf(0.0, _muzzle_flash_reveal_timer - maxf(0.0, delta))
+	if weathering != null and is_instance_valid(weathering):
+		weathering.step_weathering(delta, get_speed_mps(), is_on_floor(), is_drifting())
+	if _pile_bunker_stepped_this_frame:
+		_pile_bunker_stepped_this_frame = false
+	elif pile_bunker != null and is_instance_valid(pile_bunker):
+		pile_bunker.step(delta)
 	if _gadget_ticked_this_frame:
 		_gadget_ticked_this_frame = false
 		return
@@ -263,7 +296,7 @@ func _tick_gadget_loadout(delta: float) -> void:
 	if not gadget_loadout.has_method("process_input"):
 		return
 	var effective_input: MechInputState = _current_input
-	if part_damage != null and part_damage.is_destroyed():
+	if (part_damage != null and part_damage.is_destroyed()) or is_grabbed_by_pile_bunker() or is_pile_bunker_busy():
 		effective_input = null
 	gadget_loadout.call("process_input", effective_input, delta)
 
@@ -274,6 +307,9 @@ func apply_input(input_state: MechInputState, delta: float) -> void:
 	_current_input = input_state
 	ammo_pack_cooldown = maxf(0.0, ammo_pack_cooldown - delta)
 	if part_damage != null and part_damage.is_destroyed():
+		if pile_bunker != null and is_instance_valid(pile_bunker):
+			pile_bunker.step(delta)
+			_pile_bunker_stepped_this_frame = true
 		_apply_gravity(delta)
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
@@ -281,9 +317,26 @@ func apply_input(input_state: MechInputState, delta: float) -> void:
 		_tick_gadget_loadout(delta)
 		_gadget_ticked_this_frame = true
 		return
+	if is_grabbed_by_pile_bunker():
+		velocity = Vector3.ZERO
+		if pile_bunker != null and is_instance_valid(pile_bunker):
+			pile_bunker.step(delta)
+			_pile_bunker_stepped_this_frame = true
+		_tick_gadget_loadout(delta)
+		_gadget_ticked_this_frame = true
+		return
+	if is_pile_bunker_busy():
+		pile_bunker.step(delta)
+		_pile_bunker_stepped_this_frame = true
+		_tick_gadget_loadout(delta)
+		_gadget_ticked_this_frame = true
+		return
 	_update_movement(input_state, delta)
 	_update_upper_body_aim(input_state, delta)
 	_update_weapon(input_state, delta)
+	if pile_bunker != null and is_instance_valid(pile_bunker):
+		pile_bunker.step(delta)
+		_pile_bunker_stepped_this_frame = true
 	_tick_gadget_loadout(delta)
 	_gadget_ticked_this_frame = true
 
@@ -299,8 +352,14 @@ func _update_upper_body_aim(input_state: MechInputState, delta: float) -> void:
 		var turn_weight: float = clampf(upper_turn_speed * aim_mult * delta, 0.0, 1.0)
 		upper_body.rotation.y = lerp_angle(upper_body.rotation.y, target_local_yaw, turn_weight)
 	if weapon_mount != null:
+		var raw_pitch: float = input_state.aim_pitch
+		if input_state.has_aim_point and weapon_mount.is_inside_tree():
+			var to_target: Vector3 = input_state.aim_world_point - weapon_mount.global_position
+			if to_target.length_squared() > 1.0:
+				var horiz_dist: float = Vector2(to_target.x, to_target.z).length()
+				raw_pitch = atan2(to_target.y, maxf(horiz_dist, 0.001))
 		var target_pitch: float = clampf(
-			input_state.aim_pitch,
+			raw_pitch,
 			deg_to_rad(weapon_pitch_min_deg),
 			deg_to_rad(weapon_pitch_max_deg)
 		)
@@ -360,13 +419,82 @@ func _on_weapon_fired(recoil_strength: float) -> void:
 
 
 func _on_part_damage_mech_destroyed() -> void:
+	if pile_bunker != null and is_instance_valid(pile_bunker) and pile_bunker.is_busy():
+		pile_bunker.abort_sequence("attacker_destroyed")
+	_grabbed_by = null
 	mech_destroyed.emit()
+
+
+func get_pile_bunker_component() -> PileBunkerComponent:
+	if pile_bunker == null or not is_instance_valid(pile_bunker):
+		_ensure_pile_bunker_setup()
+	return pile_bunker
+
+
+func has_pile_bunker() -> bool:
+	return weapon_controller != null and weapon_controller.weapon_id == "pile_bunker"
+
+
+func is_pile_bunker_busy() -> bool:
+	return pile_bunker != null and is_instance_valid(pile_bunker) and pile_bunker.is_busy()
+
+
+func is_grabbed_by_pile_bunker() -> bool:
+	return _grabbed_by != null and is_instance_valid(_grabbed_by)
+
+
+func set_grabbed_by_pile_bunker(grabber: MechBase) -> void:
+	_grabbed_by = grabber
+	velocity = Vector3.ZERO
+	if pile_bunker != null and is_instance_valid(pile_bunker) and pile_bunker.is_busy():
+		pile_bunker.abort_sequence("grabbed_by_enemy")
+
+
+func release_from_pile_bunker() -> void:
+	_grabbed_by = null
+
+
+func shatter_destroy(_attacker: Node = null) -> void:
+	_grabbed_by = null
+	_shattered = true
+	_set_mech_visuals_visible(false)
+	var comp: PartDamageComponent = get_part_damage_component()
+	if comp != null and not comp.is_destroyed():
+		comp.apply_damage("torso", 99999.0)
+
+
+func is_shattered() -> bool:
+	return _shattered
+
+
+func restore_visuals_from_shatter() -> void:
+	_shattered = false
+	_set_mech_visuals_visible(true)
+
+
+func _set_mech_visuals_visible(vis: bool) -> void:
+	if lower_body != null and is_instance_valid(lower_body):
+		lower_body.visible = vis
+	if upper_body != null and is_instance_valid(upper_body):
+		upper_body.visible = vis
 
 
 func get_part_damage_component() -> PartDamageComponent:
 	if part_damage == null:
 		_ensure_part_damage_setup()
 	return part_damage
+
+
+func get_weathering_component() -> MechWeatheringComponent:
+	if weathering == null or not is_instance_valid(weathering):
+		_ensure_weathering_setup()
+	return weathering
+
+
+func record_combat_impact(part_name: String, damage: float, hit_world_pos: Vector3) -> void:
+	var comp: MechWeatheringComponent = get_weathering_component()
+	if comp != null:
+		comp.record_impact_scorch(part_name, damage, hit_world_pos)
 
 
 func apply_part_damage(part_name: String, amount: float) -> float:

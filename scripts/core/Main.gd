@@ -23,6 +23,7 @@ const WEAPON_PATHS: Array[String] = [
 	"res://data/weapons/auto_cannon.tres",
 	"res://data/weapons/smoothbore_cannon.tres",
 	"res://data/weapons/smg.tres",
+	"res://data/weapons/pile_bunker.tres",
 ]
 
 const RADIO_MESSAGES: Dictionary = {
@@ -66,6 +67,7 @@ var _current_gadget_id: String = ""
 var _current_x_gadget_id: String = ""
 var _current_part_paths: Dictionary = {}
 var _bound_part_component: Node = null
+var _bound_pile_bunker: Node = null
 var _status_message: String = ""
 var _status_timer: float = 0.0
 var _friendly_core: BaseCore = null
@@ -203,6 +205,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_roller_audio(overlay_open or match_ended)
 	_update_hud()
+	_update_muzzle_reticle(aim_world_point, has_aim_point and not overlay_open and not match_ended)
 	_update_tactical_hud(aim_yaw)
 
 
@@ -618,6 +621,9 @@ func _setup_combat_hud() -> void:
 	if fallback_hud != null:
 		fallback_hud.visible = false
 
+	if is_instance_valid(camera_rig) and camera_rig.has_method("get_crosshair_screen_ratio") and combat_hud.has_method("set_crosshair_screen_ratio"):
+		combat_hud.call("set_crosshair_screen_ratio", camera_rig.call("get_crosshair_screen_ratio"))
+
 
 func _setup_loadout_ui() -> void:
 	loadout_ui = get_node_or_null("LoadoutLayer/LoadoutSelectUI") as LoadoutSelectUI
@@ -919,6 +925,7 @@ func _spawn_mech_from_path(
 		camera_rig.call("set_target", pivot if pivot != null else active_mech)
 
 	_bind_active_mech_part_damage()
+	_bind_active_mech_pile_bunker()
 
 	if is_instance_valid(combat_hud) and combat_hud.has_method("set_supply_status"):
 		combat_hud.call("set_supply_status", "", false)
@@ -933,6 +940,15 @@ func _spawn_mech_from_path(
 
 
 func _unbind_active_mech() -> void:
+	if _bound_pile_bunker != null and is_instance_valid(_bound_pile_bunker):
+		if _bound_pile_bunker.has_signal("camera_zoom_changed") and _bound_pile_bunker.is_connected("camera_zoom_changed", _on_pile_bunker_camera_zoom_changed):
+			_bound_pile_bunker.disconnect("camera_zoom_changed", _on_pile_bunker_camera_zoom_changed)
+		if _bound_pile_bunker.has_signal("camera_shake_requested") and _bound_pile_bunker.is_connected("camera_shake_requested", _on_pile_bunker_camera_shake_requested):
+			_bound_pile_bunker.disconnect("camera_shake_requested", _on_pile_bunker_camera_shake_requested)
+	_bound_pile_bunker = null
+	if is_instance_valid(camera_rig) and camera_rig.has_method("set_pile_bunker_zoom"):
+		camera_rig.call("set_pile_bunker_zoom", false, 0.0)
+
 	if _bound_part_component != null and is_instance_valid(_bound_part_component):
 		if _bound_part_component.has_signal("part_broken") and _bound_part_component.is_connected("part_broken", _on_player_part_broken):
 			_bound_part_component.disconnect("part_broken", _on_player_part_broken)
@@ -964,6 +980,32 @@ func _bind_active_mech_part_damage() -> void:
 			part_comp.connect("part_broken", _on_player_part_broken)
 		if part_comp.has_signal("mech_destroyed") and not part_comp.is_connected("mech_destroyed", _on_player_mech_destroyed):
 			part_comp.connect("mech_destroyed", _on_player_mech_destroyed)
+
+
+func _bind_active_mech_pile_bunker() -> void:
+	var pb: Node = null
+	if is_instance_valid(active_mech):
+		if active_mech.has_method("get_pile_bunker_component"):
+			pb = active_mech.call("get_pile_bunker_component") as Node
+		if pb == null:
+			pb = active_mech.get_node_or_null("PileBunkerComponent")
+
+	_bound_pile_bunker = pb
+	if pb != null and is_instance_valid(pb):
+		if pb.has_signal("camera_zoom_changed") and not pb.is_connected("camera_zoom_changed", _on_pile_bunker_camera_zoom_changed):
+			pb.connect("camera_zoom_changed", _on_pile_bunker_camera_zoom_changed)
+		if pb.has_signal("camera_shake_requested") and not pb.is_connected("camera_shake_requested", _on_pile_bunker_camera_shake_requested):
+			pb.connect("camera_shake_requested", _on_pile_bunker_camera_shake_requested)
+
+
+func _on_pile_bunker_camera_zoom_changed(active: bool, zoom_amount: float) -> void:
+	if is_instance_valid(camera_rig) and camera_rig.has_method("set_pile_bunker_zoom"):
+		camera_rig.call("set_pile_bunker_zoom", active, zoom_amount)
+
+
+func _on_pile_bunker_camera_shake_requested(trauma: float) -> void:
+	if is_instance_valid(camera_rig) and camera_rig.has_method("add_shake"):
+		camera_rig.call("add_shake", trauma)
 
 
 func _get_initial_spawn_transform() -> Transform3D:
@@ -1001,6 +1043,7 @@ func _update_hud() -> void:
 		"speed_mps": speed_mps,
 		"is_drifting": is_drifting,
 		"is_anchored": is_anchored,
+		"weapon_id": str(weapon_status.get("weapon_id", "")),
 		"weapon_name": str(weapon_status.get("weapon_name", "UNARMED")),
 		"ammo_in_mag": int(weapon_status.get("ammo_in_mag", 0)),
 		"mag_size": int(weapon_status.get("mag_size", 0)),
@@ -1009,6 +1052,10 @@ func _update_hud() -> void:
 		"reload_progress": float(weapon_status.get("reload_progress", 0.0)),
 		"out_of_ammo": bool(weapon_status.get("out_of_ammo", false)),
 		"spread_deg": float(weapon_status.get("spread_deg", 0.0)),
+		"is_melee": bool(weapon_status.get("is_melee", false)),
+		"cooldown_remaining": float(weapon_status.get("cooldown_remaining", 0.0)),
+		"cooldown_max": float(weapon_status.get("cooldown_max", 0.0)),
+		"pile_state": str(weapon_status.get("pile_state", "")),
 		"status_message": _status_message,
 	}
 
@@ -1016,6 +1063,60 @@ func _update_hud() -> void:
 		combat_hud.call("update_hud", hud_data)
 	elif fallback_status_label != null:
 		fallback_status_label.text = "%s | %.1f m/s" % [mech_name, speed_mps]
+
+
+func _update_muzzle_reticle(aim_world_point: Vector3, enabled: bool) -> void:
+	if not is_instance_valid(combat_hud) or not combat_hud.has_method("update_muzzle_reticle"):
+		return
+	if not enabled or not is_instance_valid(active_mech) or not active_mech.is_inside_tree():
+		combat_hud.call("update_muzzle_reticle", Vector3.ZERO, false, false, false)
+		return
+
+	var muzzle: Node3D = null
+	var wc_val: Variant = active_mech.get("weapon_controller")
+	if wc_val is WeaponController and is_instance_valid(wc_val):
+		muzzle = (wc_val as WeaponController).get_muzzle_node()
+	if muzzle == null or not muzzle.is_inside_tree():
+		combat_hud.call("update_muzzle_reticle", Vector3.ZERO, false, false, false)
+		return
+
+	var muzzle_pos: Vector3 = muzzle.global_position
+	var to_aim: Vector3 = aim_world_point - muzzle_pos
+	var aim_dist: float = to_aim.length()
+	if aim_dist < 0.25:
+		combat_hud.call("update_muzzle_reticle", Vector3.ZERO, false, false, false)
+		return
+
+	var impact_pos: Vector3 = aim_world_point
+	var is_blocked: bool = false
+	var world: World3D = get_world_3d()
+	if world != null and world.direct_space_state != null:
+		var excluded: Array[RID] = []
+		if active_mech is CollisionObject3D:
+			excluded.append((active_mech as CollisionObject3D).get_rid())
+		for child in active_mech.find_children("", "CollisionObject3D", true, false):
+			if child is CollisionObject3D:
+				var rid: RID = (child as CollisionObject3D).get_rid()
+				if not excluded.has(rid):
+					excluded.append(rid)
+
+		var query := PhysicsRayQueryParameters3D.create(muzzle_pos, aim_world_point)
+		query.collide_with_bodies = true
+		query.collide_with_areas = false
+		query.exclude = excluded
+		var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+		if not hit.is_empty() and hit.has("position"):
+			var hit_pos: Vector3 = hit["position"] as Vector3
+			var hit_dist: float = muzzle_pos.distance_to(hit_pos)
+			impact_pos = hit_pos
+			if hit_dist < aim_dist - 1.5:
+				is_blocked = true
+
+	var is_soft_assisted: bool = false
+	if is_instance_valid(camera_rig) and camera_rig.has_method("get_soft_aim_target"):
+		is_soft_assisted = camera_rig.call("get_soft_aim_target") != null
+
+	combat_hud.call("update_muzzle_reticle", impact_pos, true, is_blocked, is_soft_assisted)
 
 
 func _update_tactical_hud(aim_yaw: float) -> void:

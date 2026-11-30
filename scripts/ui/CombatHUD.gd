@@ -26,6 +26,9 @@ var _reload_container: Control = null
 var _reload_label: Label = null
 var _reload_bar: ProgressBar = null
 var _out_of_ammo_label: Label = null
+var _crosshair_root: Control = null
+var _center_dot: ColorRect = null
+var _crosshair_screen_ratio: Vector2 = Vector2(0.5, 0.47)
 var _top_tick: ColorRect = null
 var _bottom_tick: ColorRect = null
 var _left_tick: ColorRect = null
@@ -61,10 +64,45 @@ var _lock_marker_visible: bool = false
 var _lock_marker_color_state: String = "none"
 var _lock_marker_screen_pos: Vector2 = Vector2.ZERO
 
+var _muzzle_reticle_overlay: Control = null
+var _muzzle_reticle_world_pos: Vector3 = Vector3.ZERO
+var _muzzle_reticle_has_point: bool = false
+var _muzzle_reticle_blocked: bool = false
+var _muzzle_reticle_soft_assisted: bool = false
+var _muzzle_reticle_visible: bool = false
+var _muzzle_reticle_screen_pos: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	_ensure_nodes()
+	_apply_crosshair_screen_ratio()
 	_update_crosshair(1.0, false, false)
+
+
+func set_crosshair_screen_ratio(ratio: Vector2) -> void:
+	_ensure_nodes()
+	_crosshair_screen_ratio = Vector2(
+		clampf(ratio.x, 0.1, 0.9),
+		clampf(ratio.y, 0.1, 0.9)
+	)
+	_apply_crosshair_screen_ratio()
+
+
+func get_crosshair_screen_ratio() -> Vector2:
+	return _crosshair_screen_ratio
+
+
+func _apply_crosshair_screen_ratio() -> void:
+	if _crosshair_root == null:
+		return
+	_crosshair_root.anchor_left = _crosshair_screen_ratio.x
+	_crosshair_root.anchor_right = _crosshair_screen_ratio.x
+	_crosshair_root.anchor_top = _crosshair_screen_ratio.y
+	_crosshair_root.anchor_bottom = _crosshair_screen_ratio.y
+	_crosshair_root.offset_left = 0.0
+	_crosshair_root.offset_right = 0.0
+	_crosshair_root.offset_top = 0.0
+	_crosshair_root.offset_bottom = 0.0
 
 
 func _process(delta: float) -> void:
@@ -83,6 +121,7 @@ func _process(delta: float) -> void:
 			_missile_warning_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 	_refresh_lock_marker_projection()
+	_refresh_muzzle_reticle_projection()
 
 
 func update_hud(data: Dictionary) -> void:
@@ -93,6 +132,7 @@ func update_hud(data: Dictionary) -> void:
 	var speed_mps: float = float(data.get("speed_mps", 0.0))
 	var is_drifting: bool = bool(data.get("is_drifting", false))
 	var is_anchored: bool = bool(data.get("is_anchored", false))
+	var weapon_id: String = str(data.get("weapon_id", ""))
 	var weapon_name: String = str(data.get("weapon_name", "MAIN WEAPON"))
 	var ammo_in_mag: int = int(data.get("ammo_in_mag", 0))
 	var mag_size: int = maxi(int(data.get("mag_size", 1)), 1)
@@ -101,6 +141,10 @@ func update_hud(data: Dictionary) -> void:
 	var reload_progress: float = clampf(float(data.get("reload_progress", 0.0)), 0.0, 1.0)
 	var out_of_ammo: bool = bool(data.get("out_of_ammo", false))
 	var spread_deg: float = maxf(float(data.get("spread_deg", 1.0)), 0.0)
+	var is_melee: bool = bool(data.get("is_melee", false)) or weapon_id == "pile_bunker"
+	var cooldown_remaining: float = maxf(float(data.get("cooldown_remaining", 0.0)), 0.0)
+	var cooldown_max: float = maxf(float(data.get("cooldown_max", 0.0)), 0.0)
+	var pile_state: String = str(data.get("pile_state", ""))
 
 	if _status_label != null:
 		if status_message.is_empty():
@@ -120,41 +164,99 @@ func update_hud(data: Dictionary) -> void:
 	if _weapon_name_label != null:
 		_weapon_name_label.text = weapon_name
 
-	if _ammo_count_label != null:
-		_ammo_count_label.text = "%d / %d" % [ammo_in_mag, reserve_ammo]
-		var low_threshold: int = maxi(int(ceil(float(mag_size) * 0.25)), 1)
-		if out_of_ammo or ammo_in_mag <= 0:
-			_ammo_count_label.add_theme_color_override("font_color", COLOR_RED)
-		elif ammo_in_mag <= low_threshold:
-			_ammo_count_label.add_theme_color_override("font_color", COLOR_AMBER)
-		else:
-			_ammo_count_label.add_theme_color_override("font_color", COLOR_NORMAL)
+	if is_melee:
+		var count_text: String = "READY"
+		var count_color: Color = COLOR_GREEN
+		var state_text: String = "PILE BUNKER: READY"
+		var state_color: Color = COLOR_GREEN
 
-	if _ammo_state_label != null:
-		if out_of_ammo:
-			_ammo_state_label.text = "OUT OF AMMO"
-			_ammo_state_label.add_theme_color_override("font_color", COLOR_RED)
-		elif is_reloading:
-			_ammo_state_label.text = "RELOADING..."
-			_ammo_state_label.add_theme_color_override("font_color", COLOR_AMBER)
-		elif ammo_in_mag <= maxi(int(ceil(float(mag_size) * 0.25)), 1):
-			_ammo_state_label.text = "LOW AMMO"
-			_ammo_state_label.add_theme_color_override("font_color", COLOR_AMBER)
-		else:
-			_ammo_state_label.text = "READY"
-			_ammo_state_label.add_theme_color_override("font_color", COLOR_MUTED)
+		match pile_state:
+			"dashing":
+				count_text = "DASHING"
+				count_color = COLOR_AMBER
+				state_text = "PILE BUNKER: DASHING"
+				state_color = COLOR_AMBER
+			"grabbing":
+				count_text = "GRAB"
+				count_color = COLOR_RED
+				state_text = "PILE BUNKER: GRABBING"
+				state_color = COLOR_RED
+			"charging":
+				count_text = "CHARGING"
+				count_color = COLOR_AMBER
+				state_text = "PILE BUNKER: CHARGING"
+				state_color = COLOR_AMBER
+			"striking":
+				count_text = "IMPACT!"
+				count_color = COLOR_RED
+				state_text = "PILE BUNKER: IMPACT!"
+				state_color = COLOR_RED
+			"recovering", "miss_recovery":
+				count_text = "RECOVER"
+				count_color = COLOR_AMBER
+				state_text = "PILE BUNKER: RECOVERING"
+				state_color = COLOR_AMBER
+			_:
+				if cooldown_remaining > 0.05:
+					count_text = "CD %.1fs" % cooldown_remaining
+					count_color = COLOR_AMBER
+					state_text = "PILE BUNKER: CD %.1fs" % cooldown_remaining
+					state_color = COLOR_AMBER
 
-	if _reload_container != null:
-		_reload_container.visible = is_reloading and not out_of_ammo
-	if _reload_bar != null:
-		_reload_bar.value = reload_progress
-	if _reload_label != null and is_reloading:
-		_reload_label.text = "RELOADING... %d%%" % int(round(reload_progress * 100.0))
+		if _ammo_count_label != null:
+			_ammo_count_label.text = count_text
+			_ammo_count_label.add_theme_color_override("font_color", count_color)
+		if _ammo_state_label != null:
+			_ammo_state_label.text = state_text
+			_ammo_state_label.add_theme_color_override("font_color", state_color)
 
-	if _out_of_ammo_label != null:
-		_out_of_ammo_label.visible = out_of_ammo
+		var show_cd_bar: bool = cooldown_remaining > 0.05 and cooldown_max > 0.0
+		if _reload_container != null:
+			_reload_container.visible = show_cd_bar
+		if _reload_bar != null:
+			_reload_bar.value = clampf(1.0 - (cooldown_remaining / cooldown_max), 0.0, 1.0) if show_cd_bar else 1.0
+		if _reload_label != null and show_cd_bar:
+			_reload_label.text = "RECHARGING... %.1fs" % cooldown_remaining
+		if _out_of_ammo_label != null:
+			_out_of_ammo_label.visible = false
 
-	_update_crosshair(spread_deg, is_reloading, out_of_ammo)
+		_update_crosshair(spread_deg, show_cd_bar, false)
+	else:
+		if _ammo_count_label != null:
+			_ammo_count_label.text = "%d / %d" % [ammo_in_mag, reserve_ammo]
+			var low_threshold: int = maxi(int(ceil(float(mag_size) * 0.25)), 1)
+			if out_of_ammo or ammo_in_mag <= 0:
+				_ammo_count_label.add_theme_color_override("font_color", COLOR_RED)
+			elif ammo_in_mag <= low_threshold:
+				_ammo_count_label.add_theme_color_override("font_color", COLOR_AMBER)
+			else:
+				_ammo_count_label.add_theme_color_override("font_color", COLOR_NORMAL)
+
+		if _ammo_state_label != null:
+			if out_of_ammo:
+				_ammo_state_label.text = "OUT OF AMMO"
+				_ammo_state_label.add_theme_color_override("font_color", COLOR_RED)
+			elif is_reloading:
+				_ammo_state_label.text = "RELOADING..."
+				_ammo_state_label.add_theme_color_override("font_color", COLOR_AMBER)
+			elif ammo_in_mag <= maxi(int(ceil(float(mag_size) * 0.25)), 1):
+				_ammo_state_label.text = "LOW AMMO"
+				_ammo_state_label.add_theme_color_override("font_color", COLOR_AMBER)
+			else:
+				_ammo_state_label.text = "READY"
+				_ammo_state_label.add_theme_color_override("font_color", COLOR_MUTED)
+
+		if _reload_container != null:
+			_reload_container.visible = is_reloading and not out_of_ammo
+		if _reload_bar != null:
+			_reload_bar.value = reload_progress
+		if _reload_label != null and is_reloading:
+			_reload_label.text = "RELOADING... %d%%" % int(round(reload_progress * 100.0))
+
+		if _out_of_ammo_label != null:
+			_out_of_ammo_label.visible = out_of_ammo
+
+		_update_crosshair(spread_deg, is_reloading, out_of_ammo)
 
 	if data.has("gadget_slots") and data["gadget_slots"] is Array:
 		update_gadget_hotbar(data["gadget_slots"] as Array)
@@ -251,6 +353,7 @@ func update_missile_warning(warning_state: Dictionary) -> void:
 	_lock_marker_ready = lock_ready
 	_lock_marker_has_javelin = has_javelin
 	_refresh_lock_marker_projection()
+	_refresh_muzzle_reticle_projection()
 
 	if _gadget_feedback_label != null:
 		_gadget_feedback_label.visible = not feedback_msg.is_empty()
@@ -290,6 +393,103 @@ func get_lock_marker_state() -> Dictionary:
 		"progress": _lock_marker_progress,
 		"lock_ready": _lock_marker_ready,
 	}
+
+
+func update_muzzle_reticle(
+	world_point: Vector3,
+	has_point: bool,
+	is_blocked: bool = false,
+	is_soft_assisted: bool = false
+) -> void:
+	_ensure_nodes()
+	_muzzle_reticle_world_pos = world_point
+	_muzzle_reticle_has_point = has_point
+	_muzzle_reticle_blocked = is_blocked
+	_muzzle_reticle_soft_assisted = is_soft_assisted
+	if _center_dot != null:
+		_center_dot.color = COLOR_GREEN if is_soft_assisted else COLOR_AMBER
+	_refresh_muzzle_reticle_projection()
+
+
+func get_muzzle_reticle_state() -> Dictionary:
+	return {
+		"visible": _muzzle_reticle_visible,
+		"blocked": _muzzle_reticle_blocked,
+		"soft_assisted": _muzzle_reticle_soft_assisted,
+		"screen_pos": _muzzle_reticle_screen_pos,
+		"world_pos": _muzzle_reticle_world_pos,
+	}
+
+
+func _refresh_muzzle_reticle_projection() -> void:
+	_ensure_muzzle_reticle_overlay()
+	if not _muzzle_reticle_has_point:
+		_muzzle_reticle_visible = false
+		if _muzzle_reticle_overlay != null:
+			_muzzle_reticle_overlay.visible = false
+		return
+
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		_muzzle_reticle_visible = false
+		if _muzzle_reticle_overlay != null:
+			_muzzle_reticle_overlay.visible = false
+		return
+
+	var cam: Camera3D = vp.get_camera_3d()
+	if cam == null or cam.is_position_behind(_muzzle_reticle_world_pos):
+		_muzzle_reticle_visible = false
+		if _muzzle_reticle_overlay != null:
+			_muzzle_reticle_overlay.visible = false
+		return
+
+	var vp_size: Vector2 = vp.get_visible_rect().size
+	var crosshair_pos := Vector2(vp_size.x * _crosshair_screen_ratio.x, vp_size.y * _crosshair_screen_ratio.y)
+	var screen_pos: Vector2 = cam.unproject_position(_muzzle_reticle_world_pos)
+	var offset_px: float = screen_pos.distance_to(crosshair_pos)
+	var min_show_px: float = 6.0 if _muzzle_reticle_blocked else 14.0
+	var show: bool = offset_px >= min_show_px
+
+	_muzzle_reticle_screen_pos = screen_pos
+	_muzzle_reticle_visible = show
+	if _muzzle_reticle_overlay != null:
+		_muzzle_reticle_overlay.visible = show
+		if show:
+			_muzzle_reticle_overlay.queue_redraw()
+
+
+func _ensure_muzzle_reticle_overlay() -> void:
+	if _muzzle_reticle_overlay != null and is_instance_valid(_muzzle_reticle_overlay):
+		return
+	var existing: Control = get_node_or_null("MuzzleReticleOverlay") as Control
+	if existing != null:
+		_muzzle_reticle_overlay = existing
+	else:
+		_muzzle_reticle_overlay = Control.new()
+		_muzzle_reticle_overlay.name = "MuzzleReticleOverlay"
+		_muzzle_reticle_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_muzzle_reticle_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_muzzle_reticle_overlay.visible = false
+		add_child(_muzzle_reticle_overlay)
+	if not _muzzle_reticle_overlay.draw.is_connected(_on_muzzle_reticle_overlay_draw):
+		_muzzle_reticle_overlay.draw.connect(_on_muzzle_reticle_overlay_draw)
+
+
+func _on_muzzle_reticle_overlay_draw() -> void:
+	if _muzzle_reticle_overlay == null or not _muzzle_reticle_visible:
+		return
+	var c: Vector2 = _muzzle_reticle_screen_pos
+	if _muzzle_reticle_blocked:
+		var col := Color(COLOR_AMBER.r, COLOR_AMBER.g, COLOR_AMBER.b, 0.88)
+		var r: float = 7.0
+		_muzzle_reticle_overlay.draw_arc(c, r, 0.0, TAU, 16, col, 1.8)
+		_muzzle_reticle_overlay.draw_line(c + Vector2(-4.5, -4.5), c + Vector2(4.5, 4.5), col, 1.6)
+		_muzzle_reticle_overlay.draw_line(c + Vector2(4.5, -4.5), c + Vector2(-4.5, 4.5), col, 1.6)
+	else:
+		var base_col: Color = COLOR_GREEN if _muzzle_reticle_soft_assisted else COLOR_CROSSHAIR
+		var col := Color(base_col.r, base_col.g, base_col.b, 0.65)
+		_muzzle_reticle_overlay.draw_arc(c, 5.5, 0.0, TAU, 16, col, 1.5)
+		_muzzle_reticle_overlay.draw_circle(c, 1.5, col)
 
 
 func _refresh_lock_marker_projection() -> void:
@@ -729,6 +929,10 @@ func _ensure_nodes() -> void:
 		_reload_bar = get_node_or_null("CrosshairRoot/ReloadContainer/ReloadBar") as ProgressBar
 	if _out_of_ammo_label == null:
 		_out_of_ammo_label = get_node_or_null("CrosshairRoot/OutOfAmmoLabel") as Label
+	if _crosshair_root == null:
+		_crosshair_root = get_node_or_null("CrosshairRoot") as Control
+	if _center_dot == null:
+		_center_dot = get_node_or_null("CrosshairRoot/CenterDot") as ColorRect
 	if _top_tick == null:
 		_top_tick = get_node_or_null("CrosshairRoot/TopTick") as ColorRect
 	if _bottom_tick == null:

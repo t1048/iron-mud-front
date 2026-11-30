@@ -167,13 +167,14 @@ func _is_same_team_node(node: Node) -> bool:
 	return false
 
 
-func _apply_impact_damage(collider: Object) -> void:
+func _apply_impact_damage(collider: Object, hit_pos: Vector3 = Vector3.ZERO) -> void:
 	if collider == null or damage <= 0.0:
 		return
 	if collider is PartHitbox:
 		var hitbox: PartHitbox = collider as PartHitbox
 		if not _is_same_team_node(hitbox):
 			hitbox.receive_hit(damage)
+			_notify_impact_weathering(hitbox, hitbox.part_name, damage, hit_pos)
 		return
 	if collider is BaseCore:
 		var core: BaseCore = collider as BaseCore
@@ -190,10 +191,20 @@ func _apply_impact_damage(collider: Object) -> void:
 		if not _is_same_team_node(node):
 			if node.has_method("apply_part_damage"):
 				node.call("apply_part_damage", PartDamageComponent.PART_TORSO, damage)
+				_notify_impact_weathering(node, PartDamageComponent.PART_TORSO, damage, hit_pos)
 			elif node.has_method("receive_hit"):
 				node.call("receive_hit", damage)
 			elif node.has_method("apply_damage"):
 				node.call("apply_damage", damage)
+
+
+func _notify_impact_weathering(node: Node, part_name: String, impact_damage: float, hit_pos: Vector3) -> void:
+	var cur: Node = node
+	while cur != null:
+		if cur.has_method("record_combat_impact"):
+			cur.call("record_combat_impact", part_name, impact_damage, hit_pos)
+			return
+		cur = cur.get_parent()
 
 
 func _handle_impact(hit_pos: Vector3, hit_normal: Vector3, collider: Object) -> void:
@@ -202,7 +213,7 @@ func _handle_impact(hit_pos: Vector3, hit_normal: Vector3, collider: Object) -> 
 		global_position = hit_pos
 	else:
 		position = hit_pos
-	_apply_impact_damage(collider)
+	_apply_impact_damage(collider, hit_pos)
 	_spawn_impact_vfx(hit_pos, hit_normal)
 	_notify_audio_impact(hit_pos, collider)
 	impacted.emit(hit_pos, hit_normal, collider)

@@ -1,27 +1,38 @@
 class_name TpsCameraRig
 extends Node3D
 
-@export var shoulder_offset: Vector3 = Vector3(1.2, 0.6, 0.0)
+@export var shoulder_offset: Vector3 = Vector3(1.25, 1.05, 0.0)
 @export var mech_pivot_height: float = 1.8
-@export var camera_distance: float = 5.5
+@export var camera_distance: float = 5.8
 @export var follow_smoothness: float = 14.0
-@export var min_pitch_deg: float = -45.0
-@export var max_pitch_deg: float = 35.0
+@export var min_pitch_deg: float = -55.0
+@export var max_pitch_deg: float = 60.0
+@export var crosshair_screen_ratio: Vector2 = Vector2(0.5, 0.47)
+@export var soft_aim_assist_enabled: bool = true
+@export var soft_aim_assist_cone_deg: float = 5.5
+@export var soft_aim_assist_max_range: float = 65.0
+@export var soft_aim_assist_min_range: float = 1.5
 @export var recoil_decay: float = 10.0
 @export var max_recoil_pitch_rad: float = 0.28
 @export var shake_decay: float = 2.4
 @export var max_shake_offset: float = 0.24
 @export var max_shake_roll_rad: float = 0.055
+@export var pile_bunker_zoom_speed: float = 8.0
 @export var spring_collision_mask: int = 1
 @export var aim_collision_mask: int = 0xFFFFFFFF
 
 var _target: Node3D = null
 var _aim_yaw: float = 0.0
-var _aim_pitch: float = -0.12
+var _aim_pitch: float = -0.14
+var _last_assist_target: Node3D = null
 var _recoil_pitch: float = 0.0
 var _recoil_yaw: float = 0.0
 var _shake_trauma: float = 0.0
 var _shake_time: float = 0.0
+var _base_camera_fov: float = 68.0
+var _pile_zoom_active: bool = false
+var _pile_zoom_target_amount: float = 0.0
+var _pile_zoom_blend: float = 0.0
 
 var _yaw_pivot: Node3D = null
 var _pitch_pivot: Node3D = null
@@ -31,6 +42,8 @@ var _camera: Camera3D = null
 
 func _ready() -> void:
 	_ensure_nodes()
+	if _camera != null:
+		_base_camera_fov = _camera.fov
 	_configure_rig()
 	_apply_pivot_transforms()
 	_apply_shake()
@@ -39,6 +52,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_ensure_nodes()
 	_update_follow(delta)
+	_update_pile_bunker_zoom(delta)
 	_decay_recoil(delta)
 	_decay_shake(delta)
 	_apply_pivot_transforms()
@@ -74,33 +88,95 @@ func get_aim_pitch() -> float:
 	return _aim_pitch
 
 
+func get_crosshair_screen_ratio() -> Vector2:
+	return Vector2(
+		clampf(crosshair_screen_ratio.x, 0.1, 0.9),
+		clampf(crosshair_screen_ratio.y, 0.1, 0.9)
+	)
+
+
+func get_crosshair_pitch_offset_rad() -> float:
+	_ensure_nodes()
+	var fov_deg: float = _camera.fov if _camera != null else 68.0
+	var ratio: Vector2 = get_crosshair_screen_ratio()
+	var ndc_y: float = (0.5 - ratio.y) * 2.0
+	var tan_half_v: float = tan(deg_to_rad(fov_deg) * 0.5)
+	return atan(ndc_y * tan_half_v)
+
+
+func get_soft_aim_target() -> Node3D:
+	if _last_assist_target != null and is_instance_valid(_last_assist_target):
+		return _last_assist_target
+	return null
+
+
 func get_aim_world_point(max_distance: float = 300.0) -> Vector3:
 	_ensure_nodes()
+	_last_assist_target = null
 	var dist: float = maxf(max_distance, 1.0)
+	var ratio: Vector2 = get_crosshair_screen_ratio()
 	var ray_origin: Vector3
 	var ray_forward: Vector3
+	var used_camera_projection: bool = false
 
 	if _camera != null and _camera.is_inside_tree():
-		ray_origin = _camera.global_position
-		ray_forward = (-_camera.global_transform.basis.z).normalized()
+		var vp: Viewport = _camera.get_viewport()
+		if vp != null:
+			var vp_size: Vector2 = vp.get_visible_rect().size
+			if vp_size.x > 1.0 and vp_size.y > 1.0:
+				var screen_pos := Vector2(vp_size.x * ratio.x, vp_size.y * ratio.y)
+				ray_origin = _camera.project_ray_origin(screen_pos)
+				ray_forward = _camera.project_ray_normal(screen_pos).normalized()
+				used_camera_projection = true
+		if not used_camera_projection:
+			ray_origin = _camera.global_position
+			ray_forward = _compute_crosshair_ray_direction(_camera.global_transform.basis, _camera.fov, ratio)
 	else:
 		var cam_xform: Transform3D = _compute_local_camera_transform()
+		var fov_deg: float = _camera.fov if _camera != null else 68.0
 		ray_origin = cam_xform.origin
-		ray_forward = (-cam_xform.basis.z).normalized()
+		ray_forward = _compute_crosshair_ray_direction(cam_xform.basis, fov_deg, ratio)
 
 	var fallback_point: Vector3 = ray_origin + ray_forward * dist
+	var start_offset: float = _compute_ray_start_offset(ray_origin, ray_forward, dist)
+	var ray_start: Vector3 = ray_origin + ray_forward * start_offset
 
 	if is_inside_tree():
 		var world: World3D = get_world_3d()
 		if world != null:
 			var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
 			if space_state != null:
-				var query := PhysicsRayQueryParameters3D.create(ray_origin, fallback_point)
+				var excluded_rids: Array[RID] = _collect_excluded_rids()
+				var query := PhysicsRayQueryParameters3D.create(ray_start, fallback_point)
 				query.collision_mask = aim_collision_mask
-				query.exclude = _collect_excluded_rids()
+				query.collide_with_bodies = true
+				query.collide_with_areas = false
+				query.exclude = excluded_rids
 				var hit: Dictionary = space_state.intersect_ray(query)
+
+				var direct_hit_pos: Vector3 = fallback_point
+				var direct_hit_enemy: bool = false
 				if not hit.is_empty() and hit.has("position"):
-					return hit["position"] as Vector3
+					direct_hit_pos = hit["position"] as Vector3
+					var collider_obj: Object = hit.get("collider", null)
+					if collider_obj is Node and _is_enemy_node(collider_obj as Node):
+						direct_hit_enemy = true
+
+				if direct_hit_enemy:
+					return direct_hit_pos
+
+				if soft_aim_assist_enabled:
+					var assist_res: Dictionary = _find_soft_aim_point(
+						ray_start,
+						ray_forward,
+						space_state,
+						excluded_rids
+					)
+					if not assist_res.is_empty():
+						_last_assist_target = assist_res["target"] as Node3D
+						return assist_res["point"] as Vector3
+
+				return direct_hit_pos
 
 	return fallback_point
 
@@ -123,6 +199,29 @@ func add_shake(trauma: float) -> void:
 		return
 	_shake_trauma = clampf(_shake_trauma + t, 0.0, 1.0)
 	_apply_shake()
+
+
+func set_pile_bunker_zoom(active: bool, zoom_amount: float = 0.22) -> void:
+	_ensure_nodes()
+	_pile_zoom_active = active
+	_pile_zoom_target_amount = clampf(zoom_amount, 0.0, 0.5) if active else 0.0
+
+
+func is_pile_bunker_zoom_active() -> bool:
+	return _pile_zoom_active
+
+
+func _update_pile_bunker_zoom(delta: float) -> void:
+	var dt: float = maxf(delta, 0.0)
+	var weight: float = 1.0 - exp(-pile_bunker_zoom_speed * dt)
+	_pile_zoom_blend = lerpf(_pile_zoom_blend, _pile_zoom_target_amount, clampf(weight, 0.0, 1.0))
+	if absf(_pile_zoom_blend - _pile_zoom_target_amount) < 0.0005:
+		_pile_zoom_blend = _pile_zoom_target_amount
+	if _spring_arm != null:
+		_spring_arm.spring_length = camera_distance * (1.0 - _pile_zoom_blend)
+	if _camera != null:
+		var fov_t: float = clampf(_pile_zoom_blend / 0.22, 0.0, 1.0)
+		_camera.fov = lerpf(_base_camera_fov, _base_camera_fov * 0.86, fov_t)
 
 
 func get_camera() -> Camera3D:
@@ -232,6 +331,14 @@ func _apply_shake() -> void:
 	_camera.rotation.z = sin(_shake_time * 2.41 + 2.1) * max_shake_roll_rad * intensity
 
 
+func _compute_crosshair_ray_direction(cam_basis: Basis, fov_deg: float, ratio: Vector2, aspect: float = 16.0 / 9.0) -> Vector3:
+	var tan_half_v: float = tan(deg_to_rad(fov_deg) * 0.5)
+	var ndc_x: float = (ratio.x - 0.5) * 2.0
+	var ndc_y: float = (0.5 - ratio.y) * 2.0
+	var local_dir := Vector3(ndc_x * tan_half_v * aspect, ndc_y * tan_half_v, -1.0).normalized()
+	return (cam_basis * local_dir).normalized()
+
+
 func _compute_local_camera_transform() -> Transform3D:
 	var xform: Transform3D = transform
 	if _yaw_pivot != null:
@@ -246,13 +353,141 @@ func _compute_local_camera_transform() -> Transform3D:
 	return xform
 
 
+func _compute_ray_start_offset(ray_origin: Vector3, ray_forward: Vector3, max_distance: float) -> float:
+	if not is_instance_valid(_target) or not _target.is_inside_tree():
+		return 0.0
+	var pivot_pos: Vector3 = _get_target_pivot_position()
+	var proj: float = (pivot_pos - ray_origin).dot(ray_forward)
+	if proj <= 0.0:
+		return 0.0
+	return clampf(proj + 0.6, 0.0, maxf(0.0, max_distance - 1.0))
+
+
+func _get_owner_team_id() -> int:
+	if is_instance_valid(_target) and "team_id" in _target:
+		return int(_target.get("team_id"))
+	return -1
+
+
+func _is_enemy_node(node: Node) -> bool:
+	if node == null or not is_instance_valid(node):
+		return false
+	var cur: Node = node
+	while cur != null:
+		if cur == _target:
+			return false
+		if cur.is_in_group("mechs") or cur.is_in_group("defense_turret") or cur.is_in_group("base_cores") or cur.is_in_group("lockable_target"):
+			if cur.has_method("is_destroyed"):
+				if bool(cur.call("is_destroyed")):
+					return false
+			elif "is_destroyed" in cur:
+				var destroyed_val: Variant = cur.get("is_destroyed")
+				if destroyed_val is bool and destroyed_val:
+					return false
+			var owner_team: int = _get_owner_team_id()
+			if owner_team >= 0 and "team_id" in cur:
+				var t_team: int = int(cur.get("team_id"))
+				if t_team >= 0 and t_team == owner_team:
+					return false
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _get_soft_aim_target_center(target_node: Node3D) -> Vector3:
+	var base_pos: Vector3 = target_node.global_position if target_node.is_inside_tree() else target_node.position
+	if target_node.is_in_group("base_cores"):
+		return base_pos + Vector3(0.0, 2.2, 0.0)
+	if target_node.is_in_group("defense_turret"):
+		return base_pos + Vector3(0.0, 1.4, 0.0)
+	return base_pos + Vector3(0.0, 1.65, 0.0)
+
+
+func _find_soft_aim_point(
+	ray_start: Vector3,
+	ray_forward: Vector3,
+	space_state: PhysicsDirectSpaceState3D,
+	excluded_rids: Array[RID]
+) -> Dictionary:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return {}
+
+	var pool: Array = []
+	for grp in ["mechs", "defense_turret", "base_cores", "lockable_target"]:
+		for n in tree.get_nodes_in_group(grp):
+			if not pool.has(n):
+				pool.append(n)
+
+	if pool.is_empty():
+		return {}
+
+	var best_target: Node3D = null
+	var best_point: Vector3 = Vector3.ZERO
+	var best_score: float = -INF
+
+	for node in pool:
+		if not (node is Node3D):
+			continue
+		var cand: Node3D = node as Node3D
+		if not cand.is_inside_tree() or not _is_enemy_node(cand):
+			continue
+		var center: Vector3 = _get_soft_aim_target_center(cand)
+		var to_cand: Vector3 = center - ray_start
+		var dist: float = to_cand.length()
+		if dist < soft_aim_assist_min_range or dist > soft_aim_assist_max_range:
+			continue
+
+		var dir_to_cand: Vector3 = to_cand / dist
+		var alignment: float = dir_to_cand.dot(ray_forward)
+		# Slightly wider tolerance at close range to counter TPS parallax and reduce close-quarters aim fatigue
+		var close_factor: float = clampf(1.0 - (dist / 18.0), 0.0, 1.0)
+		var effective_cone_deg: float = soft_aim_assist_cone_deg * lerpf(1.0, 1.35, close_factor)
+		var min_dot: float = cos(deg_to_rad(effective_cone_deg))
+		if alignment < min_dot:
+			continue
+
+		# Verify line of sight from ray_start to candidate center
+		var los_query := PhysicsRayQueryParameters3D.create(ray_start, center)
+		los_query.collision_mask = aim_collision_mask
+		los_query.collide_with_bodies = true
+		los_query.collide_with_areas = false
+		los_query.exclude = excluded_rids
+		var los_hit: Dictionary = space_state.intersect_ray(los_query)
+		if not los_hit.is_empty():
+			var hit_col: Object = los_hit.get("collider", null)
+			var hit_is_cand: bool = false
+			if hit_col is Node:
+				var c_node: Node = hit_col as Node
+				hit_is_cand = (c_node == cand) or cand.is_ancestor_of(c_node)
+			if not hit_is_cand:
+				var hit_dist: float = ray_start.distance_to(los_hit["position"] as Vector3)
+				if hit_dist < dist - 1.2:
+					continue
+
+		var score: float = alignment - (dist / maxf(soft_aim_assist_max_range, 1.0)) * 0.04
+		if score > best_score:
+			best_score = score
+			best_target = cand
+			best_point = center
+
+	if best_target == null:
+		return {}
+	return {
+		"target": best_target,
+		"point": best_point,
+	}
+
+
 func _collect_excluded_rids() -> Array[RID]:
 	var rids: Array[RID] = []
 	if not is_instance_valid(_target):
 		return rids
 	if _target is CollisionObject3D:
 		rids.append((_target as CollisionObject3D).get_rid())
-	for child in _target.get_children():
+	for child in _target.find_children("", "CollisionObject3D", true, false):
 		if child is CollisionObject3D:
-			rids.append((child as CollisionObject3D).get_rid())
+			var rid: RID = (child as CollisionObject3D).get_rid()
+			if not rids.has(rid):
+				rids.append(rid)
 	return rids

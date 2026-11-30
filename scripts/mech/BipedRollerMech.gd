@@ -28,6 +28,8 @@ func _ready() -> void:
 	super._ready()
 	leg_animator = get_node_or_null("LegSuspensionAnimator") as LegSuspensionAnimator
 	_ensure_turn_pick_setup()
+	if weathering != null and is_instance_valid(weathering):
+		weathering.refresh_materials()
 
 
 func _ensure_turn_pick_setup() -> void:

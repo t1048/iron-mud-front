@@ -2223,8 +2223,74 @@ def build_weapon_smg(out_dir: Path) -> dict:
     return scene.export_glb(out_dir / "weapon_smg.glb")
 
 
+def build_weapon_pile_bunker(out_dir: Path) -> dict:
+    """黒鉄重工: 右腕マウント型パイルバンカー（ハウジング・油圧シリンダー・撃発ドラム・可動杭 PileSpike）"""
+    scene = GltfSceneBuilder("weapon_pile_bunker")
+    m = MeshBuilder()
+
+    # Heavy forearm grip & wrist-clamp saddle at (0, 0, 0)
+    m.add_chamfer_box("ArmorFrame", (0.12, 0.22, 0.16), center=(0.0, -0.08, 0.02), bevel=0.012, rot_deg=(12.0, 0.0, 0.0))
+    m.add_chamfer_box("ArmorFrame", (0.20, 0.14, 0.34), center=(0.0, -0.02, -0.06), bevel=0.014)
+
+    # Massive industrial main housing block (z = +0.34 .. -0.82)
+    m.add_chamfer_box("ArmorMain", (0.34, 0.34, 1.16), center=(0.0, 0.08, -0.24), bevel=0.028)
+    # Upper reinforced spine rail & side armor cheek plates
+    m.add_chamfer_box("ArmorFrame", (0.24, 0.09, 0.96), center=(0.0, 0.28, -0.24), bevel=0.014)
+    for sx in (-1.0, 1.0):
+        m.add_chamfer_box("ArmorMain", (0.06, 0.26, 0.86), center=(sx * 0.19, 0.08, -0.26), bevel=0.014)
+        m.add_hex_bolts(
+            [(sx * 0.225, 0.16, 0.08), (sx * 0.225, 0.16, -0.60), (sx * 0.225, 0.00, 0.08), (sx * 0.225, 0.00, -0.60)],
+            axis="x",
+        )
+
+    # Heavy rear percussion breech drum & pyrotechnic charge chamber (+Z rear & top-right)
+    m.add_cylinder("ArmorFrame", 0.17, 0.17, 0.28, center=(0.0, 0.09, 0.40), axis="z", segments=16)
+    m.add_cylinder("ArmorMain", 0.15, 0.15, 0.24, center=(0.14, 0.26, 0.04), axis="z", segments=14)
+    m.add_cylinder("TurnPickSteel", 0.08, 0.08, 0.27, center=(0.14, 0.26, 0.04), axis="z", segments=10)
+    # Rear blowback exhaust louvers & pressure charge status lens
+    m.add_louvers((0.0, 0.09, 0.54), width=0.22, height=0.18, slat_count=4, facing="+z")
+    m.add_sensor_lens((-0.10, 0.29, 0.18), radius=0.032, depth=0.04, axis="y", forward_sign=1.0)
+
+    # Twin heavy exposed hydraulic drive cylinders flanking the housing along -Z
+    for sx in (-1.0, 1.0):
+        m.add_piston((sx * 0.23, 0.18, 0.24), (sx * 0.23, 0.18, -0.84), r_housing=0.046, r_rod=0.026)
+        m.add_piston((sx * 0.23, -0.02, 0.20), (sx * 0.23, -0.02, -0.80), r_housing=0.038, r_rod=0.022)
+
+    # Front heavy guide barrel shroud & reinforced armor impact bumper collar (z = -0.82 .. -1.08)
+    m.add_hollow_tube("ArmorFrame", 0.125, 0.072, 0.28, center=(0.0, 0.08, -0.94), axis="z", segments=14)
+    m.add_chamfer_box("TurnPickSteel", (0.32, 0.30, 0.08), center=(0.0, 0.08, -0.84), bevel=0.015)
+    # Twin front contact-anchor prongs flanking the pile exit
+    for sx in (-1.0, 1.0):
+        m.add_tapered_box(
+            "TurnPickSteel",
+            bot_x=0.06, bot_z=0.22, top_x=0.05, top_z=0.14, height=0.12,
+            center=(sx * 0.14, 0.08, -1.02),
+        )
+
+    # Corporate LogoDecal on left & right armored cheek plates
+    m.add_decal_plate((0.22, 0.08, -0.26), normal=(1.0, 0.0, 0.0), width=0.24, height=0.18)
+    m.add_decal_plate((-0.22, 0.08, -0.26), normal=(-1.0, 0.0, 0.0), width=0.24, height=0.18)
+
+    root = scene.add_node("WeaponPileBunker", mesh=m)
+
+    # Distinct movable heavy steel pile spike child node (thrusts forward along -Z)
+    spike_m = MeshBuilder()
+    # Rear ram piston flange (stays inside housing even at full ~0.85m forward stroke)
+    spike_m.add_cylinder("ArmorFrame", 0.076, 0.076, 0.08, center=(0.0, 0.0, 0.52), axis="z", segments=10)
+    # Long forged octagonal steel shaft (local z = +0.54 .. -0.66)
+    spike_m.add_cylinder("TurnPickSteel", 0.058, 0.058, 1.20, center=(0.0, 0.0, -0.06), axis="z", segments=8, smooth=False)
+    # Reinforced collar ring before spearhead
+    spike_m.add_cylinder("ArmorFrame", 0.068, 0.068, 0.07, center=(0.0, 0.0, -0.64), axis="z", segments=8, smooth=False)
+    # Hardened armor-piercing spearhead tip pointing along -Z (local z = -0.66 .. -0.98)
+    spike_m.add_cylinder("TurnPickSteel", 0.008, 0.064, 0.32, center=(0.0, 0.0, -0.82), axis="z", segments=8, smooth=False)
+    scene.add_node("PileSpike", mesh=spike_m, translation=(0.0, 0.08, -0.55), parent=root)
+
+    scene.add_node("Socket_Muzzle", translation=(0.0, 0.08, -1.55), parent=root)
+    return scene.export_glb(out_dir / "weapon_pile_bunker.glb")
+
+
 # ---------------------------------------------------------------------------
-# Entrypoint: Build All 16 Models & Run Full Structural Validation
+# Entrypoint: Build All 17 Models & Run Full Structural Validation
 # ---------------------------------------------------------------------------
 
 ALL_BUILDERS = [
@@ -2244,6 +2310,7 @@ ALL_BUILDERS = [
     build_weapon_auto_cannon,
     build_weapon_smoothbore,
     build_weapon_smg,
+    build_weapon_pile_bunker,
 ]
 
 
@@ -2262,7 +2329,7 @@ def generate_all(project_root: Optional[Path] = None) -> List[dict]:
             assert abs(min_y) <= 0.008, f"{info['file']}: leg min_y={min_y} must touch ground y=0.0!"
         reports.append(info)
 
-    assert len(reports) == 16, f"Expected 16 models, got {len(reports)}"
+    assert len(reports) == len(ALL_BUILDERS), f"Expected {len(ALL_BUILDERS)} models, got {len(reports)}"
     return reports
 
 

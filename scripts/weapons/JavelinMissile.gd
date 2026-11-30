@@ -302,7 +302,7 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 	# Direct hit damage (skip if we only hit a flare/smoke decoy)
 	if direct_target != null and is_instance_valid(direct_target) and not direct_target.is_in_group("flare_decoy") and not direct_target.is_in_group("disruptor_smoke"):
 		if not _is_same_team(direct_target):
-			if _apply_damage_to_node(direct_target, direct_damage, true):
+			if _apply_damage_to_node(direct_target, direct_damage, true, hit_pos):
 				affected.append(direct_target)
 
 	# Splash damage in radius
@@ -325,7 +325,7 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 				var dist: float = hit_pos.distance_to(c_pos)
 				if dist <= splash_radius:
 					var falloff: float = clampf(1.0 - (dist / splash_radius) * 0.7, 0.25, 1.0)
-					if _apply_damage_to_node(cand, splash_damage * falloff, false):
+					if _apply_damage_to_node(cand, splash_damage * falloff, false, hit_pos):
 						affected.append(cand)
 
 	_spawn_explosion_vfx(hit_pos)
@@ -334,7 +334,7 @@ func _detonate(hit_pos: Vector3, direct_target: Node) -> void:
 	queue_free()
 
 
-func _apply_damage_to_node(node: Node, amount: float, is_direct: bool) -> bool:
+func _apply_damage_to_node(node: Node, amount: float, is_direct: bool, hit_pos: Vector3 = Vector3.ZERO) -> bool:
 	if node == null or not is_instance_valid(node) or amount <= 0.0:
 		return false
 
@@ -357,6 +357,8 @@ func _apply_damage_to_node(node: Node, amount: float, is_direct: bool) -> bool:
 		node.call("apply_part_damage", PartDamageComponent.PART_TORSO, amount)
 		if is_direct:
 			node.call("apply_part_damage", PartDamageComponent.PART_ARMS, amount * 0.25)
+		if node.has_method("record_combat_impact"):
+			node.call("record_combat_impact", PartDamageComponent.PART_TORSO, amount, hit_pos)
 		return true
 
 	if node.has_method("take_damage"):

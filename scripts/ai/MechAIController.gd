@@ -30,6 +30,9 @@ const RECON_ENGAGE_ENEMY_RANGE: float = 38.0
 @export var heavy_preferred_max_range: float = 60.0
 @export var heavy_anchor_min_range: float = 14.0
 @export var assault_engage_distance: float = 16.0
+@export var pile_bunker_dash_range: float = 11.0
+@export var pile_bunker_aim_tolerance_deg: float = 22.0
+@export var pile_bunker_chase_range: float = 36.0
 @export var support_repair_distance: float = 5.5
 @export var support_follow_distance: float = 10.0
 @export var support_low_ammo_ratio: float = 0.35
@@ -79,6 +82,7 @@ var _unstuck_timer: float = 0.0
 var _unstuck_dir: Vector3 = Vector3.ZERO
 var _unstuck_side: float = 1.0
 var _blocking_barricade: Node3D = null
+var _pile_bunker_prev_fire: bool = false
 
 
 func _physics_process(delta: float) -> void:
@@ -114,6 +118,7 @@ func bind_mech(mech: MechBase, role_id: String = "", callsign: String = "") -> v
 	_unstuck_timer = 0.0
 	_unstuck_dir = Vector3.ZERO
 	_blocking_barricade = null
+	_pile_bunker_prev_fire = false
 
 
 func get_bound_mech() -> MechBase:
@@ -160,6 +165,7 @@ func step_ai(delta: float, blackboard: AIBlackboard, apply_to_mech: bool = true)
 		_combat_target = null
 		_repair_target = null
 		_stance_active = false
+		_pile_bunker_prev_fire = false
 		_last_input_state = input_state
 		if apply_to_mech and dt > 0.0:
 			_mech.apply_input(input_state, dt)
@@ -472,6 +478,13 @@ func _evaluate_radio_order(order: Dictionary, bb: AIBlackboard) -> void:
 func _evaluate_assault_role(bb: AIBlackboard) -> void:
 	_combat_target = _find_best_combat_target(bb, engage_range, false)
 
+	if _has_pile_bunker() and _combat_target != null:
+		var dist_to_enemy: float = _get_node_pos(_mech).distance_to(_get_node_pos(_combat_target))
+		if dist_to_enemy <= pile_bunker_chase_range:
+			_current_goal = "ENGAGE_ENEMY"
+			_set_move_target(_get_node_pos(_combat_target), bb)
+			return
+
 	var total_plants: int = bb.get_total_plant_count()
 	var friendly_plants: int = bb.get_friendly_plant_count()
 	var has_all_plants: bool = total_plants > 0 and friendly_plants >= total_plants
@@ -585,6 +598,25 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	var my_pos: Vector3 = _get_node_pos(_mech)
 	var actively_repairing: bool = false
 
+	# While executing a Pile Bunker dash/grab/strike or being grabbed, avoid conflicting movement/aim spam.
+	if _is_pile_bunker_busy() or _is_grabbed_by_pile_bunker():
+		var hold_yaw: float = _mech.global_rotation.y if _mech.is_inside_tree() else _mech.rotation.y
+		if _mech.upper_body != null:
+			hold_yaw = wrapf(hold_yaw + _mech.upper_body.rotation.y, -PI, PI)
+		input_state.aim_yaw = hold_yaw
+		input_state.aim_pitch = 0.0
+		input_state.has_aim_point = false
+		input_state.fire_pressed = false
+		input_state.reload_pressed = false
+		input_state.anchor_pressed = false
+		input_state.move_dir = Vector2.ZERO
+		_stuck_timer = 0.0
+		_stuck_anchor_pos = my_pos
+		_pile_bunker_prev_fire = false
+		return
+
+	var using_pile_bunker: bool = _has_pile_bunker()
+
 	# Support equipment execution (repair torch, smoke launcher, ammo pack)
 	if _role_id == ROLE_SUPPORT:
 		actively_repairing = _execute_support_actions(dt, bb, my_pos)
@@ -595,7 +627,7 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		var target_pos: Vector3 = _get_node_pos(_combat_target)
 		var max_fire_range: float = maxf(engage_range, heavy_preferred_max_range) if _role_id == ROLE_HEAVY else engage_range
 		var dist_to_target: float = my_pos.distance_to(target_pos)
-		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb, _combat_target) and _has_line_of_sight(my_pos, _combat_target):
+		if dist_to_target <= max_fire_range and not is_target_obscured(my_pos, target_pos, bb, _combat_target) and _has_line_of_sight(my_pos, _combat_target, bb):
 			valid_combat_target = _combat_target
 
 	# Clear invalid or destroyed blocking barricade reference
@@ -607,7 +639,19 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	var desired_world_move: Vector3 = Vector3.ZERO
 	var should_anchor: bool = false
 
-	if _role_id == ROLE_HEAVY and valid_combat_target != null:
+	if using_pile_bunker and valid_combat_target != null and not actively_repairing:
+		var pb_target_pos: Vector3 = _get_node_pos(valid_combat_target)
+		var pb_to_target: Vector3 = pb_target_pos - my_pos
+		pb_to_target.y = 0.0
+		var pb_dist: float = pb_to_target.length()
+		if pb_dist > 1.8:
+			if pb_dist > 14.0:
+				desired_world_move = _compute_nav_direction(my_pos, pb_target_pos)
+			else:
+				desired_world_move = pb_to_target / pb_dist
+			if desired_world_move.length_squared() > 0.001:
+				desired_world_move = _apply_obstacle_avoidance(my_pos, desired_world_move)
+	elif _role_id == ROLE_HEAVY and valid_combat_target != null:
 		var target_pos: Vector3 = _get_node_pos(valid_combat_target)
 		var to_target: Vector3 = target_pos - my_pos
 		to_target.y = 0.0
@@ -624,7 +668,8 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		elif high_threat:
 			should_anchor = true
 	elif _has_target_position:
-		var stop_dist: float = _get_goal_stop_distance()
+		var has_core_los: bool = (valid_combat_target != null and valid_combat_target == bb.enemy_core)
+		var stop_dist: float = _get_goal_stop_distance(has_core_los)
 		var horiz_to_dest: Vector3 = _target_position - my_pos
 		horiz_to_dest.y = 0.0
 		if horiz_to_dest.length() > stop_dist:
@@ -643,8 +688,11 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	var aim_yaw: float = _mech.global_rotation.y if _mech.is_inside_tree() else _mech.rotation.y
 	if _mech.upper_body != null:
 		aim_yaw = wrapf(aim_yaw + _mech.upper_body.rotation.y, -PI, PI)
+	var current_facing_yaw: float = aim_yaw
 
 	_firing_at_muzzle_flash_in_smoke = false
+	var min_pitch_rad: float = deg_to_rad(_mech.weapon_pitch_min_deg)
+	var max_pitch_rad: float = deg_to_rad(_mech.weapon_pitch_max_deg)
 	if valid_combat_target != null and not actively_repairing:
 		var aim_point: Vector3 = _get_aim_point_for_target(valid_combat_target, bb)
 		var muzzle_origin: Vector3 = _get_muzzle_origin()
@@ -655,10 +703,21 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		var horiz_dist: float = Vector2(to_aim.x, to_aim.z).length()
 		aim_yaw = atan2(-to_aim.x, -to_aim.z)
 		input_state.aim_yaw = aim_yaw
-		input_state.aim_pitch = clampf(atan2(to_aim.y, maxf(horiz_dist, 0.001)), -0.52, 0.70)
+		input_state.aim_pitch = clampf(atan2(to_aim.y, maxf(horiz_dist, 0.001)), min_pitch_rad, max_pitch_rad)
 		input_state.aim_world_point = jittered_point
 		input_state.has_aim_point = true
-		input_state.fire_pressed = true
+		if using_pile_bunker:
+			var t_pos_pb: Vector3 = _get_node_pos(valid_combat_target)
+			var dist_horiz_pb: float = Vector2(t_pos_pb.x - my_pos.x, t_pos_pb.z - my_pos.z).length()
+			var yaw_err_pb: float = absf(wrapf(aim_yaw - current_facing_yaw, -PI, PI))
+			input_state.fire_pressed = (
+				dist_horiz_pb <= pile_bunker_dash_range
+				and yaw_err_pb <= deg_to_rad(pile_bunker_aim_tolerance_deg)
+				and _is_pile_bunker_ready()
+				and not _pile_bunker_prev_fire
+			)
+		else:
+			input_state.fire_pressed = true
 	elif _blocking_barricade != null and is_instance_valid(_blocking_barricade) and not actively_repairing:
 		var bar_point: Vector3 = _get_node_pos(_blocking_barricade) + Vector3(0.0, 0.6, 0.0)
 		var muzzle_origin: Vector3 = _get_muzzle_origin()
@@ -666,10 +725,21 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 		var horiz_dist: float = Vector2(to_bar.x, to_bar.z).length()
 		aim_yaw = atan2(-to_bar.x, -to_bar.z)
 		input_state.aim_yaw = aim_yaw
-		input_state.aim_pitch = clampf(atan2(to_bar.y, maxf(horiz_dist, 0.001)), -0.52, 0.70)
+		input_state.aim_pitch = clampf(atan2(to_bar.y, maxf(horiz_dist, 0.001)), min_pitch_rad, max_pitch_rad)
 		input_state.aim_world_point = bar_point
 		input_state.has_aim_point = true
-		input_state.fire_pressed = true
+		if using_pile_bunker:
+			var b_pos_pb: Vector3 = _get_node_pos(_blocking_barricade)
+			var dist_horiz_bar: float = Vector2(b_pos_pb.x - my_pos.x, b_pos_pb.z - my_pos.z).length()
+			var yaw_err_bar: float = absf(wrapf(aim_yaw - current_facing_yaw, -PI, PI))
+			input_state.fire_pressed = (
+				dist_horiz_bar <= pile_bunker_dash_range
+				and yaw_err_bar <= deg_to_rad(pile_bunker_aim_tolerance_deg)
+				and _is_pile_bunker_ready()
+				and not _pile_bunker_prev_fire
+			)
+		else:
+			input_state.fire_pressed = true
 	elif actively_repairing and _repair_target != null and is_instance_valid(_repair_target):
 		var ally_pos: Vector3 = _get_node_pos(_repair_target) + Vector3(0.0, 1.2, 0.0)
 		var to_ally: Vector3 = ally_pos - _get_muzzle_origin()
@@ -708,16 +778,20 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 
 	# Reload management
 	var w_status: Dictionary = _mech.get_weapon_status()
-	var ammo_in_mag: int = int(w_status.get("ammo_in_mag", 0))
-	var mag_size: int = int(w_status.get("mag_size", 0))
-	var reserve_ammo: int = int(w_status.get("reserve_ammo", 0))
-	var is_reloading: bool = bool(w_status.get("is_reloading", false))
-	if not is_reloading and reserve_ammo > 0:
-		if ammo_in_mag <= 0:
-			input_state.reload_pressed = true
-			input_state.fire_pressed = false
-		elif not input_state.fire_pressed and mag_size > 0 and float(ammo_in_mag) / float(mag_size) < 0.3:
-			input_state.reload_pressed = true
+	var is_melee_weapon: bool = using_pile_bunker or bool(w_status.get("is_melee", false))
+	if not is_melee_weapon:
+		var ammo_in_mag: int = int(w_status.get("ammo_in_mag", 0))
+		var mag_size: int = int(w_status.get("mag_size", 0))
+		var reserve_ammo: int = int(w_status.get("reserve_ammo", 0))
+		var is_reloading: bool = bool(w_status.get("is_reloading", false))
+		if not is_reloading and reserve_ammo > 0:
+			if ammo_in_mag <= 0:
+				input_state.reload_pressed = true
+				input_state.fire_pressed = false
+			elif not input_state.fire_pressed and mag_size > 0 and float(ammo_in_mag) / float(mag_size) < 0.3:
+				input_state.reload_pressed = true
+
+	_pile_bunker_prev_fire = input_state.fire_pressed if using_pile_bunker else false
 
 	# Countermeasure chaff smoke & unified Q-gadget usage
 	_apply_gadget_and_countermeasure_inputs(input_state, valid_combat_target, bb)
@@ -935,7 +1009,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 			continue
 		if is_target_obscured(my_pos, enemy_pos, bb, enemy_3d):
 			continue
-		if not _has_line_of_sight(my_pos, enemy_3d):
+		if not _has_line_of_sight(my_pos, enemy_3d, bb):
 			continue
 
 		var score: float = 100.0 - dist
@@ -970,7 +1044,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 			continue
 		if is_target_obscured(my_pos, t_pos, bb, turret_3d):
 			continue
-		if not _has_line_of_sight(my_pos, turret_3d):
+		if not _has_line_of_sight(my_pos, turret_3d, bb):
 			continue
 		var t_score: float = 95.0 - t_dist + (40.0 if prefer_high_threat else 5.0)
 		if t_score > best_score:
@@ -981,7 +1055,7 @@ func _find_best_combat_target(bb: AIBlackboard, max_range: float, prefer_high_th
 		var core_3d: Node3D = bb.enemy_core as Node3D
 		var core_pos: Vector3 = _get_node_pos(core_3d)
 		var core_dist: float = my_pos.distance_to(core_pos)
-		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb, core_3d) and _has_line_of_sight(my_pos, core_3d):
+		if core_dist <= max_range and not is_target_obscured(my_pos, core_pos, bb, core_3d) and _has_line_of_sight(my_pos, core_3d, bb):
 			var core_score: float = 90.0 - core_dist + (30.0 if prefer_high_threat else 0.0)
 			if best_target == null or core_score > best_score:
 				best_target = core_3d
@@ -1206,8 +1280,10 @@ func _compute_nav_direction(my_pos: Vector3, fallback_dest: Vector3) -> Vector3:
 		if _path_index < _path.size() - 1:
 			var next_wp: Vector3 = _path[_path_index + 1]
 			var next_horiz_dist: float = Vector2(next_wp.x - my_pos.x, next_wp.z - my_pos.z).length()
-			# Skip past an already-overshot waypoint when the next waypoint is closer and on the same elevation.
-			if absf(next_wp.y - wp.y) < 1.0 and next_horiz_dist + 1.5 < horiz_dist:
+			var seg_len: float = Vector2(next_wp.x - wp.x, next_wp.z - wp.z).length()
+			# Skip past an already-overshot waypoint when the next waypoint is closer, on the same elevation,
+			# and within the segment span (prevents cutting corners through fortress walls).
+			if absf(next_wp.y - wp.y) < 1.0 and next_horiz_dist < seg_len and next_horiz_dist + 1.5 < horiz_dist:
 				_path_index += 1
 				continue
 		waypoint = wp
@@ -1323,7 +1399,7 @@ func _is_barricade_intact(node: Node) -> bool:
 	return true
 
 
-func _has_line_of_sight(from_pos: Vector3, target: Node3D) -> bool:
+func _has_line_of_sight(from_pos: Vector3, target: Node3D, bb: AIBlackboard = null) -> bool:
 	if _mech == null or not _mech.is_inside_tree() or target == null or not is_instance_valid(target):
 		return true
 	var world_3d: World3D = _mech.get_world_3d()
@@ -1332,8 +1408,10 @@ func _has_line_of_sight(from_pos: Vector3, target: Node3D) -> bool:
 	var space_state: PhysicsDirectSpaceState3D = world_3d.direct_space_state
 	if space_state == null:
 		return true
+	var resolved_bb: AIBlackboard = bb if bb != null else _blackboard
 	var start: Vector3 = from_pos + Vector3(0.0, 1.6, 0.0)
-	var end: Vector3 = _get_node_pos(target) + Vector3(0.0, 1.5, 0.0)
+	var target_y_offset: float = 2.75 if _is_base_core(target, resolved_bb) else 1.5
+	var end: Vector3 = _get_node_pos(target) + Vector3(0.0, target_y_offset, 0.0)
 	if start.distance_squared_to(end) < 0.25:
 		return true
 	var query := PhysicsRayQueryParameters3D.create(start, end, 1, [_mech.get_rid()])
@@ -1367,7 +1445,7 @@ func _get_obstacle_avoider() -> RefCounted:
 	return _obstacle_avoider
 
 
-func _get_goal_stop_distance() -> float:
+func _get_goal_stop_distance(has_core_los: bool = false) -> float:
 	match _current_goal:
 		"REPAIR_ALLY", "ORDER_REPAIR":
 			return support_repair_distance
@@ -1383,6 +1461,8 @@ func _get_goal_stop_distance() -> float:
 			return 6.0
 		"RETREAT_REPAIR":
 			return 3.0
+		"PUSH_CORE", "SIEGE_CORE":
+			return 7.0 if has_core_los else 3.5
 		_:
 			return 4.0
 
@@ -1421,10 +1501,20 @@ func _apply_aim_inaccuracy(origin: Vector3, target_point: Vector3, extra_inaccur
 	return target_point + right * lateral + up * vertical
 
 
+func _is_base_core(target: Node3D, bb: AIBlackboard = null) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	if target is BaseCore or target.is_in_group("base_cores"):
+		return true
+	if bb != null and (target == bb.enemy_core or target == bb.friendly_core):
+		return true
+	return false
+
+
 func _get_aim_point_for_target(target: Node3D, bb: AIBlackboard) -> Vector3:
 	var base_pos: Vector3 = _get_node_pos(target)
-	if bb != null and target == bb.enemy_core:
-		return base_pos + Vector3(0.0, 2.0, 0.0)
+	if _is_base_core(target, bb):
+		return base_pos + Vector3(0.0, 2.75, 0.0)
 	return base_pos + Vector3(0.0, 1.4, 0.0)
 
 
@@ -1499,6 +1589,8 @@ func _is_mech_low_ammo(mech_node: Node) -> bool:
 	if not mech_node.has_method("get_weapon_status"):
 		return false
 	var status: Dictionary = mech_node.call("get_weapon_status")
+	if bool(status.get("is_melee", false)) or str(status.get("weapon_id", "")) == "pile_bunker":
+		return false
 	if bool(status.get("out_of_ammo", false)):
 		return true
 	var mag_size: int = int(status.get("mag_size", 0))
@@ -1607,3 +1699,43 @@ func _dict_vec3(d: Dictionary, key: String, fallback: Vector3) -> Vector3:
 		if v is Vector3:
 			return v as Vector3
 	return fallback
+
+
+func _has_pile_bunker() -> bool:
+	if _mech == null or not is_instance_valid(_mech):
+		return false
+	if _mech.has_method("has_pile_bunker") and bool(_mech.call("has_pile_bunker")):
+		return true
+	if _mech.has_method("get_weapon_status"):
+		var status: Dictionary = _mech.call("get_weapon_status")
+		if str(status.get("weapon_id", "")) == "pile_bunker":
+			return true
+	return false
+
+
+func _is_pile_bunker_busy() -> bool:
+	if _mech == null or not is_instance_valid(_mech):
+		return false
+	if _mech.has_method("is_pile_bunker_busy"):
+		return bool(_mech.call("is_pile_bunker_busy"))
+	return false
+
+
+func _is_grabbed_by_pile_bunker() -> bool:
+	if _mech == null or not is_instance_valid(_mech):
+		return false
+	if _mech.has_method("is_grabbed_by_pile_bunker"):
+		return bool(_mech.call("is_grabbed_by_pile_bunker"))
+	return false
+
+
+func _is_pile_bunker_ready() -> bool:
+	if _mech == null or not is_instance_valid(_mech):
+		return false
+	if _is_pile_bunker_busy() or _is_grabbed_by_pile_bunker():
+		return false
+	if _mech.has_method("get_weapon_status"):
+		var status: Dictionary = _mech.call("get_weapon_status")
+		if float(status.get("cooldown_remaining", 0.0)) > 0.001:
+			return false
+	return true

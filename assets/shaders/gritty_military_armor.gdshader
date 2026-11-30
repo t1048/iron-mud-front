@@ -23,6 +23,15 @@ uniform vec4 grime_color : source_color = vec4(0.11, 0.10, 0.09, 1.0);
 uniform float grime_strength : hint_range(0.0, 1.0) = 0.32;
 uniform float grime_scale : hint_range(0.5, 20.0) = 3.2;
 
+uniform float mech_ground_y = 0.0;
+uniform mat4 body_inv_transform = mat4(1.0);
+
+uniform vec4 soot_color : source_color = vec4(0.035, 0.035, 0.04, 1.0);
+uniform float soot_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float soot_scale : hint_range(0.5, 20.0) = 5.5;
+uniform int scorch_count = 0;
+uniform vec4 scorch_points[8];
+
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.78;
 uniform float base_metallic : hint_range(0.0, 1.0) = 0.35;
 
@@ -80,24 +89,57 @@ void vertex() {
 
 void fragment() {
 	vec3 sample_pos = v_local_pos;
+	vec3 body_pos = (body_inv_transform * vec4(v_world_pos, 1.0)).xyz;
 
 	// Subtle procedural value-noise grime across armor plates.
 	float grime_noise = fbm3(sample_pos * grime_scale);
 	float grime_mask = clamp(grime_noise * grime_strength, 0.0, 0.85);
 
 	// Procedural rust patches biased toward weathered upward/angled faces.
-	float rust_noise = fbm3(sample_pos * rust_scale + vec3(4.2, 1.9, 8.7));
-	float upward_bias = clamp(v_world_normal.y * 0.25 + 0.75, 0.4, 1.0);
-	float rust_threshold = 1.0 - clamp(rust_amount, 0.0, 1.0);
-	float rust_mask = smoothstep(rust_threshold - 0.14, rust_threshold + 0.12, rust_noise * upward_bias);
-	rust_mask *= step(0.001, rust_amount);
+	// Threshold stays high so even at maximum weathering, rust forms scattered patches rather than coating the whole armor.
+	float rust_detail = fbm3(sample_pos * (rust_scale * 1.55) + vec3(4.2, 1.9, 8.7));
+	float rust_spots = value_noise3(sample_pos * (rust_scale * 3.1) + vec3(11.3, 2.7, 6.1));
+	float rust_field = rust_detail * 0.72 + rust_spots * 0.28;
+	float upward_bias = clamp(v_world_normal.y * 0.20 + 0.80, 0.55, 1.0);
+	float clamped_rust = clamp(rust_amount, 0.0, 1.0);
+	float rust_threshold = mix(0.84, 0.56, clamped_rust);
+	float rust_patch = smoothstep(rust_threshold - 0.07, rust_threshold + 0.09, rust_field * upward_bias);
+	float rust_mask = clamp(rust_patch * mix(0.35, 0.78, clamped_rust), 0.0, 0.78);
+	rust_mask *= step(0.001, clamped_rust);
 
-	// Bottom mud-splatter height with noisy splash edge.
-	float mud_noise = fbm3(v_world_pos * 2.4 + vec3(2.1, 0.0, 6.4));
-	float height_with_splatter = v_world_pos.y + (mud_noise - 0.5) * mud_blend * 1.15;
-	float mud_height_mask = 1.0 - smoothstep(mud_height - mud_blend, mud_height + mud_blend * 0.35, height_with_splatter);
-	float mud_speckle = smoothstep(0.28, 0.72, value_noise3(v_world_pos * 9.5));
-	float mud_mask = clamp(mud_height_mask * mix(0.65, 1.0, mud_speckle) * mud_amount, 0.0, 1.0);
+	// Bottom mud-splatter height relative to mech ground level with body-locked splatter noise.
+	float rel_y = v_world_pos.y - mech_ground_y;
+	float mud_noise = fbm3(body_pos * 2.8 + vec3(2.1, 0.0, 6.4));
+	float effective_blend = min(mud_blend, 0.35);
+	float height_with_splatter = rel_y + (mud_noise - 0.5) * effective_blend * 1.1;
+	float mud_height_mask = 1.0 - smoothstep(mud_height - effective_blend, mud_height + effective_blend * 0.30, height_with_splatter);
+	float mud_speckle = smoothstep(0.32, 0.78, value_noise3(body_pos * 10.5));
+	float clamped_mud = clamp(mud_amount, 0.0, 1.0);
+	float mud_mask = clamp(mud_height_mask * mix(0.30, 0.95, mud_speckle) * clamped_mud * 0.82, 0.0, 0.76);
+	mud_mask *= step(0.001, clamped_mud);
+
+	// Gunpowder residue / black carbon soot across armor & weapon surfaces (kept localized, never solid black).
+	float soot_noise = fbm3(sample_pos * soot_scale + vec3(9.4, 3.1, 2.6));
+	float soot_grain = value_noise3(sample_pos * (soot_scale * 2.8) + vec3(1.7, 5.2, 3.9));
+	float soot_field = soot_noise * 0.72 + soot_grain * 0.28;
+	float clamped_soot = clamp(soot_amount, 0.0, 1.0);
+	float soot_threshold = mix(0.84, 0.54, clamped_soot);
+	float soot_patch = smoothstep(soot_threshold - 0.10, soot_threshold + 0.12, soot_field);
+	float soot_mask = clamp(soot_patch * mix(0.30, 0.72, clamped_soot) * step(0.001, clamped_soot), 0.0, 0.72);
+
+	// Localized bullet/explosion scorch carbon marks locked to body space.
+	float scorch_mask = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (i < scorch_count) {
+			vec4 sp = scorch_points[i];
+			float radius = max(sp.w, 0.04);
+			float dist = length(body_pos - sp.xyz);
+			float jagged = (fbm3(body_pos * 9.5 + vec3(float(i) * 3.7, float(i) * 1.9, 2.3)) - 0.5) * radius * 0.55;
+			float spot = 1.0 - smoothstep(radius * 0.18, radius, dist + jagged);
+			scorch_mask = max(scorch_mask, spot);
+		}
+	}
+	float carbon_mask = clamp(max(soot_mask, scorch_mask * 0.85), 0.0, 0.85);
 
 	// Compose military albedo (texture-driven when bound, flat base_albedo fallback otherwise).
 	vec3 col = base_albedo.rgb;
@@ -109,16 +151,18 @@ void fragment() {
 		col = mix(col, team_accent_color.rgb, clamp(team_accent_strength, 0.0, 0.45));
 	}
 	col = mix(col, grime_color.rgb, grime_mask);
-	col = mix(col, rust_color.rgb, rust_mask);
+	vec3 rust_shaded = mix(rust_color.rgb * 0.72, rust_color.rgb, smoothstep(0.25, 0.85, rust_detail));
+	col = mix(col, rust_shaded, rust_mask);
 	col = mix(col, mud_color.rgb, mud_mask);
+	col = mix(col, soot_color.rgb, carbon_mask);
 
-	// Matte military finish: rust and mud dull specular and kill metallic sheen.
-	float weathering = clamp(max(rust_mask, mud_mask), 0.0, 1.0);
-	float final_roughness = mix(base_roughness, 0.96, clamp(weathering + grime_mask * 0.35, 0.0, 1.0));
-	float final_metallic = mix(base_metallic, 0.04, weathering);
+	// Matte military finish: rust, mud, and burnt carbon soot dull specular and kill metallic sheen.
+	float weathering = clamp(max(max(rust_mask, mud_mask), carbon_mask), 0.0, 1.0);
+	float final_roughness = mix(base_roughness, 0.97, clamp(weathering + grime_mask * 0.35, 0.0, 1.0));
+	float final_metallic = mix(base_metallic, 0.03, weathering);
 
 	ALBEDO = col;
 	ROUGHNESS = clamp(final_roughness, 0.05, 1.0);
 	METALLIC = clamp(final_metallic, 0.0, 1.0);
-	SPECULAR = mix(0.32, 0.12, weathering);
+	SPECULAR = mix(0.32, 0.10, weathering);
 }

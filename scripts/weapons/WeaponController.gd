@@ -57,6 +57,10 @@ func set_muzzle(node: Node3D) -> void:
 	_muzzle_node = node
 
 
+func get_muzzle_node() -> Node3D:
+	return _resolve_muzzle()
+
+
 func set_owner_body(body: Node) -> void:
 	_owner_body = body
 
@@ -91,6 +95,8 @@ func apply_weapon_data(data: WeaponData) -> void:
 
 
 func resupply_ammo(ratio: float = 1.0) -> bool:
+	if weapon_id == "pile_bunker":
+		return false
 	if ratio <= 0.0:
 		return false
 	var cap: int = maxi(max_reserve_ammo, mag_size * 4)
@@ -125,6 +131,8 @@ func get_effective_reload_time() -> float:
 
 
 func start_reload() -> bool:
+	if weapon_id == "pile_bunker":
+		return false
 	if is_reloading:
 		return false
 	if ammo_in_mag >= mag_size:
@@ -151,6 +159,22 @@ func update_weapon(
 	_last_anchored = is_anchored
 	_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
 
+	if weapon_id == "pile_bunker":
+		if fire_pressed:
+			var pb: Node = _get_owner_pile_bunker()
+			if pb != null and pb.has_method("try_trigger"):
+				var use_yaw: bool = false
+				var aim_yaw: float = 0.0
+				if has_aim_target and _owner_body is Node3D:
+					var owner_3d: Node3D = _owner_body as Node3D
+					var owner_pos: Vector3 = owner_3d.global_position if owner_3d.is_inside_tree() else owner_3d.position
+					var to_aim: Vector3 = aim_target - owner_pos
+					if Vector2(to_aim.x, to_aim.z).length_squared() > 0.25:
+						aim_yaw = atan2(-to_aim.x, -to_aim.z)
+						use_yaw = true
+				pb.call("try_trigger", aim_yaw, use_yaw)
+		return
+
 	if is_reloading:
 		var effective_reload: float = get_effective_reload_time()
 		_reload_elapsed += delta
@@ -174,6 +198,19 @@ func update_weapon(
 
 
 func get_status() -> Dictionary:
+	var is_melee: bool = (weapon_id == "pile_bunker")
+	var cd_rem: float = 0.0
+	var cd_max: float = 0.0
+	var pile_state: String = ""
+	if is_melee:
+		var pb: Node = _get_owner_pile_bunker()
+		if pb != null:
+			if pb.has_method("get_cooldown_remaining"):
+				cd_rem = float(pb.call("get_cooldown_remaining"))
+			if pb.has_method("get_cooldown_max"):
+				cd_max = float(pb.call("get_cooldown_max"))
+			if pb.has_method("get_state"):
+				pile_state = str(pb.call("get_state"))
 	return {
 		"weapon_id": weapon_id,
 		"weapon_name": weapon_name,
@@ -184,9 +221,21 @@ func get_status() -> Dictionary:
 		"is_reloading": is_reloading,
 		"reload_progress": reload_progress,
 		"effective_reload_time": get_effective_reload_time(),
-		"out_of_ammo": (ammo_in_mag <= 0 and reserve_ammo <= 0),
+		"out_of_ammo": false if is_melee else (ammo_in_mag <= 0 and reserve_ammo <= 0),
 		"spread_deg": get_current_spread_deg(_last_anchored),
+		"is_melee": is_melee,
+		"cooldown_remaining": cd_rem,
+		"cooldown_max": cd_max,
+		"pile_state": pile_state,
 	}
+
+
+func _get_owner_pile_bunker() -> Node:
+	if _owner_body == null or not is_instance_valid(_owner_body):
+		return null
+	if _owner_body.has_method("get_pile_bunker_component"):
+		return _owner_body.call("get_pile_bunker_component") as Node
+	return _owner_body.get_node_or_null("PileBunkerComponent")
 
 
 func _finish_reload() -> void:

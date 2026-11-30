@@ -4,10 +4,10 @@ extends Node3D
 const MAP_MIN_XZ := Vector2(-45.0, -110.0)
 const MAP_MAX_XZ := Vector2(45.0, 110.0)
 
-const FALLBACK_FRIENDLY_SPAWN := Vector3(0.0, 1.5, 86.0)
-const FALLBACK_ENEMY_SPAWN := Vector3(0.0, 1.5, -86.0)
-const FALLBACK_FRIENDLY_CORE := Vector3(0.0, 0.0, 98.0)
-const FALLBACK_ENEMY_CORE := Vector3(0.0, 0.0, -98.0)
+const FALLBACK_FRIENDLY_SPAWN := Vector3(0.0, 1.5, 81.0)
+const FALLBACK_ENEMY_SPAWN := Vector3(0.0, 1.5, -81.0)
+const FALLBACK_FRIENDLY_CORE := Vector3(0.0, 4.6, 98.0)
+const FALLBACK_ENEMY_CORE := Vector3(0.0, 4.6, -98.0)
 const FALLBACK_PLANT_A := Vector3(-6.0, 0.0, 44.0)
 const FALLBACK_PLANT_B := Vector3(0.0, 0.0, 0.0)
 const FALLBACK_PLANT_C := Vector3(6.0, 0.0, -44.0)
@@ -678,6 +678,80 @@ func _build_base_fortifications(parent: Node3D) -> void:
 			light.omni_range = 24.0
 			tower.add_child(light)
 
+	# Cylindrical Core Fortresses & Elevated Pedestals details
+	for fort_name in ["FriendlyCoreFortress", "EnemyCoreFortress"]:
+		var fort := get_node_or_null("Bases/" + fort_name) as Node3D
+		if fort == null:
+			continue
+		var fholder := Node3D.new()
+		fholder.name = fort_name + "_Details"
+		fholder.transform = _node_map_transform(fort)
+		parent.add_child(fholder)
+
+		# Exterior steel reinforcing ribs on solid wall segments (skip gate segments 0, 7, 8, 15)
+		for k in range(16):
+			if k == 0 or k == 7 or k == 8 or k == 15:
+				continue
+			var deg: float = 11.25 + float(k) * 22.5
+			var rad: float = deg_to_rad(deg)
+			var rx: float = 11.55 * cos(rad)
+			var rz: float = 11.55 * sin(rad)
+			_add_box(
+				fholder,
+				"ExtRib_%02d" % k,
+				Vector3(rx, 6.0, rz),
+				Vector3(0.45, 11.6, 0.55),
+				"steel_dark",
+				Vector3(0.0, -deg, 0.0)
+			)
+
+		# Hazard stripe warning lintel trims above West (-X) and East (+X) entry gates
+		for gx in [-1.0, 1.0]:
+			_add_box(
+				fholder,
+				"GateHazardTrim_%d" % int(gx),
+				Vector3(gx * 11.15, 4.82, 0.0),
+				Vector3(0.32, 0.44, 7.2),
+				"hazard"
+			)
+
+		# Interior overhead industrial lamp housings (matching InteriorLightW/E/N/S)
+		var lamp_offsets: Array[Vector3] = [
+			Vector3(-6.5, 11.35, 0.0),
+			Vector3(6.5, 11.35, 0.0),
+			Vector3(0.0, 11.35, -6.5),
+			Vector3(0.0, 11.35, 6.5),
+		]
+		for l_i in range(lamp_offsets.size()):
+			var lpos: Vector3 = lamp_offsets[l_i]
+			_add_box(fholder, "InteriorLampHousing_%d" % l_i, lpos, Vector3(1.6, 0.24, 0.8), "steel_dark")
+			_add_box(fholder, "InteriorLampGlow_%d" % l_i, lpos + Vector3(0.0, -0.15, 0.0), Vector3(1.35, 0.10, 0.62), "lamp_warm")
+
+		# Rooftop aircraft warning beacon on the dome crown
+		_add_cyl(fholder, "DomeBeaconBase", Vector3(0.0, 14.3, 0.0), 0.55, 0.72, 0.45, "steel_dark", 8)
+		_add_cyl(fholder, "DomeBeaconLight", Vector3(0.0, 14.7, 0.0), 0.32, 0.36, 0.42, "beacon_red", 8)
+
+	for ped_name in ["FriendlyCorePedestal", "EnemyCorePedestal"]:
+		var ped := get_node_or_null("Bases/" + ped_name) as StaticBody3D
+		if ped == null:
+			continue
+		var pholder := Node3D.new()
+		pholder.name = ped_name + "_Details"
+		pholder.transform = _node_map_transform(ped)
+		parent.add_child(pholder)
+
+		# Hazard trim band around top slab + 4 corner steel struts
+		_add_box(pholder, "PedestalHazardBand", Vector3(0.0, 4.4, 0.0), Vector3(6.72, 0.24, 6.72), "hazard")
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_add_box(
+					pholder,
+					"PedestalStrut_%d_%d" % [int(sx), int(sz)],
+					Vector3(sx * 2.35, 2.1, sz * 2.35),
+					Vector3(0.45, 4.2, 0.45),
+					"steel"
+				)
+
 
 func _build_container_details(parent: Node3D) -> void:
 	var container_paths: Array[String] = [
@@ -687,10 +761,6 @@ func _build_container_details(parent: Node3D) -> void:
 		"CenterLane/ContainerSE",
 		"CenterLane/ContainerFarNorth",
 		"CenterLane/ContainerFarSouth",
-		"Bases/FriendlyCoreBunkerLeft",
-		"Bases/FriendlyCoreBunkerRight",
-		"Bases/EnemyCoreBunkerLeft",
-		"Bases/EnemyCoreBunkerRight",
 		"EastLane/EastApproachCoverNorth",
 		"EastLane/EastApproachCoverSouth",
 	]
@@ -870,12 +940,12 @@ func _build_industrial_skyline(parent: Node3D) -> void:
 
 
 func _build_battlefield_props(parent: Node3D) -> void:
-	# Oil drum clusters tucked tightly against existing cover/bunkers (zero nav interference)
+	# Oil drum clusters tucked tightly against existing cover/fortress flanks (zero nav interference)
 	var drum_clusters: Array[Vector3] = [
-		Vector3(-10.2, 0.0, 94.5),
-		Vector3(10.2, 0.0, 94.5),
-		Vector3(-10.2, 0.0, -94.5),
-		Vector3(10.2, 0.0, -94.5),
+		Vector3(-12.8, 0.0, 88.5),
+		Vector3(12.8, 0.0, 88.5),
+		Vector3(-12.8, 0.0, -88.5),
+		Vector3(12.8, 0.0, -88.5),
 		Vector3(-14.0, 0.0, -14.5),
 		Vector3(14.0, 0.0, 14.5),
 		Vector3(-37.2, 0.0, -16.8),

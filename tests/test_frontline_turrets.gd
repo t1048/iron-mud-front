@@ -49,20 +49,20 @@ func test_vertical_frontline_layout_and_turret_density(check: Callable) -> void:
 
 	var friendly_turrets: Array[DefenseTurret] = map.get_defense_turrets(0)
 	var enemy_turrets: Array[DefenseTurret] = map.get_defense_turrets(1)
-	check.call(friendly_turrets.size() >= 6, "Friendly side has >= 6 graduated defense turrets (got %d)" % friendly_turrets.size())
-	check.call(enemy_turrets.size() >= 6, "Enemy side has >= 6 graduated defense turrets (got %d)" % enemy_turrets.size())
+	check.call(friendly_turrets.size() == 2, "Friendly side has exactly 2 core-gate defense turrets (got %d)" % friendly_turrets.size())
+	check.call(enemy_turrets.size() == 2, "Enemy side has exactly 2 core-gate defense turrets (got %d)" % enemy_turrets.size())
 
-	var base_zone_count: int = 0
-	var plant_zone_count: int = 0
-	for turret in friendly_turrets:
+	var all_turrets: Array[DefenseTurret] = []
+	all_turrets.append_array(friendly_turrets)
+	all_turrets.append_array(enemy_turrets)
+	check.call(all_turrets.size() == 4, "Map has exactly 4 total defense turrets (got %d)" % all_turrets.size())
+
+	for turret in all_turrets:
 		check.call(turret.is_in_group("defense_turret"), "%s is in defense_turret group" % turret.name)
 		check.call(turret.is_in_group("lockable_target"), "%s is in lockable_target group" % turret.name)
 		check.call(turret.is_operational(), "%s starts operational" % turret.name)
-		if turret.position.z >= 70.0:
-			base_zone_count += 1
-		elif turret.position.z >= 45.0:
-			plant_zone_count += 1
-	check.call(base_zone_count > plant_zone_count, "Turret density increases nearer base (base=%d > plant=%d)" % [base_zone_count, plant_zone_count])
+		check.call(turret.turret_tier == "heavy_cannon", "%s uses heavy_cannon tier (got %s)" % [turret.name, turret.turret_tier])
+		check.call(absf(turret.position.z) >= 85.0 and absf(turret.position.x) >= 12.0, "%s is positioned near core fortress gate (pos=%s)" % [turret.name, str(turret.position)])
 
 	map.queue_free()
 	await tree.process_frame

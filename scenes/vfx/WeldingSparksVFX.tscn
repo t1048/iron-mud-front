@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(1.0, 0.92, 0.72, 1.0)
+emission_enabled = true
+emission = Color(1.0, 0.62, 0.16, 1.0)
+emission_energy_multiplier = 4.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_spark_streak"]
+material = SubResource("StandardMaterial3D_spark")
+size = Vector3(0.022, 0.17, 0.022)
+
+[sub_resource type="Gradient" id="Gradient_spark_color"]
+offsets = PackedFloat32Array(0, 0.22, 0.65, 1)
+colors = PackedColorArray(1, 0.98, 0.86, 1, 1, 0.68, 0.18, 1, 0.95, 0.28, 0.04, 0.85, 0.2, 0.03, 0, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.84, 0.88, 0.92, 0.34)
+roughness = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_smoke"]
+material = SubResource("StandardMaterial3D_smoke")
+radius = 0.085
+height = 0.17
+radial_segments = 8
+rings = 4
+
+[sub_resource type="Gradient" id="Gradient_smoke_color"]
+offsets = PackedFloat32Array(0, 0.2, 0.72, 1)
+colors = PackedColorArray(0.9, 0.94, 0.98, 0, 0.84, 0.88, 0.92, 0.34, 0.72, 0.75, 0.78, 0.16, 0.6, 0.62, 0.65, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arc_core"]
+shading_mode = 0
+albedo_color = Color(0.88, 0.96, 1.0, 1.0)
+emission_enabled = true
+emission = Color(0.55, 0.82, 1.0, 1.0)
+emission_energy_multiplier = 7.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_arc_core"]
+material = SubResource("StandardMaterial3D_arc_core")
+radius = 0.055
+height = 0.11
+radial_segments = 10
+rings = 6
+
+[node name="WeldingSparksVFX" type="Node3D"]
+
+[node name="SparkParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 64
+lifetime = 0.65
+lifetime_randomness = 0.45
+local_coords = false
+mesh = SubResource("BoxMesh_spark_streak")
+emission_shape = 1
+emission_sphere_radius = 0.03
+particle_flag_align_y = true
+direction = Vector3(0, -0.55, 0.8)
+spread = 78.0
+gravity = Vector3(0, -12.5, 0)
+initial_velocity_min = 3.2
+initial_velocity_max = 8.4
+damping_min = 0.6
+damping_max = 1.6
+scale_amount_min = 0.6
+scale_amount_max = 1.35
+color_ramp = SubResource("Gradient_spark_color")
+
+[node name="SmokeParticles" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 18
+lifetime = 1.6
+lifetime_randomness = 0.3
+local_coords = false
+mesh = SubResource("SphereMesh_smoke")
+emission_shape = 1
+emission_sphere_radius = 0.04
+direction = Vector3(0, 1, 0)
+spread = 28.0
+gravity = Vector3(0, 0.55, 0)
+initial_velocity_min = 0.25
+initial_velocity_max = 0.65
+damping_min = 0.3
+damping_max = 0.6
+scale_amount_min = 0.55
+scale_amount_max = 1.65
+color_ramp = SubResource("Gradient_smoke_color")
+
+[node name="ArcLight" type="OmniLight3D" parent="."]
+light_color = Color(0.65, 0.85, 1, 1)
+light_energy = 0.0
+omni_range = 7.5
+omni_attenuation = 1.4
+
+[node name="ArcCoreMesh" type="MeshInstance3D" parent="."]
+visible = false
+mesh = SubResource("SphereMesh_arc_core")

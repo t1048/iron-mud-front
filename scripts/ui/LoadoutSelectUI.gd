@@ -14,6 +14,7 @@ const PART_SLOT_TITLES: Dictionary = {
 	"leg": "脚部",
 	"weapon": "武装",
 }
+const BIPED_PILE_BUNKER_ROLES: Array[String] = ["assault", "recon", "support"]
 
 const COLOR_NORMAL := Color(0.88, 0.90, 0.80, 1.0)
 const COLOR_MUTED := Color(0.68, 0.72, 0.60, 1.0)
@@ -523,10 +524,10 @@ func _rebuild_role_buttons() -> void:
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 96)
+		btn.custom_minimum_size = Vector2(0, 74)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.add_theme_font_size_override("font_size", 15)
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
@@ -552,6 +553,7 @@ func _rebuild_weapon_buttons(preset: Dictionary) -> void:
 	_weapon_buttons.clear()
 
 	var weapons: Array = preset.get("weapons", [])
+	var btn_height: float = 30.0 if weapons.size() >= 3 else 34.0
 	for w in weapons:
 		var wd: Dictionary = w
 		var weapon_id: String = str(wd.get("weapon_id", ""))
@@ -561,9 +563,11 @@ func _rebuild_weapon_buttons(preset: Dictionary) -> void:
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 42)
+		btn.custom_minimum_size = Vector2(0, btn_height)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 13)
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
@@ -589,10 +593,11 @@ func _rebuild_gadget_buttons() -> void:
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 28)
+		btn.custom_minimum_size = Vector2(0, 36)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
@@ -617,10 +622,11 @@ func _rebuild_x_gadget_buttons() -> void:
 		btn.toggle_mode = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 28)
+		btn.custom_minimum_size = Vector2(0, 36)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.add_theme_font_size_override("font_size", 12)
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
@@ -794,7 +800,7 @@ func _ensure_nodes() -> void:
 	if _role_buttons_container == null:
 		_role_buttons_container = get_node_or_null("CenterPanel/Margin/MainVBox/RoleButtons") as HBoxContainer
 	if _weapon_buttons_container == null:
-		_weapon_buttons_container = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox/WeaponList") as VBoxContainer
+		_weapon_buttons_container = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox/WeaponList") as VBoxContainer
 	if _spawn_row == null:
 		_spawn_row = get_node_or_null("CenterPanel/Margin/MainVBox/SpawnRow") as Control
 	if _spawn_buttons_container == null:
@@ -810,65 +816,15 @@ func _ensure_nodes() -> void:
 	if _role_equipment_label == null:
 		_role_equipment_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox/RoleEquipmentLabel") as Label
 	if _weapon_stats_label == null:
-		_weapon_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox/WeaponStatsLabel") as Label
+		_weapon_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox/WeaponStatsLabel") as Label
 	if _gadget_buttons_container == null:
-		var weapon_vbox: VBoxContainer = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox") as VBoxContainer
-		if weapon_vbox != null:
-			var existing_list: Container = weapon_vbox.get_node_or_null("GadgetList") as Container
-			if existing_list != null:
-				_gadget_buttons_container = existing_list
-				_gadget_stats_label = weapon_vbox.get_node_or_null("GadgetStatsLabel") as Label
-			else:
-				var g_header := Label.new()
-				g_header.name = "GadgetSectionLabel"
-				g_header.text = "Qガジェット選択（全兵科共通）"
-				g_header.add_theme_font_size_override("font_size", 11)
-				g_header.add_theme_color_override("font_color", COLOR_AMBER)
-				weapon_vbox.add_child(g_header)
-
-				var q_grid := GridContainer.new()
-				q_grid.name = "GadgetList"
-				q_grid.columns = 2
-				q_grid.add_theme_constant_override("h_separation", 4)
-				q_grid.add_theme_constant_override("v_separation", 4)
-				weapon_vbox.add_child(q_grid)
-				_gadget_buttons_container = q_grid
-
-				_gadget_stats_label = Label.new()
-				_gadget_stats_label.name = "GadgetStatsLabel"
-				_gadget_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				_gadget_stats_label.add_theme_font_size_override("font_size", 10)
-				_gadget_stats_label.add_theme_color_override("font_color", COLOR_MUTED)
-				weapon_vbox.add_child(_gadget_stats_label)
+		_gadget_buttons_container = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox/GadgetList") as Container
+	if _gadget_stats_label == null:
+		_gadget_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox/GadgetStatsLabel") as Label
 	if _x_gadget_buttons_container == null:
-		var weapon_vbox_x: VBoxContainer = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/WeaponPanel/WeaponMargin/WeaponVBox") as VBoxContainer
-		if weapon_vbox_x != null:
-			var existing_x_list: Container = weapon_vbox_x.get_node_or_null("XGadgetList") as Container
-			if existing_x_list != null:
-				_x_gadget_buttons_container = existing_x_list
-				_x_gadget_stats_label = weapon_vbox_x.get_node_or_null("XGadgetStatsLabel") as Label
-			else:
-				var x_header := Label.new()
-				x_header.name = "XGadgetSectionLabel"
-				x_header.text = "Xサポート装備選択（全兵科共通）"
-				x_header.add_theme_font_size_override("font_size", 11)
-				x_header.add_theme_color_override("font_color", COLOR_AMBER)
-				weapon_vbox_x.add_child(x_header)
-
-				var x_grid := GridContainer.new()
-				x_grid.name = "XGadgetList"
-				x_grid.columns = 2
-				x_grid.add_theme_constant_override("h_separation", 4)
-				x_grid.add_theme_constant_override("v_separation", 4)
-				weapon_vbox_x.add_child(x_grid)
-				_x_gadget_buttons_container = x_grid
-
-				_x_gadget_stats_label = Label.new()
-				_x_gadget_stats_label.name = "XGadgetStatsLabel"
-				_x_gadget_stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				_x_gadget_stats_label.add_theme_font_size_override("font_size", 10)
-				_x_gadget_stats_label.add_theme_color_override("font_color", COLOR_MUTED)
-				weapon_vbox_x.add_child(_x_gadget_stats_label)
+		_x_gadget_buttons_container = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox/XGadgetList") as Container
+	if _x_gadget_stats_label == null:
+		_x_gadget_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox/XGadgetStatsLabel") as Label
 	if _selection_summary_label == null:
 		_selection_summary_label = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/SelectionSummaryLabel") as Label
 	if _deploy_button == null:
@@ -1047,17 +1003,17 @@ func _load_logo_texture(path: String) -> Texture2D:
 
 func _ensure_styles() -> void:
 	if _style_card_normal == null:
-		_style_card_normal = _make_box(Color(0.11, 0.12, 0.09, 0.9), Color(0.42, 0.45, 0.34, 0.8), 1, 12, 8)
+		_style_card_normal = _make_box(Color(0.11, 0.12, 0.09, 0.9), Color(0.42, 0.45, 0.34, 0.8), 1, 10, 6)
 	if _style_card_hover == null:
-		_style_card_hover = _make_box(Color(0.16, 0.17, 0.12, 0.95), Color(0.70, 0.72, 0.54, 0.95), 2, 12, 8)
+		_style_card_hover = _make_box(Color(0.16, 0.17, 0.12, 0.95), Color(0.70, 0.72, 0.54, 0.95), 2, 10, 6)
 	if _style_card_selected == null:
-		_style_card_selected = _make_box(Color(0.20, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 12, 8)
+		_style_card_selected = _make_box(Color(0.20, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 10, 6)
 	if _style_weapon_normal == null:
-		_style_weapon_normal = _make_box(Color(0.11, 0.12, 0.09, 0.88), Color(0.40, 0.43, 0.33, 0.75), 1, 10, 6)
+		_style_weapon_normal = _make_box(Color(0.11, 0.12, 0.09, 0.88), Color(0.40, 0.43, 0.33, 0.75), 1, 8, 4)
 	if _style_weapon_hover == null:
-		_style_weapon_hover = _make_box(Color(0.16, 0.17, 0.12, 0.95), Color(0.70, 0.72, 0.54, 0.9), 1, 10, 6)
+		_style_weapon_hover = _make_box(Color(0.16, 0.17, 0.12, 0.95), Color(0.70, 0.72, 0.54, 0.9), 1, 8, 4)
 	if _style_weapon_selected == null:
-		_style_weapon_selected = _make_box(Color(0.21, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 10, 6)
+		_style_weapon_selected = _make_box(Color(0.21, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 8, 4)
 
 
 func _make_box(bg: Color, border: Color, border_w: int, pad_x: int, pad_y: int) -> StyleBoxFlat:
@@ -1136,10 +1092,16 @@ func _normalize_preset(item: Variant) -> Dictionary:
 		]
 
 		var weapons: Array = []
+		var has_pile_bunker: bool = false
 		var paths_val: Variant = obj.get("primary_weapon_paths")
 		if paths_val is Array:
 			for p in paths_val:
-				weapons.append(_resolve_weapon_entry(str(p)))
+				var entry: Dictionary = _resolve_weapon_entry(str(p))
+				if str(entry.get("weapon_id", "")) == "pile_bunker":
+					has_pile_bunker = true
+				weapons.append(entry)
+		if not has_pile_bunker and _is_pile_bunker_allowed_for_preset(role_id, chassis_type):
+			weapons.append(_build_pile_bunker_weapon_entry())
 
 		var default_path: String = str(obj.get("default_weapon_path")) if obj.get("default_weapon_path") != null else ""
 		var default_wid: String = ""
@@ -1183,7 +1145,9 @@ func _resolve_weapon_entry(weapon_path: String) -> Dictionary:
 			var wid: String = str(wid_val) if wid_val != null and not str(wid_val).is_empty() else fallback_id
 			var dname: String = str(name_val) if name_val != null and not str(name_val).is_empty() else wid
 			var summary: String = ""
-			if dmg_val != null and rate_val != null and mag_val != null:
+			if wid == "pile_bunker":
+				summary = "黒鉄重工製。前方突進で敵ATを捕捉し装甲ごと粉砕する近接撃発兵器。"
+			elif dmg_val != null and rate_val != null and mag_val != null:
 				summary = "威力: %.0f  |  連射: %.1f/s  |  装弾数: %d" % [float(dmg_val), float(rate_val), int(mag_val)]
 			return {
 				"weapon_id": wid,
@@ -1225,6 +1189,21 @@ func _default_role_summary(role_id: String) -> String:
 			return ""
 
 
+func _is_pile_bunker_allowed_for_preset(role_id: String, chassis_type: String = "") -> bool:
+	var rid: String = role_id.to_lower().strip_edges()
+	if rid == "heavy" or chassis_type.to_lower().strip_edges() == "quad":
+		return false
+	return BIPED_PILE_BUNKER_ROLES.has(rid)
+
+
+func _build_pile_bunker_weapon_entry() -> Dictionary:
+	return {
+		"weapon_id": "pile_bunker",
+		"display_name": "パイルバンカー (Pile Bunker)",
+		"summary": "黒鉄重工製。前方突進で敵ATを捕捉し装甲ごと粉砕する近接撃発兵器。",
+	}
+
+
 func _build_default_presets() -> Array[Dictionary]:
 	return [
 		{
@@ -1247,6 +1226,7 @@ func _build_default_presets() -> Array[Dictionary]:
 					"display_name": "短砲身オートキャノン (Auto Cannon)",
 					"summary": "アイアンクラッド兵器廠製。中距離制圧向け高威力機関砲。",
 				},
+				_build_pile_bunker_weapon_entry(),
 			],
 		},
 		{
@@ -1291,6 +1271,7 @@ func _build_default_presets() -> Array[Dictionary]:
 					"display_name": "30mm 重機関銃 (Heavy MG)",
 					"summary": "アイアンクラッド兵器廠製。中距離援護射撃向け。",
 				},
+				_build_pile_bunker_weapon_entry(),
 			],
 		},
 	]

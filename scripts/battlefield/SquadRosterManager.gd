@@ -7,6 +7,10 @@ signal ai_mech_destroyed(team_id: int, role_id: String, callsign: String)
 const FRIENDLY_ROLES: Array[String] = ["assault", "assault", "heavy", "support"]
 const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "support"]
 
+const PILE_BUNKER_WEAPON_PATH: String = "res://data/weapons/pile_bunker.tres"
+const FRIENDLY_WEAPON_OVERRIDES: Array[String] = ["", PILE_BUNKER_WEAPON_PATH, "", ""]
+const ENEMY_WEAPON_OVERRIDES: Array[String] = ["", PILE_BUNKER_WEAPON_PATH, "", "", ""]
+
 # Max 1 missile carrier per team (Heavy slot), remaining AI dispersed across other Q-gadgets
 const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "repair_torch"]
 const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "self_repair", "repair_torch"]
@@ -81,16 +85,18 @@ func reset_squads() -> void:
 		var role_id: String = FRIENDLY_ROLES[i]
 		var q_gid: String = FRIENDLY_Q_GADGETS[i] if i < FRIENDLY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
 		var x_gid: String = FRIENDLY_X_GADGETS[i] if i < FRIENDLY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
+		var w_path: String = FRIENDLY_WEAPON_OVERRIDES[i] if i < FRIENDLY_WEAPON_OVERRIDES.size() else ""
 		var callsign: String = "ALLY-%d" % (i + 2)
-		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid, x_gid))
+		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid, x_gid, w_path))
 		slot_idx += 1
 
 	for i in range(ENEMY_ROLES.size()):
 		var role_id: String = ENEMY_ROLES[i]
 		var q_gid: String = ENEMY_Q_GADGETS[i] if i < ENEMY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
 		var x_gid: String = ENEMY_X_GADGETS[i] if i < ENEMY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
+		var w_path: String = ENEMY_WEAPON_OVERRIDES[i] if i < ENEMY_WEAPON_OVERRIDES.size() else ""
 		var callsign: String = "ENEMY-%d" % (i + 1)
-		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid, x_gid))
+		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid, x_gid, w_path))
 		slot_idx += 1
 
 	for i in range(_slots.size()):
@@ -277,7 +283,7 @@ func get_slot_info(callsign: String) -> Dictionary:
 	return {}
 
 
-func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String, q_gadget_id: String = "", x_gadget_id: String = "") -> Dictionary:
+func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, callsign: String, q_gadget_id: String = "", x_gadget_id: String = "", weapon_path: String = "") -> Dictionary:
 	return {
 		"slot_index": slot_index,
 		"team_id": team_id,
@@ -285,6 +291,7 @@ func _make_slot(slot_index: int, team_id: int, team_slot: int, role_id: String, 
 		"role_id": role_id,
 		"q_gadget_id": q_gadget_id,
 		"x_gadget_id": x_gadget_id,
+		"weapon_path": weapon_path,
 		"callsign": callsign,
 		"mech": null,
 		"ai_controller": null,
@@ -364,8 +371,11 @@ func _spawn_slot_mech(slot_index: int, prefer_forward_plant: bool) -> Node:
 
 	var q_gadget_id: String = str(slot.get("q_gadget_id", ""))
 	var x_gadget_id: String = str(slot.get("x_gadget_id", ""))
+	var weapon_override_path: String = str(slot.get("weapon_path", ""))
 	if preset != null and mech.has_method("apply_preset"):
-		var weapon: WeaponData = _load_default_weapon(preset)
+		var weapon: WeaponData = _load_weapon_by_path(weapon_override_path) if not weapon_override_path.is_empty() else null
+		if weapon == null:
+			weapon = _load_default_weapon(preset)
 		mech.call("apply_preset", preset, weapon, q_gadget_id)
 	elif not q_gadget_id.is_empty() and mech.has_method("set_q_gadget"):
 		mech.call("set_q_gadget", q_gadget_id)
@@ -593,10 +603,9 @@ func _load_cached_scene(scene_path: String) -> PackedScene:
 	return packed
 
 
-func _load_default_weapon(preset: MechPresetData) -> WeaponData:
-	if preset == null or preset.default_weapon_path.is_empty():
+func _load_weapon_by_path(path: String) -> WeaponData:
+	if path.is_empty():
 		return null
-	var path: String = preset.default_weapon_path
 	if _weapon_cache.has(path):
 		return _weapon_cache[path] as WeaponData
 	if not ResourceLoader.exists(path):
@@ -605,6 +614,12 @@ func _load_default_weapon(preset: MechPresetData) -> WeaponData:
 	if weapon != null:
 		_weapon_cache[path] = weapon
 	return weapon
+
+
+func _load_default_weapon(preset: MechPresetData) -> WeaponData:
+	if preset == null or preset.default_weapon_path.is_empty():
+		return null
+	return _load_weapon_by_path(preset.default_weapon_path)
 
 
 func _is_match_ended() -> bool:

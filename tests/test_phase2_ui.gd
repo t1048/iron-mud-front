@@ -162,6 +162,138 @@ func test_loadout_select_ui_hotkeys_and_custom_presets(check: Callable) -> void:
 	await tree.process_frame
 
 
+func test_loadout_select_ui_fits_within_1280x720_frame(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(LOADOUT_UI_SCENE_PATH) as PackedScene
+	check.call(packed != null, "LoadoutSelectUI.tscn loads for layout bounds test")
+	if packed == null:
+		return
+
+	var host := Control.new()
+	host.size = Vector2(1280.0, 720.0)
+	tree.root.add_child(host)
+
+	var ui := packed.instantiate() as LoadoutSelectUI
+	host.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await tree.process_frame
+
+	# Load realistic 4-role presets + spawn points (densest state)
+	var presets: Array = []
+	for p in [
+		"res://data/mechs/assault_preset.tres",
+		"res://data/mechs/heavy_preset.tres",
+		"res://data/mechs/support_preset.tres",
+		"res://data/mechs/recon_preset.tres",
+	]:
+		if ResourceLoader.exists(p):
+			presets.append(ResourceLoader.load(p))
+	if not presets.is_empty():
+		ui.set_presets(presets)
+	ui.set_spawn_points([
+		{"id": "BASE", "label": "味方本拠点 (BASE)", "is_base": true},
+		{"id": "A", "label": "プラントA", "is_base": false},
+		{"id": "B", "label": "プラントB", "is_base": false},
+	])
+	ui.open_menu("support")
+	await tree.process_frame
+	await tree.process_frame
+
+	var center_panel := ui.get_node_or_null("CenterPanel") as Control
+	var margin := ui.get_node_or_null("CenterPanel/Margin") as Control
+	var main_vbox := ui.get_node_or_null("CenterPanel/Margin/MainVBox") as Control
+	check.call(center_panel != null and margin != null and main_vbox != null, "LoadoutSelectUI core layout nodes exist")
+	if center_panel == null or margin == null or main_vbox == null:
+		host.queue_free()
+		await tree.process_frame
+		return
+
+	var root_rect := Rect2(Vector2.ZERO, Vector2(1280.0, 720.0))
+	var panel_rect := center_panel.get_global_rect()
+	check.call(
+		root_rect.encloses(panel_rect.grow(-0.5)),
+		"CenterPanel fits within 1280x720 viewport (got %s)" % [panel_rect]
+	)
+
+	var main_min := main_vbox.get_combined_minimum_size()
+	check.call(
+		main_min.x <= margin.size.x + 1.0 and main_min.y <= margin.size.y + 1.0,
+		"MainVBox minimum size (%s) fits inside CenterPanel/Margin (%s)" % [main_min, margin.size]
+	)
+
+	var sub_panels: Array[Dictionary] = [
+		{
+			"name": "RoleInfoPanel",
+			"panel": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel") as Control,
+			"margin": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin") as Control,
+			"vbox": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/RoleInfoPanel/InfoMargin/InfoVBox") as Control,
+		},
+		{
+			"name": "AssemblyPanel",
+			"panel": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel") as Control,
+			"margin": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin") as Control,
+			"vbox": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/AssemblyPanel/AssemblyMargin/AssemblyVBox") as Control,
+		},
+		{
+			"name": "GadgetPanel",
+			"panel": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel") as Control,
+			"margin": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin") as Control,
+			"vbox": ui.get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox") as Control,
+		},
+	]
+	for entry in sub_panels:
+		var pname: String = str(entry["name"])
+		var pctrl: Control = entry["panel"] as Control
+		var mctrl: Control = entry["margin"] as Control
+		var vctrl: Control = entry["vbox"] as Control
+		check.call(pctrl != null and mctrl != null and vctrl != null, "%s layout nodes exist" % pname)
+		if pctrl == null or mctrl == null or vctrl == null:
+			continue
+		var vmin := vctrl.get_combined_minimum_size()
+		check.call(
+			vmin.x <= mctrl.size.x + 1.0 and vmin.y <= mctrl.size.y + 1.0,
+			"%s content min size (%s) fits inside its margin (%s)" % [pname, vmin, mctrl.size]
+		)
+		check.call(
+			panel_rect.encloses(pctrl.get_global_rect().grow(-0.5)),
+			"%s rect (%s) stays inside CenterPanel (%s)" % [pname, pctrl.get_global_rect(), panel_rect]
+		)
+
+	var deploy_btn := ui.get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/DeployButton") as Control
+	var cancel_btn := ui.get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/CancelButton") as Control
+	if deploy_btn != null and cancel_btn != null:
+		check.call(
+			panel_rect.encloses(deploy_btn.get_global_rect().grow(-0.5)),
+			"DeployButton stays inside CenterPanel"
+		)
+		check.call(
+			panel_rect.encloses(cancel_btn.get_global_rect().grow(-0.5)),
+			"CancelButton stays inside CenterPanel"
+		)
+
+	# Verify all 4 roles fit cleanly at 1280x720
+	for role_id in ["assault", "heavy", "support", "recon"]:
+		ui.select_role(role_id)
+		await tree.process_frame
+		var cur_min := main_vbox.get_combined_minimum_size()
+		check.call(
+			cur_min.x <= margin.size.x + 1.0 and cur_min.y <= margin.size.y + 1.0,
+			"Role '%s' fits inside CenterPanel/Margin (%s <= %s)" % [role_id, cur_min, margin.size]
+		)
+
+	# Verify anchor-based resize scaling at 1920x1080
+	host.size = Vector2(1920.0, 1080.0)
+	await tree.process_frame
+	var wide_panel_rect := center_panel.get_global_rect()
+	check.call(
+		is_equal_approx(wide_panel_rect.size.x, 1920.0 - 48.0) and is_equal_approx(wide_panel_rect.size.y, 1080.0 - 36.0),
+		"CenterPanel scales with viewport anchors at 1920x1080 (got %s)" % [wide_panel_rect.size]
+	)
+
+	host.queue_free()
+	await tree.process_frame
+
+
 func test_part_status_widget_instantiates_and_updates_states(check: Callable) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var packed := ResourceLoader.load(PART_WIDGET_SCENE_PATH) as PackedScene

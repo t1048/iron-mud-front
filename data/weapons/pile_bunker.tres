@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "pile_bunker"
+display_name = "パイルバンカー"
+role_tag = "assault"
+damage = 220.0
+fire_rate = 0.5
+muzzle_velocity = 30.0
+gravity_scale = 0.0
+spread_deg = 0.0
+mag_size = 1
+reserve_ammo = 0
+reload_time = 1.8
+recoil_pitch = 0.0
+recoil_yaw = 0.0
+projectile_color = Color(1, 0.55, 0.15, 1)
+is_explosive = false
+blast_radius = 0.0

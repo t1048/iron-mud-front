@@ -104,7 +104,7 @@ func build_industrial_frontline_graph(
 
 	# --- Center Spine (symmetric frontline progression A <-> B <-> C) ---
 	add_waypoint(friendly_core_pos, "friendly_core", "base", "core")
-	add_waypoint(Vector3(0.0, 0.0, 84.0), "friendly_base_spawn", "base", "spawn")
+	add_waypoint(Vector3(0.0, 0.0, 81.0), "friendly_base_spawn", "base", "spawn")
 	add_waypoint(Vector3(-31.5, 0.0, 82.0), "friendly_base_west", "base", "staging")
 	add_waypoint(Vector3(31.5, 0.0, 82.0), "friendly_base_east", "base", "staging")
 	add_waypoint(Vector3(0.0, 0.0, 70.0), "center_gate_south", "center", "gate")
@@ -122,14 +122,14 @@ func build_industrial_frontline_graph(
 	add_waypoint(pos_c, "plant_c", "center", "plant")
 	add_waypoint(Vector3(0.0, 0.0, -58.0), "center_north_hub", "center", "cross")
 	add_waypoint(Vector3(0.0, 0.0, -70.0), "center_gate_north", "center", "gate")
-	add_waypoint(Vector3(0.0, 0.0, -84.0), "enemy_base_spawn", "base", "spawn")
+	add_waypoint(Vector3(0.0, 0.0, -81.0), "enemy_base_spawn", "base", "spawn")
 	add_waypoint(Vector3(-31.5, 0.0, -82.0), "enemy_base_west", "base", "staging")
 	add_waypoint(Vector3(31.5, 0.0, -82.0), "enemy_base_east", "base", "staging")
 	add_waypoint(enemy_core_pos, "enemy_core", "base", "core")
 
 	_frontline_spine = [
 		friendly_core_pos,
-		Vector3(0.0, 0.0, 84.0),
+		Vector3(0.0, 0.0, 81.0),
 		Vector3(0.0, 0.0, 70.0),
 		pos_a,
 		Vector3(0.0, 0.0, 24.0),
@@ -137,7 +137,7 @@ func build_industrial_frontline_graph(
 		Vector3(0.0, 0.0, -24.0),
 		pos_c,
 		Vector3(0.0, 0.0, -70.0),
-		Vector3(0.0, 0.0, -84.0),
+		Vector3(0.0, 0.0, -81.0),
 		enemy_core_pos,
 	]
 
@@ -164,15 +164,17 @@ func build_industrial_frontline_graph(
 	add_waypoint(Vector3(31.5, 0.0, -70.0), "east_gate_north", "east", "gate")
 
 	# === Connections ===
-	# Bases
-	connect_by_name("friendly_core", "friendly_base_spawn")
+	# Bases (route around cylindrical core fortress solid front walls via West/East gates)
+	var friendly_front_sign: float = -1.0 if friendly_core_pos.z >= enemy_core_pos.z else 1.0
+	var enemy_front_sign: float = -friendly_front_sign
+	_add_core_fortress_waypoints("friendly", friendly_core_pos, friendly_front_sign, "friendly_base_spawn", "friendly_base_west", "friendly_base_east")
 	connect_by_name("friendly_base_spawn", "center_gate_south")
 	connect_by_name("friendly_base_spawn", "friendly_base_west")
 	connect_by_name("friendly_base_spawn", "friendly_base_east")
 	connect_by_name("friendly_base_west", "west_gate_south")
 	connect_by_name("friendly_base_east", "east_gate_south")
 
-	connect_by_name("enemy_core", "enemy_base_spawn")
+	_add_core_fortress_waypoints("enemy", enemy_core_pos, enemy_front_sign, "enemy_base_spawn", "enemy_base_west", "enemy_base_east")
 	connect_by_name("enemy_base_spawn", "center_gate_north")
 	connect_by_name("enemy_base_spawn", "enemy_base_west")
 	connect_by_name("enemy_base_spawn", "enemy_base_east")
@@ -491,24 +493,26 @@ func compute_path(from_pos: Vector3, to_pos: Vector3) -> PackedVector3Array:
 func build_default_industrial_ruins_graph() -> void:
 	clear()
 
-	# --- Friendly Base (South, Z > 76) ---
-	add_waypoint(Vector3(0.0, 0.0, 108.0), "friendly_core", "base", "core")
-	add_waypoint(Vector3(0.0, 0.0, 96.0), "friendly_base_spawn", "base", "spawn")
-	add_waypoint(Vector3(-16.0, 0.0, 100.0), "friendly_supply", "base", "supply")
-	add_waypoint(Vector3(-52.0, 0.0, 90.0), "friendly_base_west", "base", "staging")
-	add_waypoint(Vector3(52.0, 0.0, 90.0), "friendly_base_east", "base", "staging")
+	# --- Friendly Base (South, Z > 76, cylindrical core fortress centered at Z = +98) ---
+	var f_core_pos := Vector3(0.0, 4.6, 98.0)
+	add_waypoint(f_core_pos, "friendly_core", "base", "core")
+	add_waypoint(Vector3(0.0, 0.0, 81.0), "friendly_base_spawn", "base", "spawn")
+	add_waypoint(Vector3(-26.0, 0.0, 84.0), "friendly_supply", "base", "supply")
+	add_waypoint(Vector3(-52.0, 0.0, 84.0), "friendly_base_west", "base", "staging")
+	add_waypoint(Vector3(52.0, 0.0, 84.0), "friendly_base_east", "base", "staging")
 
 	# --- South Base Gates (Blast Wall Gaps at Z = 76) ---
 	add_waypoint(Vector3(-52.0, 0.0, 76.0), "west_gate_south", "west", "gate")
 	add_waypoint(Vector3(0.0, 0.0, 76.0), "center_gate_south", "center", "gate")
 	add_waypoint(Vector3(52.0, 0.0, 76.0), "east_gate_south", "east", "gate")
 
-	# --- Enemy Base (North, Z < -76) ---
-	add_waypoint(Vector3(0.0, 0.0, -108.0), "enemy_core", "base", "core")
-	add_waypoint(Vector3(0.0, 0.0, -96.0), "enemy_base_spawn", "base", "spawn")
-	add_waypoint(Vector3(16.0, 0.0, -100.0), "enemy_supply", "base", "supply")
-	add_waypoint(Vector3(-52.0, 0.0, -90.0), "enemy_base_west", "base", "staging")
-	add_waypoint(Vector3(52.0, 0.0, -90.0), "enemy_base_east", "base", "staging")
+	# --- Enemy Base (North, Z < -76, cylindrical core fortress centered at Z = -98) ---
+	var e_core_pos := Vector3(0.0, 4.6, -98.0)
+	add_waypoint(e_core_pos, "enemy_core", "base", "core")
+	add_waypoint(Vector3(0.0, 0.0, -81.0), "enemy_base_spawn", "base", "spawn")
+	add_waypoint(Vector3(26.0, 0.0, -84.0), "enemy_supply", "base", "supply")
+	add_waypoint(Vector3(-52.0, 0.0, -84.0), "enemy_base_west", "base", "staging")
+	add_waypoint(Vector3(52.0, 0.0, -84.0), "enemy_base_east", "base", "staging")
 
 	# --- North Base Gates (Blast Wall Gaps at Z = -76) ---
 	add_waypoint(Vector3(-52.0, 0.0, -76.0), "west_gate_north", "west", "gate")
@@ -564,9 +568,10 @@ func build_default_industrial_ruins_graph() -> void:
 	add_waypoint(Vector3(30.0, 0.0, -62.0), "cross_ce_north", "cross", "connector")
 
 	# === Edges ===
-	# Friendly Base internal & gates
-	connect_by_name("friendly_core", "friendly_base_spawn")
+	# Friendly Base internal & gates (route around core fortress front wall via West/East gates)
+	_add_core_fortress_waypoints("friendly", f_core_pos, -1.0, "friendly_base_spawn", "friendly_base_west", "friendly_base_east")
 	connect_by_name("friendly_base_spawn", "friendly_supply")
+	connect_by_name("friendly_supply", "friendly_fortress_approach_w")
 	connect_by_name("friendly_base_spawn", "friendly_base_west")
 	connect_by_name("friendly_supply", "friendly_base_west")
 	connect_by_name("friendly_base_spawn", "friendly_base_east")
@@ -574,9 +579,10 @@ func build_default_industrial_ruins_graph() -> void:
 	connect_by_name("friendly_base_spawn", "center_gate_south")
 	connect_by_name("friendly_base_east", "east_gate_south")
 
-	# Enemy Base internal & gates
-	connect_by_name("enemy_core", "enemy_base_spawn")
+	# Enemy Base internal & gates (route around core fortress front wall via West/East gates)
+	_add_core_fortress_waypoints("enemy", e_core_pos, 1.0, "enemy_base_spawn", "enemy_base_west", "enemy_base_east")
 	connect_by_name("enemy_base_spawn", "enemy_supply")
+	connect_by_name("enemy_supply", "enemy_fortress_approach_e")
 	connect_by_name("enemy_base_spawn", "enemy_base_west")
 	connect_by_name("enemy_base_spawn", "enemy_base_east")
 	connect_by_name("enemy_supply", "enemy_base_east")
@@ -645,6 +651,69 @@ func build_default_industrial_ruins_graph() -> void:
 	connect_by_name("cross_ce_mid_north", "east_cross_north")
 	connect_by_name("center_north_corridor", "cross_ce_north")
 	connect_by_name("cross_ce_north", "east_north_corridor")
+
+
+func _add_core_fortress_waypoints(
+	prefix: String,
+	core_pos: Vector3,
+	front_sign: float,
+	base_spawn_name: String,
+	base_west_name: String,
+	base_east_name: String
+) -> void:
+	var cx: float = core_pos.x
+	var cz: float = core_pos.z
+	var approach_z: float = cz + front_sign * 14.0
+	var outer_x: float = 20.0
+	var gate_x: float = 10.7
+	var inner_r: float = 6.8
+
+	var core_name: String = prefix + "_core"
+	var app_w: String = prefix + "_fortress_approach_w"
+	var app_e: String = prefix + "_fortress_approach_e"
+	var gate_out_w: String = prefix + "_fortress_gate_outer_w"
+	var gate_out_e: String = prefix + "_fortress_gate_outer_e"
+	var gate_w: String = prefix + "_fortress_gate_w"
+	var gate_e: String = prefix + "_fortress_gate_e"
+	var inner_w: String = prefix + "_fortress_inner_w"
+	var inner_e: String = prefix + "_fortress_inner_e"
+	var inner_front: String = prefix + "_fortress_inner_front"
+	var inner_back: String = prefix + "_fortress_inner_back"
+
+	add_waypoint(Vector3(cx - outer_x, 0.0, approach_z), app_w, "base", "fortress_approach")
+	add_waypoint(Vector3(cx + outer_x, 0.0, approach_z), app_e, "base", "fortress_approach")
+	add_waypoint(Vector3(cx - outer_x, 0.0, cz), gate_out_w, "base", "fortress_gate_outer")
+	add_waypoint(Vector3(cx + outer_x, 0.0, cz), gate_out_e, "base", "fortress_gate_outer")
+	add_waypoint(Vector3(cx - gate_x, 0.0, cz), gate_w, "base", "fortress_gate")
+	add_waypoint(Vector3(cx + gate_x, 0.0, cz), gate_e, "base", "fortress_gate")
+	add_waypoint(Vector3(cx - inner_r, 0.0, cz), inner_w, "base", "fortress_inner")
+	add_waypoint(Vector3(cx + inner_r, 0.0, cz), inner_e, "base", "fortress_inner")
+	add_waypoint(Vector3(cx, 0.0, cz + front_sign * inner_r), inner_front, "base", "fortress_inner")
+	add_waypoint(Vector3(cx, 0.0, cz - front_sign * inner_r), inner_back, "base", "fortress_inner")
+
+	# Route around solid front wall from base spawn & flanks to West/East gates
+	connect_by_name(base_spawn_name, app_w)
+	connect_by_name(base_spawn_name, app_e)
+	connect_by_name(base_west_name, app_w)
+	connect_by_name(base_east_name, app_e)
+	connect_by_name(app_w, gate_out_w)
+	connect_by_name(app_e, gate_out_e)
+	connect_by_name(gate_out_w, gate_w)
+	connect_by_name(gate_out_e, gate_e)
+	connect_by_name(gate_w, inner_w)
+	connect_by_name(gate_e, inner_e)
+
+	# Interior walkable ring around the central pedestal (clear of pedestal & inner wall)
+	connect_by_name(inner_w, inner_front)
+	connect_by_name(inner_e, inner_front)
+	connect_by_name(inner_w, inner_back)
+	connect_by_name(inner_e, inner_back)
+
+	# Core is reachable only from interior firing positions
+	connect_by_name(inner_w, core_name)
+	connect_by_name(inner_e, core_name)
+	connect_by_name(inner_front, core_name)
+	connect_by_name(inner_back, core_name)
 
 
 func _add_directed_edge(from_id: int, to_id: int, cost: float) -> void:

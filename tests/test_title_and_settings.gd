@@ -307,12 +307,14 @@ func test_title_screen_scene_overlays_and_sortie(check: Callable) -> void:
 	tree.root.add_child(title)
 	await tree.process_frame
 
-	var backdrop := title.get_node_or_null("World3D/IndustrialRuinsMap") as Node3D
+	var dock := title.get_node_or_null("World3D/MaintenanceDock") as Node3D
 	var biped := title.get_node_or_null("World3D/ShowcaseATs/ShowcaseBipedAT") as Node3D
 	var quad := title.get_node_or_null("World3D/ShowcaseATs/ShowcaseQuadAT") as Node3D
+	var robot_arms_root := title.get_node_or_null("World3D/RobotArms") as Node3D
 	var cam := title.get_node_or_null("World3D/TitleCamera") as Camera3D
-	check.call(backdrop != null, "TitleScreen has 3D live IndustrialRuinsMap backdrop")
+	check.call(dock != null, "TitleScreen has 3D live MaintenanceDock backdrop")
 	check.call(biped != null and quad != null, "TitleScreen has both showcase mechs (Biped + Quad)")
+	check.call(robot_arms_root != null and title.get_robot_arms().size() == 3, "TitleScreen has World3D/RobotArms with 3 MaintenanceRobotArm instances")
 	check.call(cam != null and cam.current, "TitleScreen has active TitleCamera")
 	check.call(title.get_settings_ui() != null, "TitleScreen instantiates SettingsUI")
 
@@ -418,3 +420,112 @@ func test_main_esc_pause_loadout_priority_and_match_result_return(check: Callabl
 	await tree.process_frame
 	_release_settings_manager(sm_ctx)
 	await tree.process_frame
+
+
+func test_title_screen_robot_arms_welding_and_camera_bounds(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sm_ctx := _acquire_settings_manager(tree)
+	var sm: Node = sm_ctx["node"]
+	await tree.process_frame
+
+	var packed := ResourceLoader.load(TITLE_SCREEN_SCENE_PATH) as PackedScene
+	check.call(packed != null, "TitleScreen.tscn loads for dock & robot arm verification")
+	if packed == null:
+		_release_settings_manager(sm_ctx)
+		return
+
+	var title := packed.instantiate() as TitleScreen
+	check.call(title != null, "TitleScreen instantiates cleanly for dock verification")
+	if title == null:
+		_release_settings_manager(sm_ctx)
+		return
+
+	tree.root.add_child(title)
+	await tree.process_frame
+
+	var arms: Array[MaintenanceRobotArm] = title.get_robot_arms()
+	check.call(arms.size() == 3, "TitleScreen exposes all 3 MaintenanceRobotArm instances via get_robot_arms()")
+
+	var all_have_targets: bool = true
+	var initial_welding_count: int = 0
+	for arm in arms:
+		if arm == null or arm.weld_targets.size() < 3:
+			all_have_targets = false
+		if arm != null and arm.is_welding():
+			initial_welding_count += 1
+	check.call(all_have_targets, "All 3 MaintenanceRobotArm instances have configured weld_targets")
+	check.call(initial_welding_count >= 1, "At least one MaintenanceRobotArm is actively welding immediately on launch")
+
+	# Step _process across a full welding cycle and verify every arm reaches WELDING with sparks & arc light
+	var saw_welding: Array[bool] = [false, false, false]
+	var saw_sparks: Array[bool] = [false, false, false]
+	var saw_arc_light: Array[bool] = [false, false, false]
+	for _step in range(120):
+		var dt := 0.06
+		for i in range(arms.size()):
+			var arm: MaintenanceRobotArm = arms[i]
+			arm._process(dt)
+			if arm.is_welding():
+				saw_welding[i] = true
+				var sparks := arm.get_spark_emitter()
+				var light := arm.get_arc_light()
+				if sparks != null and sparks.emitting:
+					saw_sparks[i] = true
+				if light != null and light.light_energy > 0.0:
+					saw_arc_light[i] = true
+
+	var all_welded: bool = true
+	var all_sparked: bool = true
+	var all_lit: bool = true
+	for i in range(arms.size()):
+		all_welded = all_welded and saw_welding[i]
+		all_sparked = all_sparked and saw_sparks[i]
+		all_lit = all_lit and saw_arc_light[i]
+	check.call(all_welded, "All 3 MaintenanceRobotArm instances enter WELDING state during cycle")
+	check.call(all_sparked, "All 3 MaintenanceRobotArm SparkParticles emit while welding")
+	check.call(all_lit, "All 3 MaintenanceRobotArm ArcLight have light_energy > 0.0 while welding")
+
+	# Verify camera remains strictly inside safe hangar clearance volume over a full reciprocating pan cycle
+	var cam := title.get_node_or_null("World3D/TitleCamera") as Camera3D
+	check.call(cam != null, "TitleCamera exists for pan bounds verification")
+	if cam != null:
+		var pan_period: float = TAU / maxf(title.pan_cycle_speed, 0.01)
+		var steps: int = 120
+		var dt_pan: float = (pan_period * 1.1) / float(steps)
+		var within_bounds: bool = true
+		var min_x: float = INF
+		var max_x: float = -INF
+		for _i in range(steps):
+			title._process(dt_pan)
+			var p: Vector3 = cam.global_position
+			min_x = minf(min_x, p.x)
+			max_x = maxf(max_x, p.x)
+			if p.x < -3.5 or p.x > 6.5 or p.y < 1.5 or p.y > 4.5 or p.z < 4.5 or p.z > 9.5:
+				within_bounds = false
+		check.call(within_bounds, "TitleCamera stays inside safe hangar clearance volume X[-3.5,6.5] Y[1.5,4.5] Z[4.5,9.5] over full pan cycle")
+		check.call((max_x - min_x) > 1.0, "TitleCamera smoothly pans across front arc")
+
+	# Verify SettingsManager.apply_graphics_quality works cleanly with MaintenanceDock
+	sm.call("set_graphics_quality", 2, false)
+	sm.call("apply_graphics_quality", title)
+	var dock_env := title.get_node_or_null("World3D/MaintenanceDock/Lighting/WorldEnvironment") as WorldEnvironment
+	check.call(dock_env != null and dock_env.environment != null and dock_env.environment.glow_enabled, "SettingsManager.apply_graphics_quality applies cleanly to MaintenanceDock WorldEnvironment")
+
+	title.queue_free()
+	await tree.process_frame
+	_release_settings_manager(sm_ctx)
+	await tree.process_frame
+
+
+func test_procedural_hangar_and_welding_sfx(check: Callable) -> void:
+	var hangar_wav: AudioStreamWAV = ProceduralSfxFactory.create_hangar_ambient()
+	check.call(hangar_wav != null, "ProceduralSfxFactory.create_hangar_ambient() returns an AudioStreamWAV")
+	if hangar_wav != null:
+		check.call(hangar_wav.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Hangar ambient WAV has LOOP_FORWARD enabled")
+		check.call(hangar_wav.data.size() > 0 and hangar_wav.loop_end > 0, "Hangar ambient WAV has non-empty PCM data and valid loop_end")
+
+	var weld_wav: AudioStreamWAV = ProceduralSfxFactory.create_welding_arc()
+	check.call(weld_wav != null, "ProceduralSfxFactory.create_welding_arc() returns an AudioStreamWAV")
+	if weld_wav != null:
+		check.call(weld_wav.loop_mode == AudioStreamWAV.LOOP_FORWARD, "Welding arc WAV has LOOP_FORWARD enabled")
+		check.call(weld_wav.data.size() > 0 and weld_wav.loop_end > 0, "Welding arc WAV has non-empty PCM data and valid loop_end")

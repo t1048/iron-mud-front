@@ -18,7 +18,7 @@ func test_all_16_at_parts_load_and_validate(check: Callable) -> void:
 		"head": 3,
 		"arm": 3,
 		"leg": 3,
-		"weapon": 4,
+		"weapon": 5,
 	}
 
 	var total_loaded: int = 0
@@ -42,7 +42,7 @@ func test_all_16_at_parts_load_and_validate(check: Callable) -> void:
 			seen_manufacturers[part.manufacturer_id] = true
 			total_loaded += 1
 
-	check.call(total_loaded == 16, "All 16 AT part definitions loaded (got %d)" % total_loaded)
+	check.call(total_loaded == 17, "All 17 AT part definitions loaded (got %d)" % total_loaded)
 	check.call(seen_manufacturers.size() == 4, "All 4 manufacturers represented in parts (got %d)" % seen_manufacturers.size())
 
 

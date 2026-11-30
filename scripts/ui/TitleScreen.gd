@@ -5,17 +5,24 @@ const MAIN_SCENE_PATH: String = "res://scenes/Main.tscn"
 const SETTINGS_UI_SCENE_PATH: String = "res://scenes/ui/SettingsUI.tscn"
 const SETTINGS_MODE_TITLE: int = 0
 
-@export var orbit_target: Vector3 = Vector3(1.1, 1.75, 24.5)
-@export var orbit_radius: float = 7.6
-@export var orbit_height: float = 3.3
-@export var orbit_speed_rad: float = 0.14
-@export var orbit_bob_amplitude: float = 0.22
-@export var orbit_bob_speed: float = 0.35
-@export var look_left_offset: float = 1.45
+const CAMERA_BOUNDS_MIN: Vector3 = Vector3(-3.5, 1.5, 4.5)
+const CAMERA_BOUNDS_MAX: Vector3 = Vector3(6.5, 4.5, 9.5)
 
-@onready var _backdrop_map: Node3D = get_node_or_null("World3D/IndustrialRuinsMap") as Node3D
+@export var orbit_target: Vector3 = Vector3(0.0, 1.85, 0.0)
+@export var orbit_radius: float = 7.4
+@export var orbit_height: float = 2.85
+@export var pan_center_angle_deg: float = 20.0
+@export var pan_half_arc_deg: float = 22.0
+@export var pan_cycle_speed: float = 0.16
+@export var orbit_bob_amplitude: float = 0.16
+@export var orbit_bob_speed: float = 0.32
+@export var look_left_offset: float = 1.55
+@export var hangar_ambient_volume_db: float = -20.0
+
+@onready var _backdrop_map: Node3D = get_node_or_null("World3D/MaintenanceDock") as Node3D
 @onready var _showcase_biped: Node3D = get_node_or_null("World3D/ShowcaseATs/ShowcaseBipedAT") as Node3D
 @onready var _showcase_quad: Node3D = get_node_or_null("World3D/ShowcaseATs/ShowcaseQuadAT") as Node3D
+@onready var _robot_arms_root: Node3D = get_node_or_null("World3D/RobotArms") as Node3D
 @onready var _camera: Camera3D = get_node_or_null("World3D/TitleCamera") as Camera3D
 @onready var _settings_layer: CanvasLayer = get_node_or_null("SettingsLayer") as CanvasLayer
 @onready var _controls_overlay: Control = get_node_or_null("UILayer/ControlsOverlay") as Control
@@ -30,7 +37,7 @@ const SETTINGS_MODE_TITLE: int = 0
 @onready var _quit_cancel_button: Button = get_node_or_null("UILayer/QuitConfirmOverlay/CenterPanel/Margin/VBox/ButtonRow/CancelQuitButton") as Button
 
 var _settings_ui: Control = null
-var _orbit_angle: float = 0.42
+var _hangar_ambient_player: AudioStreamPlayer = null
 var _orbit_time: float = 0.0
 var _settings_closed_frame: int = -1
 
@@ -45,6 +52,7 @@ func _ready() -> void:
 
 	_configure_backdrop_map()
 	_configure_showcase_mechs()
+	_setup_hangar_ambient_audio()
 	_ensure_settings_ui()
 	_connect_ui_signals()
 
@@ -66,13 +74,14 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _hangar_ambient_player != null and is_instance_valid(_hangar_ambient_player) and _hangar_ambient_player.playing:
+		_hangar_ambient_player.stop()
 	var settings_mgr: Node = _get_settings_manager()
 	if settings_mgr != null and settings_mgr.has_signal("settings_changed") and settings_mgr.is_connected("settings_changed", _on_settings_manager_changed):
 		settings_mgr.disconnect("settings_changed", _on_settings_manager_changed)
 
 
 func _process(delta: float) -> void:
-	_orbit_angle = wrapf(_orbit_angle + orbit_speed_rad * delta, -PI, PI)
 	_orbit_time += delta
 	_update_camera_orbit()
 
@@ -178,15 +187,48 @@ func confirm_quit() -> void:
 		tree.quit()
 
 
+func get_robot_arms() -> Array[MaintenanceRobotArm]:
+	var arms: Array[MaintenanceRobotArm] = []
+	var root: Node = _robot_arms_root
+	if root == null:
+		root = get_node_or_null("World3D/RobotArms")
+	if root == null:
+		return arms
+	for child in root.get_children():
+		if child is MaintenanceRobotArm:
+			arms.append(child as MaintenanceRobotArm)
+	return arms
+
+
+func _setup_hangar_ambient_audio() -> void:
+	if _hangar_ambient_player == null or not is_instance_valid(_hangar_ambient_player):
+		_hangar_ambient_player = get_node_or_null("HangarAmbientPlayer") as AudioStreamPlayer
+	if _hangar_ambient_player == null:
+		_hangar_ambient_player = AudioStreamPlayer.new()
+		_hangar_ambient_player.name = "HangarAmbientPlayer"
+		add_child(_hangar_ambient_player)
+	_hangar_ambient_player.bus = &"Master"
+	_hangar_ambient_player.volume_db = hangar_ambient_volume_db
+	if DisplayServer.get_name() == "headless":
+		return
+	if _hangar_ambient_player.stream == null:
+		_hangar_ambient_player.stream = ProceduralSfxFactory.create_hangar_ambient()
+	if not _hangar_ambient_player.playing:
+		_hangar_ambient_player.play()
+
+
 func _update_camera_orbit() -> void:
 	if _camera == null or not is_instance_valid(_camera):
 		return
+	var pan_angle_deg: float = pan_center_angle_deg + sin(_orbit_time * pan_cycle_speed) * pan_half_arc_deg
+	var pan_angle_rad: float = deg_to_rad(pan_angle_deg)
 	var bob_y: float = sin(_orbit_time * orbit_bob_speed) * orbit_bob_amplitude
 	var cam_pos := Vector3(
-		orbit_target.x + sin(_orbit_angle) * orbit_radius,
+		orbit_target.x + sin(pan_angle_rad) * orbit_radius,
 		orbit_height + bob_y,
-		orbit_target.z + cos(_orbit_angle) * orbit_radius
+		orbit_target.z + cos(pan_angle_rad) * orbit_radius
 	)
+	cam_pos = cam_pos.clamp(CAMERA_BOUNDS_MIN, CAMERA_BOUNDS_MAX)
 	_camera.global_position = cam_pos
 
 	var flat_to_target := Vector3(orbit_target.x - cam_pos.x, 0.0, orbit_target.z - cam_pos.z)

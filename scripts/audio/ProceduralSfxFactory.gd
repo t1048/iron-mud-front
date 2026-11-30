@@ -679,6 +679,315 @@ static func create_core_alert() -> AudioStreamWAV:
 	return _samples_to_wav(samples, 0.58, false)
 
 
+static func create_pile_bunker_dash() -> AudioStreamWAV:
+	# Heavy hydraulic/roller surge whoosh
+	var duration := 0.42
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 921
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_mid := 0.0
+	var lp_hi := 0.0
+	var motor_phase := 0.0
+	var kick_phase := 0.0
+
+	for i in range(count):
+		var t := float(i) / sr
+		var progress := float(i) / float(max(count - 1, 1))
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.055 * (raw - lp_sub)
+		lp_mid += lerpf(0.18, 0.48, progress) * (raw - lp_mid)
+		lp_hi += 0.72 * (raw - lp_hi)
+
+		# Initial hydraulic valve kick + sub thump
+		var kick_freq := lerpf(135.0, 44.0, clampf(t / 0.14, 0.0, 1.0))
+		kick_phase += TAU * kick_freq / sr
+		var kick := sin(kick_phase) * exp(-t * 15.0) * 0.78
+
+		# Rising roller/hydraulic turbine surge
+		var motor_freq := lerpf(92.0, 235.0, pow(progress, 0.65))
+		motor_phase += TAU * motor_freq / sr
+		var motor := (sin(motor_phase) * 0.55 + sin(motor_phase * 2.0) * 0.25) * clampf(t / 0.03, 0.0, 1.0) * exp(-t * 4.2)
+
+		# Pressurized air & roller rush whoosh
+		var whoosh_env := clampf(t / 0.025, 0.0, 1.0) * exp(-maxf(0.0, t - 0.08) * 6.5)
+		var whoosh := ((lp_mid - lp_sub) * 1.15 + (lp_hi - lp_mid) * 0.55 + lp_sub * 1.05) * whoosh_env
+
+		samples[i] = tanh((kick + motor * 0.55 + whoosh) * 1.45)
+
+	return _samples_to_wav(samples, 0.64, false)
+
+
+static func create_pile_bunker_grab() -> AudioStreamWAV:
+	# Heavy steel clamp/crunch lock
+	var duration := 0.34
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 922
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_mid := 0.0
+	var thud_phase := 0.0
+
+	var f1 := 2.0 * sin(PI * 780.0 / sr)
+	var f2 := 2.0 * sin(PI * 1520.0 / sr)
+	var f3 := 2.0 * sin(PI * 2650.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+	var b3_l := 0.0
+	var b3_b := 0.0
+
+	for i in range(count):
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.06 * (raw - lp_sub)
+		lp_mid += 0.38 * (raw - lp_mid)
+
+		var attack := clampf(t / 0.002, 0.0, 1.0)
+		var thud_freq := lerpf(125.0, 38.0, clampf(t / 0.12, 0.0, 1.0))
+		thud_phase += TAU * thud_freq / sr
+		var clamp_thud := sin(thud_phase) * exp(-t * 18.0) * 0.88 + lp_sub * exp(-t * 14.0) * 1.35
+
+		# Primary jaw slam + secondary steel pin lock click at t = 0.075s
+		var exciter := raw * exp(-t * 85.0) * 1.35
+		if t >= 0.072:
+			var lt := t - 0.072
+			exciter += raw * exp(-lt * 120.0) * 1.15
+
+		b1_l += f1 * b1_b
+		b1_b += f1 * (exciter - b1_l - 0.15 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (exciter - b2_l - 0.16 * b2_b)
+		b3_l += f3 * b3_b
+		b3_b += f3 * (exciter - b3_l - 0.20 * b3_b)
+
+		var steel_clamp := (b1_b * 1.05 + b2_b * 0.82 + b3_b * 0.55) * exp(-t * 11.0)
+		var armor_crunch := (lp_mid - lp_sub) * exp(-t * 19.0) * 1.10
+
+		samples[i] = tanh((clamp_thud + steel_clamp + armor_crunch) * attack * 1.55)
+
+	return _samples_to_wav(samples, 0.66, false)
+
+
+static func create_pile_bunker_charge() -> AudioStreamWAV:
+	# Hydraulic whine + pressurized build-up + breech lock click
+	var duration := 0.62
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 923
+	var sr := float(SAMPLE_RATE)
+	var lp_low := 0.0
+	var lp_hi := 0.0
+	var whine_phase := 0.0
+
+	var f1 := 2.0 * sin(PI * 1340.0 / sr)
+	var f2 := 2.0 * sin(PI * 2520.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+
+	for i in range(count):
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_low += 0.10 * (raw - lp_low)
+		lp_hi += 0.62 * (raw - lp_hi)
+
+		# Hydraulic pump whine rising until breech lock (0.0s - 0.46s)
+		var charge_prog := clampf(t / 0.46, 0.0, 1.0)
+		var whine_freq := lerpf(240.0, 910.0, pow(charge_prog, 1.25))
+		whine_phase += TAU * whine_freq / sr
+		var whine_env := clampf(t / 0.035, 0.0, 1.0) * (1.0 if t < 0.46 else exp(-(t - 0.46) * 24.0))
+		var whine := (
+			sin(whine_phase) * 0.52 +
+			sin(whine_phase * 2.0) * 0.24 +
+			sin(whine_phase * 3.0) * 0.12
+		) * whine_env * (0.45 + 0.55 * charge_prog)
+
+		# Pressurized steam / hydraulic hiss ramping up
+		var hiss := (raw - lp_hi) * whine_env * (0.20 + 0.45 * charge_prog)
+		var pump_hum := lp_low * whine_env * 0.65
+
+		# Heavy metallic breech lock click at t = 0.455s
+		var click_exc := 0.0
+		var lock_thump := 0.0
+		if t >= 0.455:
+			var ct := t - 0.455
+			click_exc = raw * exp(-ct * 115.0) * 1.85
+			lock_thump = sin(TAU * 165.0 * ct) * exp(-ct * 38.0) * 0.72
+
+		b1_l += f1 * b1_b
+		b1_b += f1 * (click_exc - b1_l - 0.14 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (click_exc - b2_l - 0.18 * b2_b)
+		var breech_lock := b1_b * 1.15 + b2_b * 0.85 + lock_thump
+
+		samples[i] = tanh((whine + hiss + pump_hum + breech_lock) * 1.4)
+
+	return _samples_to_wav(samples, 0.60, false)
+
+
+static func create_pile_bunker_impact() -> AudioStreamWAV:
+	# Massive sub-bass metallic pile drive punch
+	var duration := 0.58
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 924
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_mid := 0.0
+	var sub_phase := 0.0
+
+	var f1 := 2.0 * sin(PI * 620.0 / sr)
+	var f2 := 2.0 * sin(PI * 1290.0 / sr)
+	var f3 := 2.0 * sin(PI * 2180.0 / sr)
+	var f4 := 2.0 * sin(PI * 3420.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+	var b3_l := 0.0
+	var b3_b := 0.0
+	var b4_l := 0.0
+	var b4_b := 0.0
+
+	for i in range(count):
+		var t := float(i) / sr
+		var progress := float(i) / float(max(count - 1, 1))
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.042 * (raw - lp_sub)
+		lp_mid += 0.34 * (raw - lp_mid)
+
+		var attack := clampf(t / 0.0015, 0.0, 1.0)
+		# Massive sub-bass kinetic punch sweep
+		var sub_freq := lerpf(145.0, 27.0, pow(progress, 0.38))
+		sub_phase += TAU * sub_freq / sr
+		var sub_punch := sin(sub_phase) * exp(-t * 6.5) * 1.25 + lp_sub * exp(-t * 7.5) * 1.85
+
+		# Explosive propellant crack
+		var crack := (raw - lp_mid) * exp(-t * 36.0) * 1.15
+		# Armor tearing / penetration crunch
+		var tear := (lp_mid - lp_sub) * exp(-t * 11.5) * 1.10
+
+		# Forged steel spike ring excited by hammer impact
+		var exc := raw * exp(-t * 70.0) * 1.65
+		b1_l += f1 * b1_b
+		b1_b += f1 * (exc - b1_l - 0.12 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (exc - b2_l - 0.14 * b2_b)
+		b3_l += f3 * b3_b
+		b3_b += f3 * (exc - b3_l - 0.16 * b3_b)
+		b4_l += f4 * b4_b
+		b4_b += f4 * (exc - b4_l - 0.20 * b4_b)
+
+		var steel_ring := (b1_b * 1.10 + b2_b * 0.90 + b3_b * 0.65 + b4_b * 0.42) * exp(-t * 8.5)
+
+		samples[i] = tanh((sub_punch + crack + tear + steel_ring) * attack * 1.75)
+
+	return _samples_to_wav(samples, 0.70, false)
+
+
+static func create_pile_bunker_shatter() -> AudioStreamWAV:
+	# Layered big detonation + secondary cook-off + scattering metal debris
+	var duration := 1.35
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 925
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_low := 0.0
+	var lp_mid := 0.0
+	var boom_phase := 0.0
+	var boom2_phase := 0.0
+
+	# Deterministic debris shard clang impact times & pitches
+	var debris_hits := [
+		[0.19, 1180.0, 0.70],
+		[0.29, 1740.0, 0.58],
+		[0.41, 940.0, 0.64],
+		[0.54, 2260.0, 0.48],
+		[0.68, 1380.0, 0.45],
+		[0.83, 1920.0, 0.36],
+		[1.01, 1120.0, 0.30],
+		[1.16, 2480.0, 0.22],
+	]
+
+	for i in range(count):
+		var t := float(i) / sr
+		var progress := float(i) / float(max(count - 1, 1))
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.032 * (raw - lp_sub)
+		lp_low += 0.12 * (raw - lp_low)
+		lp_mid += 0.42 * (raw - lp_mid)
+
+		var attack := clampf(t / 0.003, 0.0, 1.0)
+
+		# Primary massive detonation boom
+		var boom_freq := lerpf(98.0, 22.0, pow(progress, 0.42))
+		boom_phase += TAU * boom_freq / sr
+		var primary_boom := (
+			sin(boom_phase) * exp(-t * 3.4) * 1.10 +
+			lp_sub * exp(-t * 2.8) * 2.15 +
+			lp_low * exp(-t * 4.2) * 1.35 +
+			(lp_mid - lp_low) * exp(-t * 8.0) * 1.15
+		)
+
+		# Secondary internal ammo/reactor blast around t = 0.14s
+		var secondary := 0.0
+		if t >= 0.14:
+			var st := t - 0.14
+			var b2_freq := lerpf(112.0, 28.0, clampf(st / 0.45, 0.0, 1.0))
+			boom2_phase += TAU * b2_freq / sr
+			var s_att := clampf(st / 0.004, 0.0, 1.0)
+			secondary = (
+				sin(boom2_phase) * exp(-st * 4.8) * 0.72 +
+				lp_low * exp(-st * 5.2) * 0.95 +
+				(raw - lp_mid) * exp(-st * 18.0) * 0.55
+			) * s_att
+
+		# Scattering metal armor debris clatter/pings
+		var debris := 0.0
+		for hit in debris_hits:
+			var ht: float = float(hit[0])
+			if t >= ht and t <= ht + 0.16:
+				var dt := t - ht
+				var freq: float = float(hit[1])
+				var gain: float = float(hit[2])
+				var env := exp(-dt * 34.0) * clampf(dt / 0.0015, 0.0, 1.0)
+				var clang := (
+					sin(TAU * freq * dt) * 0.52 +
+					sin(TAU * freq * 1.63 * dt) * 0.30 +
+					sin(TAU * freq * 2.41 * dt) * 0.18 +
+					raw * exp(-dt * 120.0) * 0.40
+				)
+				debris += clang * env * gain
+
+		# Crackling shrapnel/fire tail
+		var shrapnel := (raw - lp_mid) * exp(-t * 4.5) * 0.32
+
+		samples[i] = tanh((primary_boom + secondary + debris + shrapnel) * attack * 1.55)
+
+	return _samples_to_wav(samples, 0.70, false)
+
+
 static func _apply_loop_crossfade(samples: PackedFloat32Array, fade_len: int) -> void:
 	var n := samples.size()
 	var span := mini(fade_len, n / 4)
@@ -735,3 +1044,99 @@ static func _samples_to_wav(samples: PackedFloat32Array, target_peak: float = 0.
 		wav.loop_begin = 0
 		wav.loop_end = 0
 	return wav
+
+
+static func create_hangar_ambient() -> AudioStreamWAV:
+	# Seamless loopable low-frequency hangar ventilation & distant machinery hum
+	var duration := 2.0
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 941
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_duct := 0.0
+	var lp_air := 0.0
+
+	# Integer multiples of 0.5 Hz (1 / 2.0s) guarantee seamless harmonic wrap
+	for i in range(count):
+		var t := float(i) / sr
+		var raw_noise := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.018 * (raw_noise - lp_sub)
+		lp_duct += 0.075 * (raw_noise - lp_duct)
+		lp_air += 0.22 * (raw_noise - lp_air)
+
+		var breath := 0.86 + 0.14 * sin(TAU * 0.5 * t)
+		var fan_mod := 0.90 + 0.10 * sin(TAU * 1.5 * t)
+
+		var transformer_hum := (
+			sin(TAU * 48.0 * t) * 0.22 +
+			sin(TAU * 96.0 * t) * 0.11 +
+			sin(TAU * 144.0 * t) * 0.04
+		) * breath
+		var duct_rumble := lp_sub * 1.45 + (lp_duct - lp_sub) * 0.85 * fan_mod
+		var soft_air := (lp_air - lp_duct) * 0.26 * breath
+
+		samples[i] = tanh((transformer_hum + duct_rumble + soft_air) * 0.95)
+
+	_apply_loop_crossfade(samples, 1400)
+	return _samples_to_wav(samples, 0.30, true)
+
+
+static func create_welding_arc() -> AudioStreamWAV:
+	# Loopable electric arc welding crackle, molten sizzle, and AC transformer buzz
+	var duration := 1.2
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 947
+	var sr := float(SAMPLE_RATE)
+	var lp_low := 0.0
+	var lp_mid := 0.0
+	var lp_hi := 0.0
+
+	var crackle_env := 0.0
+	var crackle_decay := 0.95
+	var arc_stability := 0.8
+	var arc_target := 0.8
+	var arc_hold := 0
+
+	# Integer multiples of 1 / 1.2s (= 5/6 Hz): 60Hz, 120Hz, 180Hz, 240Hz wrap seamlessly
+	for i in range(count):
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		var raw2 := rng.randf_range(-1.0, 1.0)
+
+		arc_hold -= 1
+		if arc_hold <= 0:
+			arc_hold = rng.randi_range(90, 460)
+			arc_target = rng.randf_range(0.45, 1.15)
+		arc_stability += 0.025 * (arc_target - arc_stability)
+
+		if rng.randf() < 0.014:
+			crackle_env = maxf(crackle_env, rng.randf_range(0.55, 1.0))
+			crackle_decay = rng.randf_range(0.915, 0.972)
+		else:
+			crackle_env *= crackle_decay
+
+		lp_low += 0.08 * (raw - lp_low)
+		lp_mid += 0.34 * (raw - lp_mid)
+		lp_hi += 0.76 * (raw - lp_hi)
+
+		var buzz := (
+			sin(TAU * 60.0 * t) * 0.24 +
+			sin(TAU * 120.0 * t) * 0.36 +
+			sin(TAU * 180.0 * t) * 0.16 +
+			sin(TAU * 240.0 * t) * 0.12
+		) * arc_stability
+		var sizzle := ((lp_hi - lp_mid) * 0.85 + (raw - lp_hi) * 0.95) * (0.55 + 0.55 * arc_stability)
+		var crackle := (raw2 * 0.85 + (lp_mid - lp_low) * 0.45) * crackle_env * 1.45
+
+		samples[i] = tanh((buzz * 0.62 + sizzle * 0.78 + crackle * 0.92) * 1.35)
+
+	_apply_loop_crossfade(samples, 900)
+	return _samples_to_wav(samples, 0.52, true)

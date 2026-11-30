@@ -10,30 +10,30 @@ roughness = 0.96
 
 [sub_resource type="BoxMesh" id="BoxMesh_cordite_puff"]
 material = SubResource("StandardMaterial3D_cordite")
-size = Vector3(0.42, 0.42, 0.42)
+size = Vector3(0.38, 0.38, 0.38)
 
 [sub_resource type="Gradient" id="Gradient_cordite_fade"]
 offsets = PackedFloat32Array(0, 0.28, 1)
-colors = PackedColorArray(0.42, 0.39, 0.34, 0.85, 0.24, 0.23, 0.21, 0.52, 0.16, 0.16, 0.15, 0)
+colors = PackedColorArray(0.42, 0.39, 0.34, 0.76, 0.24, 0.23, 0.21, 0.47, 0.16, 0.16, 0.15, 0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cordite_wisp"]
 material = SubResource("StandardMaterial3D_cordite")
-size = Vector3(0.28, 0.28, 0.28)
+size = Vector3(0.25, 0.25, 0.25)
 
 [sub_resource type="Gradient" id="Gradient_wisp_fade"]
 offsets = PackedFloat32Array(0, 0.4, 1)
-colors = PackedColorArray(0.28, 0.26, 0.24, 0.72, 0.18, 0.17, 0.16, 0.36, 0.12, 0.12, 0.12, 0)
+colors = PackedColorArray(0.28, 0.26, 0.24, 0.65, 0.18, 0.17, 0.16, 0.32, 0.12, 0.12, 0.12, 0)
 
 [node name="GunsmokeVFX" type="Node3D"]
 script = ExtResource("1_gunsmoke_vfx")
-lifetime = 1.25
+lifetime = 1.15
 forward_speed_min = 1.8
 forward_speed_max = 5.2
 
 [node name="CoreSmokeParticles" type="CPUParticles3D" parent="."]
 emitting = false
-amount = 14
-lifetime = 1.15
+amount = 13
+lifetime = 1.05
 one_shot = true
 explosiveness = 0.85
 mesh = SubResource("BoxMesh_cordite_puff")
@@ -52,8 +52,8 @@ color_ramp = SubResource("Gradient_cordite_fade")
 
 [node name="LingeringWispParticles" type="CPUParticles3D" parent="."]
 emitting = false
-amount = 8
-lifetime = 1.25
+amount = 7
+lifetime = 1.15
 one_shot = true
 explosiveness = 0.65
 mesh = SubResource("BoxMesh_cordite_wisp")

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "weapon_pile_bunker"
+display_name = "KH-PB01 パイルバンカー"
+part_type = 4
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "右腕マウント型の近接撃発パイルバンカー。前方突進で敵ATを捕捉し、装甲ごと粉砕する鋼鉄杭を撃ち込む。"
+model_path = "res://assets/models/at/weapon_pile_bunker.glb"
+armor_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.24, 0.26, 0.22, 1)
+weight = 6.2
+armor_bonus = 10.0
+mobility_modifier = 0.98
+muzzle_offset = Vector3(0, 0.08, -1.55)
+weapon_id = "pile_bunker"

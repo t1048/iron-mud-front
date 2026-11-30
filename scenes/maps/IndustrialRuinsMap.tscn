@@ -201,6 +201,56 @@ size = Vector3(18, 5.5, 2.4)
 material = SubResource("StandardMaterial3D_concrete")
 size = Vector3(18, 5.5, 2.4)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_fortress_wall"]
+size = Vector3(1.4, 12, 4.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fortress_wall"]
+material = SubResource("StandardMaterial3D_concrete")
+size = Vector3(1.4, 12, 4.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fortress_lintel"]
+size = Vector3(1.4, 7.4, 4.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fortress_lintel"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(1.4, 7.4, 4.8)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_fortress_roof"]
+height = 1.0
+radius = 11.7
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fortress_roof"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+top_radius = 11.6
+bottom_radius = 11.8
+height = 1.0
+radial_segments = 16
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_fortress_dome"]
+height = 1.6
+radius = 8.4
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fortress_dome"]
+material = SubResource("StandardMaterial3D_steel")
+top_radius = 5.4
+bottom_radius = 8.6
+height = 1.6
+radial_segments = 16
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pedestal_pillar"]
+size = Vector3(4.4, 4.2, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pedestal_pillar"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(4.4, 4.2, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pedestal_slab"]
+size = Vector3(6.6, 0.4, 6.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pedestal_slab"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(6.6, 0.4, 6.6)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_divider_long"]
 size = Vector3(5, 8, 18)
 
@@ -334,16 +384,16 @@ shadow_enabled = false
 [node name="Anchors" type="Node3D" parent="."]
 
 [node name="FriendlyBaseSpawn" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 86)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 81)
 
 [node name="EnemyBaseSpawn" type="Marker3D" parent="Anchors"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, -86)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, -81)
 
 [node name="FriendlyCoreAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, 98)
 
 [node name="EnemyCoreAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -98)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.6, -98)
 
 [node name="PlantAAnchor" type="Marker3D" parent="Anchors"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 44)
@@ -357,11 +407,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -44)
 [node name="SupplyZones" type="Node3D" parent="."]
 
 [node name="FriendlySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 0, 90)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, 84)
 team_id = 0
 
 [node name="EnemySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -90)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0, -84)
 team_id = 1
 
 [node name="RelayPlants" type="Node3D" parent="."]
@@ -381,72 +431,32 @@ plant_id = "C"
 [node name="BaseCores" type="Node3D" parent="."]
 
 [node name="FriendlyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, 98)
 team_id = 0
 
 [node name="EnemyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -98)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.6, -98)
 team_id = 1
 
 [node name="DefenseTurrets" type="Node3D" parent="."]
 
-[node name="FriendlyPlantATurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, 56)
-team_id = 0
-turret_tier = "autocannon"
-
-[node name="FriendlyPlantATurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 56)
-team_id = 0
-turret_tier = "autocannon"
-
-[node name="FriendlyGateTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, 74)
-team_id = 0
-turret_tier = "heavy_mg"
-
-[node name="FriendlyGateTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 74)
-team_id = 0
-turret_tier = "heavy_mg"
-
 [node name="FriendlyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 96)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0, 91.5)
 team_id = 0
 turret_tier = "heavy_cannon"
 
 [node name="FriendlyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 96)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0, 91.5)
 team_id = 0
 turret_tier = "heavy_cannon"
 
-[node name="EnemyPlantCTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -16, 0, -56)
-team_id = 1
-turret_tier = "autocannon"
-
-[node name="EnemyPlantCTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 18, 0, -56)
-team_id = 1
-turret_tier = "autocannon"
-
-[node name="EnemyGateTurretW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -12, 0, -74)
-team_id = 1
-turret_tier = "heavy_mg"
-
-[node name="EnemyGateTurretE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 0, -74)
-team_id = 1
-turret_tier = "heavy_mg"
-
 [node name="EnemyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -14, 0, -96)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -15.5, 0, -91.5)
 team_id = 1
 turret_tier = "heavy_cannon"
 
 [node name="EnemyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 14, 0, -96)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15.5, 0, -91.5)
 team_id = 1
 turret_tier = "heavy_cannon"
 
@@ -569,23 +579,213 @@ shape = SubResource("BoxShape3D_blast_outer")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyBlastEastOuter"]
 mesh = SubResource("BoxMesh_blast_outer")
 
-[node name="FriendlyCoreBunkerLeft" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, 98)
+[node name="FriendlyCorePedestal" type="StaticBody3D" parent="Bases"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreBunkerLeft"]
-shape = SubResource("BoxShape3D_container")
+[node name="PillarCollision" type="CollisionShape3D" parent="Bases/FriendlyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+shape = SubResource("BoxShape3D_pedestal_pillar")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreBunkerLeft"]
-mesh = SubResource("BoxMesh_container_olive")
+[node name="PillarMesh" type="MeshInstance3D" parent="Bases/FriendlyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_pedestal_pillar")
 
-[node name="FriendlyCoreBunkerRight" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, 98)
+[node name="SlabCollision" type="CollisionShape3D" parent="Bases/FriendlyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+shape = SubResource("BoxShape3D_pedestal_slab")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreBunkerRight"]
-shape = SubResource("BoxShape3D_container")
+[node name="SlabMesh" type="MeshInstance3D" parent="Bases/FriendlyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+mesh = SubResource("BoxMesh_pedestal_slab")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreBunkerRight"]
-mesh = SubResource("BoxMesh_container_olive")
+[node name="FriendlyCoreFortress" type="Node3D" parent="Bases"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+
+[node name="GateEastLintelS" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, 0.980785, 10.4944, 8.3, 2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/GateEastLintelS"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/GateEastLintelS"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="WallSeg01" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.831470, 0, -0.555570, 0, 1, 0, 0.555570, 0, 0.831470, 8.8967, 6.0, 5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg01"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg01"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg02" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.555570, 0, -0.831470, 0, 1, 0, 0.831470, 0, 0.555570, 5.9446, 6.0, 8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg02"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg02"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg03" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.195090, 0, -0.980785, 0, 1, 0, 0.980785, 0, 0.195090, 2.0875, 6.0, 10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg03"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg03"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg04" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.195090, 0, -0.980785, 0, 1, 0, 0.980785, 0, -0.195090, -2.0875, 6.0, 10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg04"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg04"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg05" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.555570, 0, -0.831470, 0, 1, 0, 0.831470, 0, -0.555570, -5.9446, 6.0, 8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg05"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg05"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg06" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.831470, 0, -0.555570, 0, 1, 0, 0.555570, 0, -0.831470, -8.8967, 6.0, 5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg06"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg06"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="GateWestLintelS" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(-0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, -0.980785, -10.4944, 8.3, 2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/GateWestLintelS"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/GateWestLintelS"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="GateWestLintelN" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(-0.980785, 0, 0.195090, 0, 1, 0, -0.195090, 0, -0.980785, -10.4944, 8.3, -2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/GateWestLintelN"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/GateWestLintelN"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="WallSeg09" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.831470, 0, 0.555570, 0, 1, 0, -0.555570, 0, -0.831470, -8.8967, 6.0, -5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg09"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg09"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg10" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.555570, 0, 0.831470, 0, 1, 0, -0.831470, 0, -0.555570, -5.9446, 6.0, -8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg10"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg10"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg11" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.195090, 0, 0.980785, 0, 1, 0, -0.980785, 0, -0.195090, -2.0875, 6.0, -10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg11"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg11"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg12" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.195090, 0, 0.980785, 0, 1, 0, -0.980785, 0, 0.195090, 2.0875, 6.0, -10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg12"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg12"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg13" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.555570, 0, 0.831470, 0, 1, 0, -0.831470, 0, 0.555570, 5.9446, 6.0, -8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg13"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg13"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg14" type="StaticBody3D" parent="Bases/FriendlyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.831470, 0, 0.555570, 0, 1, 0, -0.555570, 0, 0.831470, 8.8967, 6.0, -5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/WallSeg14"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/WallSeg14"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="GateEastLintelN" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(0.980785, 0, 0.195090, 0, 1, 0, -0.195090, 0, 0.980785, 10.4944, 8.3, -2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/GateEastLintelN"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/GateEastLintelN"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="RoofDeck" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/RoofDeck"]
+shape = SubResource("CylinderShape3D_fortress_roof")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/RoofDeck"]
+mesh = SubResource("CylinderMesh_fortress_roof")
+
+[node name="DomeCap" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.3, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyCoreFortress/DomeCap"]
+shape = SubResource("CylinderShape3D_fortress_dome")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/FriendlyCoreFortress/DomeCap"]
+mesh = SubResource("CylinderMesh_fortress_dome")
+
+[node name="InteriorLightW" type="OmniLight3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 9.6, 0)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.6
+omni_range = 18.0
+
+[node name="InteriorLightE" type="OmniLight3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 9.6, 0)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.6
+omni_range = 18.0
+
+[node name="InteriorLightN" type="OmniLight3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.4, -6.5)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.4
+omni_range = 18.0
+
+[node name="InteriorLightS" type="OmniLight3D" parent="Bases/FriendlyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.4, 6.5)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.4
+omni_range = 18.0
 
 [node name="EnemyBlastWestOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 2.75, -70)
@@ -623,23 +823,213 @@ shape = SubResource("BoxShape3D_blast_outer")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyBlastEastOuter"]
 mesh = SubResource("BoxMesh_blast_outer")
 
-[node name="EnemyCoreBunkerLeft" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1.5, -98)
+[node name="EnemyCorePedestal" type="StaticBody3D" parent="Bases"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -98)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreBunkerLeft"]
-shape = SubResource("BoxShape3D_container")
+[node name="PillarCollision" type="CollisionShape3D" parent="Bases/EnemyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+shape = SubResource("BoxShape3D_pedestal_pillar")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreBunkerLeft"]
-mesh = SubResource("BoxMesh_container_rust")
+[node name="PillarMesh" type="MeshInstance3D" parent="Bases/EnemyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_pedestal_pillar")
 
-[node name="EnemyCoreBunkerRight" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.5, -98)
+[node name="SlabCollision" type="CollisionShape3D" parent="Bases/EnemyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+shape = SubResource("BoxShape3D_pedestal_slab")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreBunkerRight"]
-shape = SubResource("BoxShape3D_container")
+[node name="SlabMesh" type="MeshInstance3D" parent="Bases/EnemyCorePedestal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
+mesh = SubResource("BoxMesh_pedestal_slab")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreBunkerRight"]
-mesh = SubResource("BoxMesh_container_rust")
+[node name="EnemyCoreFortress" type="Node3D" parent="Bases"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -98)
+
+[node name="GateEastLintelS" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, 0.980785, 10.4944, 8.3, 2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/GateEastLintelS"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/GateEastLintelS"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="WallSeg01" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.831470, 0, -0.555570, 0, 1, 0, 0.555570, 0, 0.831470, 8.8967, 6.0, 5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg01"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg01"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg02" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.555570, 0, -0.831470, 0, 1, 0, 0.831470, 0, 0.555570, 5.9446, 6.0, 8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg02"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg02"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg03" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.195090, 0, -0.980785, 0, 1, 0, 0.980785, 0, 0.195090, 2.0875, 6.0, 10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg03"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg03"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg04" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.195090, 0, -0.980785, 0, 1, 0, 0.980785, 0, -0.195090, -2.0875, 6.0, 10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg04"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg04"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg05" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.555570, 0, -0.831470, 0, 1, 0, 0.831470, 0, -0.555570, -5.9446, 6.0, 8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg05"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg05"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg06" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.831470, 0, -0.555570, 0, 1, 0, 0.555570, 0, -0.831470, -8.8967, 6.0, 5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg06"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg06"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="GateWestLintelS" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(-0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, -0.980785, -10.4944, 8.3, 2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/GateWestLintelS"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/GateWestLintelS"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="GateWestLintelN" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(-0.980785, 0, 0.195090, 0, 1, 0, -0.195090, 0, -0.980785, -10.4944, 8.3, -2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/GateWestLintelN"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/GateWestLintelN"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="WallSeg09" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.831470, 0, 0.555570, 0, 1, 0, -0.555570, 0, -0.831470, -8.8967, 6.0, -5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg09"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg09"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg10" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.555570, 0, 0.831470, 0, 1, 0, -0.831470, 0, -0.555570, -5.9446, 6.0, -8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg10"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg10"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg11" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(-0.195090, 0, 0.980785, 0, 1, 0, -0.980785, 0, -0.195090, -2.0875, 6.0, -10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg11"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg11"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg12" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.195090, 0, 0.980785, 0, 1, 0, -0.980785, 0, 0.195090, 2.0875, 6.0, -10.4944)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg12"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg12"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg13" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.555570, 0, 0.831470, 0, 1, 0, -0.831470, 0, 0.555570, 5.9446, 6.0, -8.8967)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg13"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg13"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="WallSeg14" type="StaticBody3D" parent="Bases/EnemyCoreFortress" groups=["minimap_obstacles"]]
+transform = Transform3D(0.831470, 0, 0.555570, 0, 1, 0, -0.555570, 0, 0.831470, 8.8967, 6.0, -5.9446)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/WallSeg14"]
+shape = SubResource("BoxShape3D_fortress_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/WallSeg14"]
+mesh = SubResource("BoxMesh_fortress_wall")
+
+[node name="GateEastLintelN" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(0.980785, 0, 0.195090, 0, 1, 0, -0.195090, 0, 0.980785, 10.4944, 8.3, -2.0875)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/GateEastLintelN"]
+shape = SubResource("BoxShape3D_fortress_lintel")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/GateEastLintelN"]
+mesh = SubResource("BoxMesh_fortress_lintel")
+
+[node name="RoofDeck" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 12.0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/RoofDeck"]
+shape = SubResource("CylinderShape3D_fortress_roof")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/RoofDeck"]
+mesh = SubResource("CylinderMesh_fortress_roof")
+
+[node name="DomeCap" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.3, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyCoreFortress/DomeCap"]
+shape = SubResource("CylinderShape3D_fortress_dome")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Bases/EnemyCoreFortress/DomeCap"]
+mesh = SubResource("CylinderMesh_fortress_dome")
+
+[node name="InteriorLightW" type="OmniLight3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 9.6, 0)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.6
+omni_range = 18.0
+
+[node name="InteriorLightE" type="OmniLight3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 9.6, 0)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.6
+omni_range = 18.0
+
+[node name="InteriorLightN" type="OmniLight3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.4, -6.5)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.4
+omni_range = 18.0
+
+[node name="InteriorLightS" type="OmniLight3D" parent="Bases/EnemyCoreFortress"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 10.4, 6.5)
+light_color = Color(0.98, 0.84, 0.58, 1)
+light_energy = 2.4
+omni_range = 18.0
 
 [node name="LaneDividers" type="Node3D" parent="."]
 

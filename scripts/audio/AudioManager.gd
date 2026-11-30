@@ -56,6 +56,11 @@ func _ensure_initialized() -> void:
 	_streams["missile_warning"] = ProceduralSfxFactory.create_missile_warning()
 	_streams["flare_launch"] = ProceduralSfxFactory.create_flare_launch()
 	_streams["core_alert"] = ProceduralSfxFactory.create_core_alert()
+	_streams["pile_bunker_dash"] = ProceduralSfxFactory.create_pile_bunker_dash()
+	_streams["pile_bunker_grab"] = ProceduralSfxFactory.create_pile_bunker_grab()
+	_streams["pile_bunker_charge"] = ProceduralSfxFactory.create_pile_bunker_charge()
+	_streams["pile_bunker_impact"] = ProceduralSfxFactory.create_pile_bunker_impact()
+	_streams["pile_bunker_shatter"] = ProceduralSfxFactory.create_pile_bunker_shatter()
 
 	# 2D one-shot pool (cockpit/HUD/origin fallback)
 	for i in range(POOL_2D_SIZE):
@@ -120,6 +125,12 @@ func _reset_counts_dict() -> void:
 		"missile_warning": 0,
 		"flare_launch": 0,
 		"core_alert": 0,
+		"pile_bunker": 0,
+		"pile_bunker_dash": 0,
+		"pile_bunker_grab": 0,
+		"pile_bunker_charge": 0,
+		"pile_bunker_impact": 0,
+		"pile_bunker_shatter": 0,
 	}
 
 
@@ -387,6 +398,41 @@ func play_core_alert() -> void:
 	p2d.pitch_scale = 1.0
 	p2d.play()
 	_increment_count("core_alert")
+
+
+func play_pile_bunker_sfx(event_name: String, world_pos: Vector3 = Vector3.ZERO) -> bool:
+	_ensure_initialized()
+	var ev := event_name.strip_edges().to_lower()
+	var key := "pile_bunker_" + ev
+	if not _streams.has(key):
+		return false
+
+	var vol_db := -4.5
+	var pitch := 1.0
+	match ev:
+		"dash":
+			vol_db = -5.5
+			pitch = _rng.randf_range(0.95, 1.05)
+		"grab":
+			vol_db = -4.5
+			pitch = _rng.randf_range(0.94, 1.04)
+		"charge":
+			vol_db = -5.5
+			pitch = _rng.randf_range(0.97, 1.03)
+		"impact":
+			vol_db = -2.5
+			pitch = _rng.randf_range(0.94, 1.02)
+		"shatter":
+			vol_db = -2.0
+			pitch = _rng.randf_range(0.93, 1.04)
+		_:
+			return false
+
+	var stream: AudioStreamWAV = _streams[key]
+	_play_spatial_or_2d(stream, world_pos, vol_db, pitch)
+	_increment_count("pile_bunker")
+	_increment_count(key)
+	return true
 
 
 func stop_all() -> void:
