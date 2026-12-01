@@ -1,7 +1,7 @@
 class_name LegSuspensionAnimator
 extends Node
 
-@export_enum("standard_biped", "reverse_joint", "quad_tank") var mode: String = "standard_biped"
+@export_enum("standard_biped", "reverse_joint", "quad_tank", "muscle_biped") var mode: String = "standard_biped"
 @export var spring_stiffness: float = 55.0
 @export var spring_damping: float = 10.5
 @export var max_pelvis_drop: float = 0.32
@@ -278,6 +278,18 @@ func get_knee_bend_rad() -> float:
 	return _current_knee_bend_rad
 
 
+func get_motion_phase() -> float:
+	return _motion_phase
+
+
+func get_left_upper_angle_rad() -> float:
+	return _left_upper.rotation.x if _left_upper != null else 0.0
+
+
+func get_right_upper_angle_rad() -> float:
+	return _right_upper.rotation.x if _right_upper != null else 0.0
+
+
 func _apply_pose(_delta: float, horizontal_speed: float, is_on_floor: bool) -> void:
 	var stride_bob: float = 0.0
 	if is_on_floor and horizontal_speed > 0.5:
@@ -289,6 +301,9 @@ func _apply_pose(_delta: float, horizontal_speed: float, is_on_floor: bool) -> v
 			_apply_bracing_and_vibration()
 		"reverse_joint":
 			_apply_reverse_joint_pose(stride_bob)
+			_apply_bracing_and_vibration()
+		"muscle_biped":
+			_apply_muscle_biped_pose(horizontal_speed, is_on_floor)
 			_apply_bracing_and_vibration()
 		"quad_tank":
 			_apply_quad_tank_pose(stride_bob)
@@ -417,6 +432,59 @@ func _apply_reverse_joint_pose(stride_bob: float) -> void:
 		_right_knee.rotation.x = reverse_knee_angle
 	if _right_foot != null:
 		_right_foot.rotation.x = -beta
+
+
+func _apply_muscle_biped_pose(horizontal_speed: float, is_on_floor: bool) -> void:
+	var rest_rad: float = deg_to_rad(maxf(rest_knee_angle_deg, 24.0))
+	var extra_rad: float = deg_to_rad(max_knee_bend_deg) * compression
+	var alpha: float = rest_rad + extra_rad
+	var beta: float = alpha * 0.85
+	var rest_beta: float = rest_rad * 0.85
+
+	var reverse_knee_angle: float = alpha + beta
+	_current_knee_bend_rad = extra_rad * 1.85
+
+	var l1: float = 0.62
+	var l2: float = 0.74
+	var rest_h: float = l1 * cos(rest_rad) + l2 * cos(rest_beta)
+	var curr_h: float = l1 * cos(alpha) + l2 * cos(beta)
+	var kinematic_drop: float = maxf(0.0, rest_h - curr_h)
+
+	var stride_weight: float = 0.0
+	if is_on_floor and horizontal_speed > 0.35:
+		stride_weight = clampf((horizontal_speed - 0.35) / 6.0, 0.0, 1.0)
+
+	var walk_bob: float = absf(sin(_motion_phase)) * 0.055 * stride_weight
+	var body_drop: float = clampf(kinematic_drop, 0.0, max_pelvis_drop + 0.16) + _extra_body_drop + walk_bob
+
+	if _pelvis != null:
+		_pelvis.position.y = _base_pelvis_y - body_drop
+	if _upper_body != null:
+		_upper_body.position.y = _base_upper_y - body_drop
+	if _left_leg != null:
+		_left_leg.position.y = _base_left_leg_y - body_drop
+	if _right_leg != null:
+		_right_leg.position.y = _base_right_leg_y - body_drop
+
+	var swing_amp: float = deg_to_rad(28.0) * stride_weight
+	var left_swing: float = sin(_motion_phase) * swing_amp
+	var right_swing: float = sin(_motion_phase + PI) * swing_amp
+	var left_lift: float = maxf(0.0, cos(_motion_phase)) * deg_to_rad(20.0) * stride_weight
+	var right_lift: float = maxf(0.0, cos(_motion_phase + PI)) * deg_to_rad(20.0) * stride_weight
+
+	if _left_upper != null:
+		_left_upper.rotation.x = -alpha + left_swing
+	if _left_knee != null:
+		_left_knee.rotation.x = reverse_knee_angle + left_lift - left_swing * 0.55
+	if _left_foot != null:
+		_left_foot.rotation.x = -beta - left_lift * 0.65 - left_swing * 0.45
+
+	if _right_upper != null:
+		_right_upper.rotation.x = -alpha + right_swing
+	if _right_knee != null:
+		_right_knee.rotation.x = reverse_knee_angle + right_lift - right_swing * 0.55
+	if _right_foot != null:
+		_right_foot.rotation.x = -beta - right_lift * 0.65 - right_swing * 0.45
 
 
 func _apply_quad_tank_pose(stride_bob: float) -> void:

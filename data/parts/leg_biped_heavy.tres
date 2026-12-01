@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "leg_biped_heavy"
+display_name = "KG-L07 膝装甲付き重二足ローラー脚部"
+part_type = 3
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "大型ニーアーマーと幅広ローラーを備え、高耐久とターンピック急旋回を両立した重突撃二足脚部。"
+model_path = "res://assets/models/at/leg_biped_heavy.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.34, 0.22, 1)
+sensor_color = Color(0.95, 0.32, 0.22, 1)
+weight = 20.4
+armor_bonus = 55.0
+mobility_modifier = 0.86
+waist_height = 1.5
+chassis_type = "biped_heavy"

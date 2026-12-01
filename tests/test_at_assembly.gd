@@ -14,11 +14,11 @@ const RECON_PRESET_PATH := "res://data/mechs/reverse_joint_preset.tres"
 func test_all_16_at_parts_load_and_validate(check: Callable) -> void:
 	var catalog: Dictionary = ATAssembler.get_part_catalog()
 	var expected_counts: Dictionary = {
-		"torso": 3,
-		"head": 3,
-		"arm": 3,
-		"leg": 3,
-		"weapon": 5,
+		"torso": 5,
+		"head": 5,
+		"arm": 5,
+		"leg": 5,
+		"weapon": 7,
 	}
 
 	var total_loaded: int = 0
@@ -42,7 +42,7 @@ func test_all_16_at_parts_load_and_validate(check: Callable) -> void:
 			seen_manufacturers[part.manufacturer_id] = true
 			total_loaded += 1
 
-	check.call(total_loaded == 17, "All 17 AT part definitions loaded (got %d)" % total_loaded)
+	check.call(total_loaded == 27, "All 27 AT part definitions loaded (got %d)" % total_loaded)
 	check.call(seen_manufacturers.size() == 4, "All 4 manufacturers represented in parts (got %d)" % seen_manufacturers.size())
 
 
@@ -106,6 +106,11 @@ func test_at_assembler_builds_swaps_and_applies_logo_materials(check: Callable) 
 
 	var armor_mat: Material = assembler._build_material_for_surface("ArmorMain", heavy_torso, summary_probe)
 	check.call(armor_mat is ShaderMaterial, "ArmorMain surface builds ShaderMaterial")
+
+	var muscle_mat: Material = assembler._build_material_for_surface("MuscleFiber", heavy_torso, summary_probe)
+	check.call(muscle_mat is StandardMaterial3D and muscle_mat.resource_name == "MuscleFiber", "MuscleFiber surface builds MuscleFiber StandardMaterial3D")
+	var tendon_mat: Material = assembler._build_material_for_surface("MuscleTendon", heavy_torso, summary_probe)
+	check.call(tendon_mat is StandardMaterial3D and tendon_mat.resource_name == "MuscleTendon", "MuscleTendon surface builds MuscleTendon StandardMaterial3D")
 
 	# Verify real 3D .glb assembly across all 5 slots and logo/armor material application
 	var assembled_slots: Array = assembler.last_assembly_summary.get("assembled_slots", [])

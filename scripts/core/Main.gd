@@ -17,6 +17,8 @@ const PRESET_PATHS: Array[String] = [
 	"res://data/mechs/heavy_preset.tres",
 	"res://data/mechs/support_preset.tres",
 	"res://data/mechs/reverse_joint_preset.tres",
+	"res://data/mechs/striker_preset.tres",
+	"res://data/mechs/vanguard_preset.tres",
 ]
 const WEAPON_PATHS: Array[String] = [
 	"res://data/weapons/heavy_mg.tres",
@@ -24,6 +26,8 @@ const WEAPON_PATHS: Array[String] = [
 	"res://data/weapons/smoothbore_cannon.tres",
 	"res://data/weapons/smg.tres",
 	"res://data/weapons/pile_bunker.tres",
+	"res://data/weapons/rotary_mg.tres",
+	"res://data/weapons/land_smoothbore.tres",
 ]
 
 const RADIO_MESSAGES: Dictionary = {

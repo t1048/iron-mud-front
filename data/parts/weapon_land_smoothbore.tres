@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "weapon_land_smoothbore"
+display_name = "KG-W200 200mm 陸戦滑腔砲"
+part_type = 4
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "二足機体が携行可能な長砲身200mm滑腔砲。高威力の榴弾で敵装甲と防衛タレットを破砕する。"
+model_path = "res://assets/models/at/weapon_land_smoothbore.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.34, 0.22, 1)
+sensor_color = Color(0.95, 0.32, 0.22, 1)
+weight = 9.2
+armor_bonus = 0.0
+mobility_modifier = 0.92
+muzzle_offset = Vector3(0, 0.12, -2.24)
+weapon_id = "land_smoothbore"

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "torso_striker"
+display_name = "SD-T09 砲塔機首強襲胴体"
+part_type = 0
+manufacturer_id = "strider"
+manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
+description = "低背砲塔型の強襲胴体。顎部センサーと高効率冷却ルーバーを備え、人工筋繊維への高出力供給に対応。"
+model_path = "res://assets/models/at/torso_striker.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_strider.png"
+base_albedo = Color(0.24, 0.26, 0.28, 1)
+sensor_color = Color(0.95, 0.24, 0.16, 1)
+weight = 9.4
+armor_bonus = -5.0
+mobility_modifier = 1.12
+head_mount_offset = Vector3(0, 0.88, -0.18)
+left_arm_mount_offset = Vector3(-0.66, 0.54, -0.04)
+right_arm_mount_offset = Vector3(0.66, 0.54, -0.04)

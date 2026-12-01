@@ -125,15 +125,22 @@ func test_squad_5v5_initial_spawn_roster_roles_and_scatter(check: Callable) -> v
 		friendly_roles.append(r)
 		if r == "heavy":
 			check.call(m is QuadTankMech, "Heavy AI uses QuadTankMech (%s)" % m.name)
+		elif r == "striker":
+			check.call(m is MuscleBipedMech, "Striker AI uses MuscleBipedMech (%s)" % m.name)
 		else:
 			check.call(m is BipedRollerMech, "Assault/Support AI uses BipedRollerMech (%s)" % m.name)
-	check.call(friendly_roles == ["assault", "assault", "heavy", "support"], "Friendly AI roles match 5vs5 spec")
+	check.call(friendly_roles == ["assault", "striker", "heavy", "support"], "Friendly AI roles match 5vs5 spec")
 
 	var enemy_roles: Array[String] = []
 	for m in enemy_mechs:
 		check.call(int(m.get("team_id")) == 1, "Enemy mech has team_id == 1 (%s)" % m.name)
-		enemy_roles.append(str(m.get("role_id")))
-	check.call(enemy_roles == ["assault", "assault", "heavy", "heavy", "support"], "Enemy AI roles match 5vs5 spec")
+		var er: String = str(m.get("role_id"))
+		enemy_roles.append(er)
+		if er == "vanguard":
+			check.call(m is HeavyBipedMech, "Vanguard AI uses HeavyBipedMech (%s)" % m.name)
+		elif er == "striker":
+			check.call(m is MuscleBipedMech, "Enemy Striker AI uses MuscleBipedMech (%s)" % m.name)
+	check.call(enemy_roles == ["assault", "vanguard", "striker", "heavy", "support"], "Enemy AI roles match 5vs5 spec")
 
 	# Verify 5vs5 X-slot distribution (max 1 smoke per team)
 	var friendly_x: Array[String] = []
@@ -176,16 +183,16 @@ func test_squad_5v5_initial_spawn_roster_roles_and_scatter(check: Callable) -> v
 			min_enemy_sep = minf(min_enemy_sep, d)
 	check.call(min_enemy_sep > 1.0, "Enemy mechs spawn scattered without stacking (min sep=%.2fm)" % min_enemy_sep)
 
-	# Verify ai_damage_scale applied to weapon_controller
-	var assault_preset: MechPresetData = ResourceLoader.load("res://data/mechs/assault_preset.tres") as MechPresetData
-	var default_weapon: WeaponData = ResourceLoader.load(assault_preset.default_weapon_path) as WeaponData
-	var assault_mech: MechBase = friendly_mechs[0] as MechBase
-	if assault_mech != null and assault_mech.weapon_controller != null and default_weapon != null:
+	# Verify ai_damage_scale applied to weapon_controller (check striker slot 1 which uses preset default weapon)
+	var striker_preset: MechPresetData = ResourceLoader.load("res://data/mechs/striker_preset.tres") as MechPresetData
+	var default_weapon: WeaponData = ResourceLoader.load(striker_preset.default_weapon_path) as WeaponData
+	var striker_mech: MechBase = friendly_mechs[1] as MechBase
+	if striker_mech != null and striker_mech.weapon_controller != null and default_weapon != null:
 		check.call(
-			is_equal_approx(assault_mech.weapon_controller.damage, default_weapon.damage * 0.85),
+			is_equal_approx(striker_mech.weapon_controller.damage, default_weapon.damage * 0.85),
 			"AI weapon damage is scaled by ai_damage_scale (expected %.2f, got %.2f)" % [
 				default_weapon.damage * 0.85,
-				assault_mech.weapon_controller.damage,
+				striker_mech.weapon_controller.damage,
 			]
 		)
 

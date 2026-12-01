@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "land_smoothbore"
+display_name = "200mm 陸戦滑腔砲"
+role_tag = "vanguard"
+damage = 88.0
+fire_rate = 1.05
+muzzle_velocity = 132.0
+gravity_scale = 1.2
+spread_deg = 1.15
+mag_size = 8
+reserve_ammo = 48
+reload_time = 3.1
+recoil_pitch = 1.25
+recoil_yaw = 0.25
+projectile_color = Color(1, 0.45, 0.14, 1)
+is_explosive = true
+blast_radius = 3.0

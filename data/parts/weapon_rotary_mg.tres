@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "weapon_rotary_mg"
+display_name = "SD-W25 25mm 連装機首機関砲"
+part_type = 4
+manufacturer_id = "strider"
+manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
+description = "強襲機体向けの軽量連装25mm機関砲。高サイクル連射と素早い取り回しで近〜中距離の敵を圧倒する。"
+model_path = "res://assets/models/at/weapon_rotary_mg.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_strider.png"
+base_albedo = Color(0.24, 0.26, 0.28, 1)
+sensor_color = Color(0.95, 0.24, 0.16, 1)
+weight = 4.6
+armor_bonus = 0.0
+mobility_modifier = 1.04
+muzzle_offset = Vector3(0, 0.07, -1.56)
+weapon_id = "rotary_mg"

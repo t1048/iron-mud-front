@@ -22,11 +22,11 @@ extends Resource
 
 
 func is_valid() -> bool:
-	if role_id not in ["assault", "heavy", "support"]:
+	if role_id not in ["assault", "heavy", "support", "recon", "striker", "vanguard"]:
 		return false
 	if display_name.is_empty():
 		return false
-	if chassis_type not in ["biped", "quad"]:
+	if chassis_type not in ["biped", "quad", "biped_reverse", "biped_muscle", "biped_heavy"]:
 		return false
 	if mech_scene_path.is_empty() or not ResourceLoader.exists(mech_scene_path):
 		return false

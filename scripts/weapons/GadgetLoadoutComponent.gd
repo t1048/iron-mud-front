@@ -156,10 +156,12 @@ var _notified_missiles: Array = []
 
 static func get_default_q_gadget_for_role(role_id: String) -> String:
 	match role_id.to_lower().strip_edges():
-		"heavy":
+		"heavy", "vanguard":
 			return GADGET_SELF_REPAIR
 		"support":
 			return GADGET_REPAIR_TORCH
+		"striker":
+			return GADGET_ROLLER_BOOST
 		_:
 			return GADGET_ROLLER_BOOST
 
@@ -170,6 +172,8 @@ static func get_default_x_gadget_for_role(role_id: String) -> String:
 			return GADGET_AMMO_PACK
 		"support":
 			return GADGET_SMOKE
+		"striker", "vanguard":
+			return GADGET_FLARE
 		_:
 			return GADGET_FLARE
 

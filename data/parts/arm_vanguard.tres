@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "arm_vanguard"
+display_name = "KG-A07 矩形シールド重腕部"
+part_type = 2
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "大型の矩形肩シールドと重装甲前腕を備えた陸戦用重腕部。大口径滑腔砲の反動保持に優れる。"
+model_path = "res://assets/models/at/arm_vanguard.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.34, 0.22, 1)
+sensor_color = Color(0.95, 0.32, 0.22, 1)
+weight = 7.8
+armor_bonus = 35.0
+mobility_modifier = 0.92
+weapon_mount_offset = Vector3(0.04, -0.48, -0.56)

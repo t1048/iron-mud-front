@@ -95,7 +95,7 @@ func test_main_deploy_reverse_joint_recon_and_hotkey_4(check: Callable) -> void:
 	var loadout_ui := main.get_loadout_ui() as LoadoutSelectUI
 	check.call(loadout_ui != null, "LoadoutSelectUI present in Main")
 	if loadout_ui != null:
-		check.call(loadout_ui.get_presets_count() == 4, "Main loads 4 role presets including recon reverse-joint")
+		check.call(loadout_ui.get_presets_count() == 6, "Main loads 6 role presets including recon, striker, and vanguard")
 		main.open_loadout_menu()
 		var key_4 := InputEventKey.new()
 		key_4.keycode = KEY_4

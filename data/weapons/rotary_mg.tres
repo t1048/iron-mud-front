@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/WeaponData.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+weapon_id = "rotary_mg"
+display_name = "25mm 連装機首機関砲"
+role_tag = "striker"
+damage = 14.0
+fire_rate = 13.5
+muzzle_velocity = 120.0
+gravity_scale = 0.75
+spread_deg = 2.6
+mag_size = 64
+reserve_ammo = 384
+reload_time = 2.1
+recoil_pitch = 0.24
+recoil_yaw = 0.14
+projectile_color = Color(1, 0.62, 0.22, 1)
+is_explosive = false
+blast_radius = 0.0

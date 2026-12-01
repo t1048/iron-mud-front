@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MechPresetData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MechPresetData.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+role_id = "vanguard"
+display_name = "重突撃（陸戦型）"
+chassis_type = "biped_heavy"
+mech_scene_path = "res://scenes/mechs/HeavyBipedMech.tscn"
+max_torso_hp = 430.0
+max_legs_hp = 270.0
+max_arms_hp = 230.0
+move_speed = 11.5
+turn_speed = 5.2
+primary_weapon_paths = Array[String](["res://data/weapons/land_smoothbore.tres", "res://data/weapons/auto_cannon.tres", "res://data/weapons/heavy_mg.tres"])
+default_weapon_path = "res://data/weapons/land_smoothbore.tres"
+support_equipment = Array[String]([])

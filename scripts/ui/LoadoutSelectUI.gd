@@ -14,7 +14,7 @@ const PART_SLOT_TITLES: Dictionary = {
 	"leg": "脚部",
 	"weapon": "武装",
 }
-const BIPED_PILE_BUNKER_ROLES: Array[String] = ["assault", "recon", "support"]
+const BIPED_PILE_BUNKER_ROLES: Array[String] = ["assault", "recon", "support", "striker", "vanguard"]
 
 const COLOR_NORMAL := Color(0.88, 0.90, 0.80, 1.0)
 const COLOR_MUTED := Color(0.68, 0.72, 0.60, 1.0)
@@ -107,6 +107,10 @@ func handle_hotkey(keycode: Key) -> bool:
 			return _select_role_by_index(2)
 		KEY_4, KEY_KP_4:
 			return _select_role_by_index(3)
+		KEY_5, KEY_KP_5:
+			return _select_role_by_index(4)
+		KEY_6, KEY_KP_6:
+			return _select_role_by_index(5)
 		KEY_ENTER, KEY_KP_ENTER:
 			request_deploy()
 			return true
@@ -527,7 +531,8 @@ func _rebuild_role_buttons() -> void:
 		btn.custom_minimum_size = Vector2(0, 74)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.clip_text = true
+		btn.add_theme_font_size_override("font_size", 11 if _presets.size() >= 5 else 13)
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
@@ -1082,6 +1087,10 @@ func _normalize_preset(item: Variant) -> Dictionary:
 			chassis_label = "四脚戦車 (QUAD TANK)"
 		elif chassis_type == "biped_reverse":
 			chassis_label = "逆関節二足ローラー (REVERSE-JOINT BIPED)"
+		elif chassis_type == "biped_muscle":
+			chassis_label = "人工筋繊維二足 (MUSCLE BIPED)"
+		elif chassis_type == "biped_heavy":
+			chassis_label = "重装甲二足ローラー (HEAVY BIPED)"
 
 		var torso_hp: float = float(obj.get("max_torso_hp")) if obj.get("max_torso_hp") != null else 300.0
 		var legs_hp: float = float(obj.get("max_legs_hp")) if obj.get("max_legs_hp") != null else 180.0
@@ -1171,6 +1180,10 @@ func _default_short_role(role_id: String) -> String:
 			return "修理・補給 / 軽量級"
 		"recon":
 			return "高機動遊撃 / 逆関節"
+		"striker":
+			return "人工筋歩行 / 強襲"
+		"vanguard":
+			return "重装甲陸戦 / 重突撃"
 		_:
 			return "標準兵科"
 
@@ -1185,6 +1198,10 @@ func _default_role_summary(role_id: String) -> String:
 			return "ストライダー技研製の前線支援AT。修理・弾薬補給・スモーク展開で戦線維持を担う。"
 		"recon":
 			return "ストライダー技研製の高機動逆関節AT。高衝撃吸収と側面展開・近距離奇襲に優れる。"
+		"striker":
+			return "ストライダー技研製の人工筋脚強襲AT。カーボンナノチューブ筋繊維による二足歩行・走行と連装機関砲の高速制圧に特化。"
+		"vanguard":
+			return "黒鉄重工製の陸戦型重突撃AT。厚板圧延装甲・肩シールド・大型膝装甲と200mm陸戦滑腔砲で前線を突破する。"
 		_:
 			return ""
 
@@ -1270,6 +1287,62 @@ func _build_default_presets() -> Array[Dictionary]:
 					"weapon_id": "heavy_mg",
 					"display_name": "30mm 重機関銃 (Heavy MG)",
 					"summary": "アイアンクラッド兵器廠製。中距離援護射撃向け。",
+				},
+				_build_pile_bunker_weapon_entry(),
+			],
+		},
+		{
+			"role_id": "striker",
+			"display_name": "強襲（人工筋脚）",
+			"chassis_label": "人工筋繊維二足 (MUSCLE BIPED)",
+			"short_role": "人工筋歩行 / 強襲",
+			"summary": "ストライダー技研製の人工筋脚強襲AT。カーボンナノチューブ筋繊維による二足歩行・走行と連装機関砲の高速制圧に特化。",
+			"stats_text": "胴体: 290 | 脚部: 210 | 腕部: 160 | 速度: 15.8 m/s",
+			"support_equipment": [],
+			"default_weapon_id": "rotary_mg",
+			"weapons": [
+				{
+					"weapon_id": "rotary_mg",
+					"display_name": "25mm 連装機首機関砲",
+					"summary": "ストライダー技研製。高連射サイクルと素早い取り回しで近〜中距離を制圧。",
+				},
+				{
+					"weapon_id": "heavy_mg",
+					"display_name": "30mm 重機関銃 (Heavy MG)",
+					"summary": "アイアンクラッド兵器廠製。バランスの良い連射実弾兵器。",
+				},
+				{
+					"weapon_id": "smg",
+					"display_name": "サブマシンガン (SMG)",
+					"summary": "アイアンクラッド兵器廠製。軽量高レート・近距離向け。",
+				},
+				_build_pile_bunker_weapon_entry(),
+			],
+		},
+		{
+			"role_id": "vanguard",
+			"display_name": "重突撃（陸戦型）",
+			"chassis_label": "重装甲二足ローラー (HEAVY BIPED)",
+			"short_role": "重装甲陸戦 / 重突撃",
+			"summary": "黒鉄重工製の陸戦型重突撃AT。厚板圧延装甲・肩シールド・大型膝装甲と200mm陸戦滑腔砲で前線を突破する。",
+			"stats_text": "胴体: 430 | 脚部: 270 | 腕部: 230 | 速度: 11.5 m/s",
+			"support_equipment": [],
+			"default_weapon_id": "land_smoothbore",
+			"weapons": [
+				{
+					"weapon_id": "land_smoothbore",
+					"display_name": "200mm 陸戦滑腔砲",
+					"summary": "黒鉄重工製。二足携行型の大口径滑腔砲。高威力榴弾で敵装甲とタレットを破砕。",
+				},
+				{
+					"weapon_id": "auto_cannon",
+					"display_name": "短砲身オートキャノン (Auto Cannon)",
+					"summary": "アイアンクラッド兵器廠製。中距離制圧向け高威力機関砲。",
+				},
+				{
+					"weapon_id": "heavy_mg",
+					"display_name": "30mm 重機関銃 (Heavy MG)",
+					"summary": "アイアンクラッド兵器廠製。継続火力重視。",
 				},
 				_build_pile_bunker_weapon_entry(),
 			],

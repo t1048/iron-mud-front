@@ -11,21 +11,29 @@ const PART_CATALOG: Dictionary = {
 		"res://data/parts/torso_assault.tres",
 		"res://data/parts/torso_heavy.tres",
 		"res://data/parts/torso_support.tres",
+		"res://data/parts/torso_striker.tres",
+		"res://data/parts/torso_vanguard.tres",
 	],
 	"head": [
 		"res://data/parts/head_visor.tres",
 		"res://data/parts/head_heavy.tres",
 		"res://data/parts/head_recon.tres",
+		"res://data/parts/head_striker.tres",
+		"res://data/parts/head_vanguard.tres",
 	],
 	"arm": [
 		"res://data/parts/arm_assault.tres",
 		"res://data/parts/arm_heavy.tres",
 		"res://data/parts/arm_support.tres",
+		"res://data/parts/arm_striker.tres",
+		"res://data/parts/arm_vanguard.tres",
 	],
 	"leg": [
 		"res://data/parts/leg_biped_standard.tres",
 		"res://data/parts/leg_biped_reverse.tres",
 		"res://data/parts/leg_quad_tank.tres",
+		"res://data/parts/leg_biped_muscle.tres",
+		"res://data/parts/leg_biped_heavy.tres",
 	],
 	"weapon": [
 		"res://data/parts/weapon_heavy_mg.tres",
@@ -33,6 +41,8 @@ const PART_CATALOG: Dictionary = {
 		"res://data/parts/weapon_smoothbore.tres",
 		"res://data/parts/weapon_smg.tres",
 		"res://data/parts/weapon_pile_bunker.tres",
+		"res://data/parts/weapon_rotary_mg.tres",
+		"res://data/parts/weapon_land_smoothbore.tres",
 	],
 }
 
@@ -65,6 +75,20 @@ const ROLE_DEFAULT_PARTS: Dictionary = {
 		"leg": "res://data/parts/leg_biped_reverse.tres",
 		"weapon": "res://data/parts/weapon_smg.tres",
 	},
+	"striker": {
+		"torso": "res://data/parts/torso_striker.tres",
+		"head": "res://data/parts/head_striker.tres",
+		"arm": "res://data/parts/arm_striker.tres",
+		"leg": "res://data/parts/leg_biped_muscle.tres",
+		"weapon": "res://data/parts/weapon_rotary_mg.tres",
+	},
+	"vanguard": {
+		"torso": "res://data/parts/torso_vanguard.tres",
+		"head": "res://data/parts/head_vanguard.tres",
+		"arm": "res://data/parts/arm_vanguard.tres",
+		"leg": "res://data/parts/leg_biped_heavy.tres",
+		"weapon": "res://data/parts/weapon_land_smoothbore.tres",
+	},
 }
 
 const WEAPON_ID_TO_PART_PATH: Dictionary = {
@@ -73,6 +97,8 @@ const WEAPON_ID_TO_PART_PATH: Dictionary = {
 	"smoothbore_cannon": "res://data/parts/weapon_smoothbore.tres",
 	"smg": "res://data/parts/weapon_smg.tres",
 	"pile_bunker": "res://data/parts/weapon_pile_bunker.tres",
+	"rotary_mg": "res://data/parts/weapon_rotary_mg.tres",
+	"land_smoothbore": "res://data/parts/weapon_land_smoothbore.tres",
 }
 
 const TEAM_COLORS: Dictionary = {
@@ -611,6 +637,22 @@ func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Di
 		steel_mat.roughness = 0.34
 		return steel_mat
 
+	if lower.contains("muscletendon") or lower.contains("tendon"):
+		var tendon_mat := StandardMaterial3D.new()
+		tendon_mat.resource_name = "MuscleTendon"
+		tendon_mat.albedo_color = Color(0.30, 0.09, 0.09, 1.0)
+		tendon_mat.metallic = 0.18
+		tendon_mat.roughness = 0.48
+		return tendon_mat
+
+	if lower.contains("musclefiber") or lower.contains("muscle"):
+		var muscle_mat := StandardMaterial3D.new()
+		muscle_mat.resource_name = "MuscleFiber"
+		muscle_mat.albedo_color = Color(0.11, 0.12, 0.14, 1.0)
+		muscle_mat.metallic = 0.35
+		muscle_mat.roughness = 0.36
+		return muscle_mat
+
 	if lower.contains("armorframe") or lower.contains("frame") or lower.contains("joint") or lower.contains("barrel"):
 		var frame_mat: Material = _make_armor_shader_material(
 			Color(0.22, 0.24, 0.26, 1.0),
@@ -781,6 +823,8 @@ func _sync_waist_and_leg_animator(leg_part: ATPartData, leg_assembled: bool) -> 
 				target_mode = "quad_tank"
 			elif leg_part.chassis_type == "biped_reverse":
 				target_mode = "reverse_joint"
+			elif leg_part.chassis_type == "biped_muscle":
+				target_mode = "muscle_biped"
 			if "mode" in leg_anim:
 				leg_anim.set("mode", target_mode)
 		if leg_anim.has_method("bind_from_parent"):

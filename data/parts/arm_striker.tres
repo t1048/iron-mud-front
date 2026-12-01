@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "arm_striker"
+display_name = "SD-A07 側面ウェポンポッド腕部"
+part_type = 2
+manufacturer_id = "strider"
+manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
+description = "マニピュレータを廃し、人工筋腱と直結した側面密着型の小型ウェポンポッド腕部。"
+model_path = "res://assets/models/at/arm_striker.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_strider.png"
+base_albedo = Color(0.24, 0.26, 0.28, 1)
+sensor_color = Color(0.95, 0.24, 0.16, 1)
+weight = 4.2
+armor_bonus = -5.0
+mobility_modifier = 1.07
+weapon_mount_offset = Vector3(0.04, -0.28, -0.44)

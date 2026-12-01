@@ -4,16 +4,16 @@ extends Node
 signal ai_mech_spawned(mech: Node, team_id: int, role_id: String, callsign: String)
 signal ai_mech_destroyed(team_id: int, role_id: String, callsign: String)
 
-const FRIENDLY_ROLES: Array[String] = ["assault", "assault", "heavy", "support"]
-const ENEMY_ROLES: Array[String] = ["assault", "assault", "heavy", "heavy", "support"]
+const FRIENDLY_ROLES: Array[String] = ["assault", "striker", "heavy", "support"]
+const ENEMY_ROLES: Array[String] = ["assault", "vanguard", "striker", "heavy", "support"]
 
 const PILE_BUNKER_WEAPON_PATH: String = "res://data/weapons/pile_bunker.tres"
-const FRIENDLY_WEAPON_OVERRIDES: Array[String] = ["", PILE_BUNKER_WEAPON_PATH, "", ""]
-const ENEMY_WEAPON_OVERRIDES: Array[String] = ["", PILE_BUNKER_WEAPON_PATH, "", "", ""]
+const FRIENDLY_WEAPON_OVERRIDES: Array[String] = [PILE_BUNKER_WEAPON_PATH, "", "", ""]
+const ENEMY_WEAPON_OVERRIDES: Array[String] = [PILE_BUNKER_WEAPON_PATH, "", "", "", ""]
 
 # Max 1 missile carrier per team (Heavy slot), remaining AI dispersed across other Q-gadgets
-const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "repair_torch"]
-const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "javelin", "self_repair", "repair_torch"]
+const FRIENDLY_Q_GADGETS: Array[String] = ["roller_boost", "roller_boost", "javelin", "repair_torch"]
+const ENEMY_Q_GADGETS: Array[String] = ["roller_boost", "self_repair", "roller_boost", "javelin", "repair_torch"]
 
 # Max 1 smoke carrier per team across 5v5 AI
 const FRIENDLY_X_GADGETS: Array[String] = ["flare", "recon_sensor", "ammo_pack", "smoke"]
@@ -23,12 +23,16 @@ const DEFAULT_PRESET_PATHS: Dictionary = {
 	"assault": "res://data/mechs/assault_preset.tres",
 	"heavy": "res://data/mechs/heavy_preset.tres",
 	"support": "res://data/mechs/support_preset.tres",
+	"striker": "res://data/mechs/striker_preset.tres",
+	"vanguard": "res://data/mechs/vanguard_preset.tres",
 }
 
 const FALLBACK_SCENE_PATHS: Dictionary = {
 	"assault": "res://scenes/mechs/BipedRollerMech.tscn",
 	"heavy": "res://scenes/mechs/QuadTankMech.tscn",
 	"support": "res://scenes/mechs/BipedRollerMech.tscn",
+	"striker": "res://scenes/mechs/MuscleBipedMech.tscn",
+	"vanguard": "res://scenes/mechs/HeavyBipedMech.tscn",
 }
 
 const AI_CONTROLLER_SCRIPT_PATH: String = "res://scripts/ai/MechAIController.gd"

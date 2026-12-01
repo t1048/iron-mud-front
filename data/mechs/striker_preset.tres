@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MechPresetData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MechPresetData.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+role_id = "striker"
+display_name = "強襲（人工筋脚）"
+chassis_type = "biped_muscle"
+mech_scene_path = "res://scenes/mechs/MuscleBipedMech.tscn"
+max_torso_hp = 290.0
+max_legs_hp = 210.0
+max_arms_hp = 160.0
+move_speed = 15.8
+turn_speed = 9.5
+primary_weapon_paths = Array[String](["res://data/weapons/rotary_mg.tres", "res://data/weapons/heavy_mg.tres", "res://data/weapons/smg.tres"])
+default_weapon_path = "res://data/weapons/rotary_mg.tres"
+support_equipment = Array[String]([])

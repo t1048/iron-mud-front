@@ -19,7 +19,7 @@ func test_loadout_select_ui_instantiates_switches_and_deploys(check: Callable) -
 	tree.root.add_child(ui)
 	await tree.process_frame
 
-	check.call(ui.get_presets_count() == 3, "Default presets contain 3 roles (assault, heavy, support)")
+	check.call(ui.get_presets_count() == 5, "Default presets contain 5 roles (assault, heavy, support, striker, vanguard)")
 
 	ui.open_menu("heavy")
 	check.call(ui.is_menu_open(), "open_menu makes LoadoutSelectUI visible")
@@ -271,8 +271,8 @@ func test_loadout_select_ui_fits_within_1280x720_frame(check: Callable) -> void:
 			"CancelButton stays inside CenterPanel"
 		)
 
-	# Verify all 4 roles fit cleanly at 1280x720
-	for role_id in ["assault", "heavy", "support", "recon"]:
+	# Verify all roles fit cleanly at 1280x720
+	for role_id in ["assault", "heavy", "support", "recon", "striker", "vanguard"]:
 		ui.select_role(role_id)
 		await tree.process_frame
 		var cur_min := main_vbox.get_combined_minimum_size()

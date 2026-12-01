@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "torso_vanguard"
+display_name = "KG-T08 陸戦型重装甲胴体"
+part_type = 0
+manufacturer_id = "kurogane"
+manufacturer_name = "黒鉄重工 (KUROGANE HEAVY INDUSTRIES)"
+description = "厚板圧延装甲とリベット留め増加装甲を備えた無骨な陸戦型胴体。大型ディーゼル発電機と予備燃料タンクを搭載。"
+model_path = "res://assets/models/at/torso_vanguard.glb"
+armor_texture_path = "res://assets/textures/at_armor_olive.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_kurogane.png"
+base_albedo = Color(0.28, 0.34, 0.22, 1)
+sensor_color = Color(0.95, 0.32, 0.22, 1)
+weight = 16.5
+armor_bonus = 60.0
+mobility_modifier = 0.88
+head_mount_offset = Vector3(0, 0.98, -0.06)
+left_arm_mount_offset = Vector3(-0.9, 0.8, 0)
+right_arm_mount_offset = Vector3(0.9, 0.8, 0)

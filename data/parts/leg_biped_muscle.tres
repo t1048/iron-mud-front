@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ATPartData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ATPartData.gd" id="1_part"]
+
+[resource]
+script = ExtResource("1_part")
+part_id = "leg_biped_muscle"
+display_name = "SD-L09 人工筋繊維・有機鳥脚"
+part_type = 3
+manufacturer_id = "strider"
+manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
+description = "カーボンナノチューブ筋繊維束が剥き出しになった有機的逆関節二足。ローラーではなく高速二足歩行・走行で不整地を踏破する。"
+model_path = "res://assets/models/at/leg_biped_muscle.glb"
+armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
+frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
+logo_texture_path = "res://assets/textures/logos/logo_strider.png"
+base_albedo = Color(0.24, 0.26, 0.28, 1)
+sensor_color = Color(0.95, 0.24, 0.16, 1)
+weight = 12.2
+armor_bonus = 15.0
+mobility_modifier = 1.14
+waist_height = 1.58
+chassis_type = "biped_muscle"
