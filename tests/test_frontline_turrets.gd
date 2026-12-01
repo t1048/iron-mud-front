@@ -62,7 +62,9 @@ func test_vertical_frontline_layout_and_turret_density(check: Callable) -> void:
 		check.call(turret.is_in_group("lockable_target"), "%s is in lockable_target group" % turret.name)
 		check.call(turret.is_operational(), "%s starts operational" % turret.name)
 		check.call(turret.turret_tier == "heavy_cannon", "%s uses heavy_cannon tier (got %s)" % [turret.name, turret.turret_tier])
-		check.call(absf(turret.position.z) >= 85.0 and absf(turret.position.x) >= 12.0, "%s is positioned near core fortress gate (pos=%s)" % [turret.name, str(turret.position)])
+		var team_core_pos: Vector3 = map.get_core_transform(turret.team_id).origin
+		var dist_to_core_xz: float = Vector2(turret.position.x, turret.position.z).distance_to(Vector2(team_core_pos.x, team_core_pos.z))
+		check.call(dist_to_core_xz >= 12.0 and dist_to_core_xz <= 24.0, "%s is positioned near core fortress gate (dist_to_core=%.1fm)" % [turret.name, dist_to_core_xz])
 
 	map.queue_free()
 	await tree.process_frame

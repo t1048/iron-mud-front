@@ -4,6 +4,7 @@ extends Node
 signal match_state_updated(snapshot: Dictionary)
 signal match_ended(winner_team: int, reason: String, summary: Dictionary)
 signal core_alert_triggered(team_id: int, attacker: Node, core_position: Vector3)
+signal plant_captured_bonus(capturing_team: int, penalized_team: int, plant_id: String, penalty_amount: float)
 
 const REASON_CORE_DESTROYED := "CORE_DESTROYED"
 const REASON_GAUGE_DEPLETED := "GAUGE_DEPLETED"
@@ -11,8 +12,9 @@ const REASON_TIME_UP := "TIME_UP"
 
 @export var match_duration: float = 480.0
 @export var initial_gauge: float = 1000.0
-@export var kill_gauge_penalty: float = 100.0
-@export var plant_advantage_drain_per_sec: float = 3.0
+@export var kill_gauge_penalty: float = 12.0
+@export var plant_advantage_drain_per_sec: float = 1.0
+@export var plant_capture_gauge_penalty: float = 25.0
 @export var core_alert_duration: float = 8.0
 @export var core_alert_radio_cooldown: float = 6.0
 
@@ -31,6 +33,8 @@ var _enemy_base_spawn: Transform3D = Transform3D.IDENTITY
 var _is_setup: bool = false
 var _radio_system: Node = null
 var _core_alert_state: Dictionary = {}
+var _plant_last_owner: Dictionary = {}
+var _is_resetting_match: bool = false
 
 
 func _ready() -> void:
@@ -66,6 +70,8 @@ func setup_match(
 			_plants.append(plant)
 			if not plant.capture_changed.is_connected(_on_plant_capture_changed):
 				plant.capture_changed.connect(_on_plant_capture_changed)
+			if not plant.plant_captured.is_connected(_on_plant_captured):
+				plant.plant_captured.connect(_on_plant_captured)
 
 	_friendly_core = friendly_core
 	_enemy_core = enemy_core
@@ -101,6 +107,7 @@ func reset_match() -> void:
 	win_reason = ""
 	_reset_core_alert_states()
 
+	_is_resetting_match = true
 	if _friendly_core != null and is_instance_valid(_friendly_core):
 		_friendly_core.reset_core()
 	if _enemy_core != null and is_instance_valid(_enemy_core):
@@ -108,6 +115,13 @@ func reset_match() -> void:
 	for plant in _plants:
 		if plant != null and is_instance_valid(plant):
 			plant.reset_plant()
+	_is_resetting_match = false
+
+	_plant_last_owner.clear()
+	for plant in _plants:
+		if plant != null and is_instance_valid(plant):
+			_plant_last_owner[plant.plant_id] = plant.owner_team
+	_sync_core_damage_multipliers()
 
 	match_state_updated.emit(get_snapshot())
 
@@ -136,6 +150,8 @@ func step_match(delta: float) -> void:
 	elif enemy_plants > friendly_plants:
 		var diff: int = enemy_plants - friendly_plants
 		friendly_gauge = maxf(0.0, friendly_gauge - plant_advantage_drain_per_sec * float(diff) * dt)
+
+	_sync_core_damage_multipliers()
 
 	if _evaluate_win_conditions():
 		return
@@ -184,6 +200,30 @@ func get_available_spawn_points(team_id: int) -> Array[Dictionary]:
 	return points
 
 
+func get_core_damage_multiplier(target_team_id: int) -> float:
+	if target_team_id != 0 and target_team_id != 1:
+		return 0.5
+	var attacking_team: int = 1 - target_team_id
+	var owned_plants: int = 0
+	for plant in _plants:
+		if plant != null and is_instance_valid(plant) and plant.owner_team == attacking_team:
+			owned_plants += 1
+	if owned_plants >= 3:
+		return 1.25
+	if owned_plants == 2:
+		return 1.0
+	return 0.5
+
+
+func get_core_defense_state(target_team_id: int) -> String:
+	var mult: float = get_core_damage_multiplier(target_team_id)
+	if mult >= 1.2:
+		return "VULNERABLE"
+	if mult >= 0.9:
+		return "EXPOSED"
+	return "SHIELDED"
+
+
 func get_snapshot() -> Dictionary:
 	var f_hp: float = _friendly_core.current_hp if (_friendly_core != null and is_instance_valid(_friendly_core)) else 0.0
 	var f_max: float = _friendly_core.max_hp if (_friendly_core != null and is_instance_valid(_friendly_core)) else 0.0
@@ -204,6 +244,10 @@ func get_snapshot() -> Dictionary:
 		"friendly_core_max_hp": f_max,
 		"enemy_core_hp": e_hp,
 		"enemy_core_max_hp": e_max,
+		"friendly_core_damage_multiplier": get_core_damage_multiplier(0),
+		"enemy_core_damage_multiplier": get_core_damage_multiplier(1),
+		"friendly_core_defense_state": get_core_defense_state(0),
+		"enemy_core_defense_state": get_core_defense_state(1),
 		"friendly_core_under_attack": is_core_under_attack(0),
 		"enemy_core_under_attack": is_core_under_attack(1),
 		"friendly_core_alert_remaining": float(_get_alert_entry(0).get("remaining_time", 0.0)),
@@ -334,9 +378,48 @@ func _on_core_destroyed(_team_id: int) -> void:
 		_evaluate_win_conditions()
 
 
-func _on_plant_capture_changed(_plant_id: String, _owner_team: int, _progress: float, _contested: bool) -> void:
-	if not is_match_ended:
+func _on_plant_captured(plant_id: String, new_owner_team: int) -> void:
+	_handle_plant_owner_transition(plant_id, new_owner_team)
+
+
+func _on_plant_capture_changed(plant_id: String, owner_team: int, _progress: float, _contested: bool) -> void:
+	if _is_resetting_match or is_match_ended:
+		return
+	var ended_by_capture: bool = _handle_plant_owner_transition(plant_id, owner_team)
+	if not ended_by_capture and not is_match_ended:
 		match_state_updated.emit(get_snapshot())
+
+
+func _handle_plant_owner_transition(plant_id: String, new_owner_team: int) -> bool:
+	if _is_resetting_match or is_match_ended:
+		return false
+	var prev_owner: int = int(_plant_last_owner.get(plant_id, -1))
+	if prev_owner == new_owner_team:
+		_sync_core_damage_multipliers()
+		return false
+
+	_plant_last_owner[plant_id] = new_owner_team
+	_sync_core_damage_multipliers()
+
+	if new_owner_team == 0 or new_owner_team == 1:
+		var penalized_team: int = 1 - new_owner_team
+		var penalty: float = maxf(0.0, plant_capture_gauge_penalty)
+		if penalized_team == 0:
+			friendly_gauge = maxf(0.0, friendly_gauge - penalty)
+		else:
+			enemy_gauge = maxf(0.0, enemy_gauge - penalty)
+		plant_captured_bonus.emit(new_owner_team, penalized_team, plant_id, penalty)
+		if _evaluate_win_conditions():
+			return true
+		match_state_updated.emit(get_snapshot())
+	return false
+
+
+func _sync_core_damage_multipliers() -> void:
+	if _friendly_core != null and is_instance_valid(_friendly_core):
+		_friendly_core.set_damage_multiplier(get_core_damage_multiplier(0))
+	if _enemy_core != null and is_instance_valid(_enemy_core):
+		_enemy_core.set_damage_multiplier(get_core_damage_multiplier(1))
 
 
 func _reset_core_alert_states() -> void:
@@ -397,6 +480,8 @@ func _disconnect_registered_signals() -> void:
 		if plant != null and is_instance_valid(plant):
 			if plant.capture_changed.is_connected(_on_plant_capture_changed):
 				plant.capture_changed.disconnect(_on_plant_capture_changed)
+			if plant.plant_captured.is_connected(_on_plant_captured):
+				plant.plant_captured.disconnect(_on_plant_captured)
 	if _friendly_core != null and is_instance_valid(_friendly_core):
 		if _friendly_core.core_damaged.is_connected(_on_core_damaged):
 			_friendly_core.core_damaged.disconnect(_on_core_damaged)

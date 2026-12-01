@@ -29,6 +29,8 @@ var _selected_x_gadget_id: String = GadgetLoadoutComponent.GADGET_FLARE
 var _explicit_x_gadget: bool = false
 var _spawn_points: Array[Dictionary] = []
 var _selected_spawn_id: String = "BASE"
+var _respawn_countdown: float = 0.0
+var _deploy_button_default_text: String = "AT出撃 // DEPLOY AT [ENTER]"
 
 var _role_buttons_container: HBoxContainer = null
 var _weapon_buttons_container: VBoxContainer = null
@@ -67,6 +69,7 @@ var _style_card_selected: StyleBoxFlat = null
 var _style_weapon_normal: StyleBoxFlat = null
 var _style_weapon_hover: StyleBoxFlat = null
 var _style_weapon_selected: StyleBoxFlat = null
+var _style_deploy_disabled: StyleBoxFlat = null
 
 
 func _ready() -> void:
@@ -133,6 +136,20 @@ func open_menu(current_role: String = "assault") -> void:
 	if _find_preset(target_role).is_empty() and not _presets.is_empty():
 		target_role = str(_presets[0].get("role_id", "assault"))
 	select_role(target_role)
+	_update_deploy_button_state()
+
+
+func set_respawn_countdown(remaining_sec: float) -> void:
+	_respawn_countdown = maxf(0.0, remaining_sec)
+	_update_deploy_button_state()
+
+
+func get_respawn_countdown() -> float:
+	return _respawn_countdown
+
+
+func is_deploy_blocked_by_countdown() -> bool:
+	return _respawn_countdown > 0.0
 
 
 func close_menu() -> void:
@@ -229,6 +246,8 @@ func select_weapon(weapon_id: String) -> void:
 
 
 func request_deploy() -> void:
+	if _respawn_countdown > 0.0:
+		return
 	if _selected_role_id.is_empty() and not _presets.is_empty():
 		_selected_role_id = str(_presets[0].get("role_id", "assault"))
 	visible = false
@@ -834,6 +853,12 @@ func _ensure_nodes() -> void:
 		_selection_summary_label = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/SelectionSummaryLabel") as Label
 	if _deploy_button == null:
 		_deploy_button = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/DeployButton") as Button
+		if _deploy_button != null:
+			if not _deploy_button.text.strip_edges().is_empty():
+				_deploy_button_default_text = _deploy_button.text
+			if _style_deploy_disabled != null:
+				_deploy_button.add_theme_stylebox_override("disabled", _style_deploy_disabled)
+			_deploy_button.add_theme_color_override("font_disabled_color", COLOR_MUTED)
 	if _cancel_button == null:
 		_cancel_button = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/CancelButton") as Button
 	if _part_slot_list == null:
@@ -1019,6 +1044,24 @@ func _ensure_styles() -> void:
 		_style_weapon_hover = _make_box(Color(0.16, 0.17, 0.12, 0.95), Color(0.70, 0.72, 0.54, 0.9), 1, 8, 4)
 	if _style_weapon_selected == null:
 		_style_weapon_selected = _make_box(Color(0.21, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 8, 4)
+	if _style_deploy_disabled == null:
+		_style_deploy_disabled = _make_box(Color(0.11, 0.12, 0.09, 0.85), Color(0.36, 0.39, 0.30, 0.70), 2, 10, 6)
+
+
+func _update_deploy_button_state() -> void:
+	_ensure_styles()
+	_ensure_nodes()
+	if _deploy_button == null:
+		return
+	if _style_deploy_disabled != null:
+		_deploy_button.add_theme_stylebox_override("disabled", _style_deploy_disabled)
+	_deploy_button.add_theme_color_override("font_disabled_color", COLOR_MUTED)
+	if _respawn_countdown > 0.0:
+		_deploy_button.disabled = true
+		_deploy_button.text = "出撃待機 // DEPLOY IN %.1fs" % _respawn_countdown
+	else:
+		_deploy_button.disabled = false
+		_deploy_button.text = _deploy_button_default_text
 
 
 func _make_box(bg: Color, border: Color, border_w: int, pad_x: int, pad_y: int) -> StyleBoxFlat:

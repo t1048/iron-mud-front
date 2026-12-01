@@ -62,14 +62,14 @@ corner_radius_bottom_right = 2
 corner_radius_bottom_left = 2
 
 [node name="BattleStatusHUD" type="Control"]
-custom_minimum_size = Vector2(600, 78)
+custom_minimum_size = Vector2(680, 78)
 layout_mode = 3
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -300.0
+offset_left = -340.0
 offset_top = 8.0
-offset_right = 300.0
+offset_right = 340.0
 offset_bottom = 86.0
 grow_horizontal = 2
 mouse_filter = 2

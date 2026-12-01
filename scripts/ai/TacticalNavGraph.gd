@@ -87,6 +87,18 @@ func build_from_map(map_node: Node) -> bool:
 	return true
 
 
+const BEND_COS := 0.9659258262890683
+const BEND_SIN := 0.25881904510252074
+
+
+static func _south_pos(u: float, y: float, s: float) -> Vector3:
+	return Vector3(u * BEND_COS - s * BEND_SIN, y, u * BEND_SIN + s * BEND_COS)
+
+
+static func _north_pos(u: float, y: float, t: float) -> Vector3:
+	return Vector3(u * BEND_COS - t * BEND_SIN, y, -(u * BEND_SIN + t * BEND_COS))
+
+
 func build_industrial_frontline_graph(
 	friendly_core_pos: Vector3,
 	enemy_core_pos: Vector3,
@@ -98,83 +110,100 @@ func build_industrial_frontline_graph(
 	sorted_plants.sort_custom(func(a: Vector3, b: Vector3) -> bool:
 		return a.distance_squared_to(friendly_core_pos) < b.distance_squared_to(friendly_core_pos)
 	)
-	var pos_a: Vector3 = sorted_plants[0] if sorted_plants.size() > 0 else Vector3(-6.0, 0.0, 44.0)
+	var pos_a: Vector3 = sorted_plants[0] if sorted_plants.size() > 0 else _south_pos(0.0, 0.0, 76.0)
 	var pos_b: Vector3 = sorted_plants[1] if sorted_plants.size() > 1 else Vector3(0.0, 0.0, 0.0)
-	var pos_c: Vector3 = sorted_plants[2] if sorted_plants.size() > 2 else Vector3(6.0, 0.0, -44.0)
+	var pos_c: Vector3 = sorted_plants[2] if sorted_plants.size() > 2 else _north_pos(0.0, 0.0, 76.0)
 
-	# --- Center Spine (symmetric frontline progression A <-> B <-> C) ---
+	var f_spawn_pos: Vector3 = _south_pos(0.0, 0.0, 147.0)
+	var e_spawn_pos: Vector3 = _north_pos(0.0, 0.0, 147.0)
+
+	# --- Center Spine (30-deg bent dogleg frontline: Friendly Base -> A -> B -> C -> Enemy Base) ---
 	add_waypoint(friendly_core_pos, "friendly_core", "base", "core")
-	add_waypoint(Vector3(0.0, 0.0, 81.0), "friendly_base_spawn", "base", "spawn")
-	add_waypoint(Vector3(-31.5, 0.0, 82.0), "friendly_base_west", "base", "staging")
-	add_waypoint(Vector3(31.5, 0.0, 82.0), "friendly_base_east", "base", "staging")
-	add_waypoint(Vector3(0.0, 0.0, 70.0), "center_gate_south", "center", "gate")
-	add_waypoint(Vector3(0.0, 0.0, 58.0), "center_south_hub", "center", "cross")
+	add_waypoint(f_spawn_pos, "friendly_base_spawn", "base", "spawn")
+	add_waypoint(_south_pos(-31.5, 0.0, 148.0), "friendly_base_west", "base", "staging")
+	add_waypoint(_south_pos(31.5, 0.0, 148.0), "friendly_base_east", "base", "staging")
+	add_waypoint(_south_pos(0.0, 0.0, 136.0), "center_gate_south", "center", "gate")
+	add_waypoint(_south_pos(0.0, 0.0, 122.0), "center_south_hub", "center", "cross")
+	add_waypoint(_south_pos(-2.0, 0.0, 96.0), "center_south_approach", "center", "corridor")
 	add_waypoint(pos_a, "plant_a", "center", "plant")
-	add_waypoint(Vector3(2.0, 0.0, 32.0), "center_a_bypass_e", "center", "corridor")
-	add_waypoint(Vector3(0.0, 0.0, 24.0), "center_south_mid", "center", "corridor")
-	add_waypoint(Vector3(-6.0, 0.0, 12.0), "center_plaza_sw", "center", "plaza")
-	add_waypoint(Vector3(6.0, 0.0, 12.0), "center_plaza_se", "center", "plaza")
+	add_waypoint(_south_pos(2.0, 0.0, 58.0), "center_a_bypass_e", "center", "corridor")
+	add_waypoint(_south_pos(-2.0, 0.0, 36.0), "center_south_mid", "center", "corridor")
+	add_waypoint(Vector3(-6.0, 0.0, 14.0), "center_plaza_sw", "center", "plaza")
+	add_waypoint(Vector3(6.0, 0.0, 14.0), "center_plaza_se", "center", "plaza")
 	add_waypoint(pos_b, "plant_b", "center", "plant")
-	add_waypoint(Vector3(-6.0, 0.0, -12.0), "center_plaza_nw", "center", "plaza")
-	add_waypoint(Vector3(6.0, 0.0, -12.0), "center_plaza_ne", "center", "plaza")
-	add_waypoint(Vector3(0.0, 0.0, -24.0), "center_north_mid", "center", "corridor")
-	add_waypoint(Vector3(-2.0, 0.0, -32.0), "center_c_bypass_w", "center", "corridor")
+	add_waypoint(Vector3(-6.0, 0.0, -14.0), "center_plaza_nw", "center", "plaza")
+	add_waypoint(Vector3(6.0, 0.0, -14.0), "center_plaza_ne", "center", "plaza")
+	add_waypoint(_north_pos(-2.0, 0.0, 36.0), "center_north_mid", "center", "corridor")
+	add_waypoint(_north_pos(2.0, 0.0, 58.0), "center_c_bypass_w", "center", "corridor")
 	add_waypoint(pos_c, "plant_c", "center", "plant")
-	add_waypoint(Vector3(0.0, 0.0, -58.0), "center_north_hub", "center", "cross")
-	add_waypoint(Vector3(0.0, 0.0, -70.0), "center_gate_north", "center", "gate")
-	add_waypoint(Vector3(0.0, 0.0, -81.0), "enemy_base_spawn", "base", "spawn")
-	add_waypoint(Vector3(-31.5, 0.0, -82.0), "enemy_base_west", "base", "staging")
-	add_waypoint(Vector3(31.5, 0.0, -82.0), "enemy_base_east", "base", "staging")
+	add_waypoint(_north_pos(-2.0, 0.0, 96.0), "center_north_approach", "center", "corridor")
+	add_waypoint(_north_pos(0.0, 0.0, 122.0), "center_north_hub", "center", "cross")
+	add_waypoint(_north_pos(0.0, 0.0, 136.0), "center_gate_north", "center", "gate")
+	add_waypoint(e_spawn_pos, "enemy_base_spawn", "base", "spawn")
+	add_waypoint(_north_pos(-31.5, 0.0, 148.0), "enemy_base_west", "base", "staging")
+	add_waypoint(_north_pos(31.5, 0.0, 148.0), "enemy_base_east", "base", "staging")
 	add_waypoint(enemy_core_pos, "enemy_core", "base", "core")
 
 	_frontline_spine = [
 		friendly_core_pos,
-		Vector3(0.0, 0.0, 81.0),
-		Vector3(0.0, 0.0, 70.0),
+		f_spawn_pos,
+		_south_pos(0.0, 0.0, 136.0),
 		pos_a,
-		Vector3(0.0, 0.0, 24.0),
+		_south_pos(-2.0, 0.0, 36.0),
 		pos_b,
-		Vector3(0.0, 0.0, -24.0),
+		_north_pos(-2.0, 0.0, 36.0),
 		pos_c,
-		Vector3(0.0, 0.0, -70.0),
-		Vector3(0.0, 0.0, -81.0),
+		_north_pos(0.0, 0.0, 136.0),
+		e_spawn_pos,
 		enemy_core_pos,
 	]
 
-	# --- West Lane (clears RuinOuter, AlleyBlock, and AlleyWalls) ---
-	add_waypoint(Vector3(-31.5, 0.0, 70.0), "west_gate_south", "west", "gate")
-	add_waypoint(Vector3(-28.0, 0.0, 58.0), "west_south_corridor", "west", "cross")
-	add_waypoint(Vector3(-30.0, 0.0, 36.0), "west_south_mid", "west", "corridor")
-	add_waypoint(Vector3(-36.5, 0.0, 18.0), "west_south_bypass", "west", "corridor")
-	add_waypoint(Vector3(-31.0, 0.0, 0.0), "west_center", "west", "corridor")
-	add_waypoint(Vector3(-26.5, 0.0, -18.0), "west_north_bypass", "west", "corridor")
-	add_waypoint(Vector3(-30.0, 0.0, -36.0), "west_north_mid", "west", "corridor")
-	add_waypoint(Vector3(-28.0, 0.0, -58.0), "west_north_corridor", "west", "cross")
-	add_waypoint(Vector3(-31.5, 0.0, -70.0), "west_gate_north", "west", "gate")
+	# --- West Lane (Inner Bend: clears RuinOuter, AlleyBlock, and AlleyWalls) ---
+	add_waypoint(_south_pos(-31.5, 0.0, 136.0), "west_gate_south", "west", "gate")
+	add_waypoint(_south_pos(-28.0, 0.0, 122.0), "west_south_corridor", "west", "cross")
+	add_waypoint(_south_pos(-28.0, 0.0, 96.0), "west_south_far", "west", "corridor")
+	add_waypoint(_south_pos(-27.0, 0.0, 76.0), "west_south_plant_a", "west", "cross")
+	add_waypoint(_south_pos(-30.0, 0.0, 52.0), "west_south_mid", "west", "corridor")
+	add_waypoint(_south_pos(-36.5, 0.0, 26.0), "west_south_bypass", "west", "corridor")
+	add_waypoint(Vector3(-31.5, 0.0, 0.0), "west_center", "west", "corridor")
+	add_waypoint(_north_pos(-26.5, 0.0, 26.0), "west_north_bypass", "west", "corridor")
+	add_waypoint(_north_pos(-30.0, 0.0, 52.0), "west_north_mid", "west", "corridor")
+	add_waypoint(_north_pos(-27.0, 0.0, 76.0), "west_north_plant_c", "west", "cross")
+	add_waypoint(_north_pos(-28.0, 0.0, 96.0), "west_north_far", "west", "corridor")
+	add_waypoint(_north_pos(-28.0, 0.0, 122.0), "west_north_corridor", "west", "cross")
+	add_waypoint(_north_pos(-31.5, 0.0, 136.0), "west_gate_north", "west", "gate")
 
-	# --- East Lane & Overpass (elevated Y=3.5 deck, no lateral off-bridge edges) ---
-	add_waypoint(Vector3(31.5, 0.0, 70.0), "east_gate_south", "east", "gate")
-	add_waypoint(Vector3(27.0, 0.0, 58.0), "east_south_corridor", "east", "cross")
-	add_waypoint(Vector3(32.0, 0.0, 35.0), "east_ramp_south_entry", "east", "ramp_entry")
-	add_waypoint(Vector3(32.0, 3.5, 16.0), "east_ramp_south_top", "east", "ramp_exit")
-	add_waypoint(Vector3(32.0, 3.5, 0.0), "east_overpass_center", "east", "overpass")
-	add_waypoint(Vector3(32.0, 3.5, -16.0), "east_ramp_north_top", "east", "ramp_exit")
-	add_waypoint(Vector3(32.0, 0.0, -35.0), "east_ramp_north_entry", "east", "ramp_entry")
-	add_waypoint(Vector3(27.0, 0.0, -58.0), "east_north_corridor", "east", "cross")
-	add_waypoint(Vector3(31.5, 0.0, -70.0), "east_gate_north", "east", "gate")
+	# --- East Lane & Overpass (Outer Bend: elevated Y=3.5 deck at X=30, strict ramp entry/exit) ---
+	add_waypoint(_south_pos(31.5, 0.0, 136.0), "east_gate_south", "east", "gate")
+	add_waypoint(_south_pos(28.0, 0.0, 122.0), "east_south_corridor", "east", "cross")
+	add_waypoint(_south_pos(28.0, 0.0, 96.0), "east_south_far", "east", "corridor")
+	add_waypoint(_south_pos(28.0, 0.0, 76.0), "east_south_plant_a", "east", "cross")
+	add_waypoint(_south_pos(32.0, 0.0, 52.0), "east_south_mid", "east", "corridor")
+	add_waypoint(Vector3(30.0, 0.0, 35.0), "east_ramp_south_entry", "east", "ramp_entry")
+	add_waypoint(Vector3(30.0, 3.5, 16.0), "east_ramp_south_top", "east", "ramp_exit")
+	add_waypoint(Vector3(30.0, 3.5, 0.0), "east_overpass_center", "east", "overpass")
+	add_waypoint(Vector3(30.0, 3.5, -16.0), "east_ramp_north_top", "east", "ramp_exit")
+	add_waypoint(Vector3(30.0, 0.0, -35.0), "east_ramp_north_entry", "east", "ramp_entry")
+	add_waypoint(_north_pos(32.0, 0.0, 52.0), "east_north_mid", "east", "corridor")
+	add_waypoint(_north_pos(28.0, 0.0, 76.0), "east_north_plant_c", "east", "cross")
+	add_waypoint(_north_pos(28.0, 0.0, 96.0), "east_north_far", "east", "corridor")
+	add_waypoint(_north_pos(28.0, 0.0, 122.0), "east_north_corridor", "east", "cross")
+	add_waypoint(_north_pos(31.5, 0.0, 136.0), "east_gate_north", "east", "gate")
 
 	# === Connections ===
-	# Bases (route around cylindrical core fortress solid front walls via West/East gates)
-	var friendly_front_sign: float = -1.0 if friendly_core_pos.z >= enemy_core_pos.z else 1.0
-	var enemy_front_sign: float = -friendly_front_sign
-	_add_core_fortress_waypoints("friendly", friendly_core_pos, friendly_front_sign, "friendly_base_spawn", "friendly_base_west", "friendly_base_east")
+	# Bases (route around rotated cylindrical core fortress solid front walls via local West/East gates)
+	var f_right := Vector3(BEND_COS, 0.0, BEND_SIN)
+	var f_front := Vector3(BEND_SIN, 0.0, -BEND_COS)
+	_add_core_fortress_waypoints("friendly", friendly_core_pos, -1.0, "friendly_base_spawn", "friendly_base_west", "friendly_base_east", f_right, f_front)
 	connect_by_name("friendly_base_spawn", "center_gate_south")
 	connect_by_name("friendly_base_spawn", "friendly_base_west")
 	connect_by_name("friendly_base_spawn", "friendly_base_east")
 	connect_by_name("friendly_base_west", "west_gate_south")
 	connect_by_name("friendly_base_east", "east_gate_south")
 
-	_add_core_fortress_waypoints("enemy", enemy_core_pos, enemy_front_sign, "enemy_base_spawn", "enemy_base_west", "enemy_base_east")
+	var e_right := Vector3(BEND_COS, 0.0, -BEND_SIN)
+	var e_front := Vector3(BEND_SIN, 0.0, BEND_COS)
+	_add_core_fortress_waypoints("enemy", enemy_core_pos, 1.0, "enemy_base_spawn", "enemy_base_west", "enemy_base_east", e_right, e_front)
 	connect_by_name("enemy_base_spawn", "center_gate_north")
 	connect_by_name("enemy_base_spawn", "enemy_base_west")
 	connect_by_name("enemy_base_spawn", "enemy_base_east")
@@ -183,7 +212,8 @@ func build_industrial_frontline_graph(
 
 	# Center Lane
 	connect_by_name("center_gate_south", "center_south_hub")
-	connect_by_name("center_south_hub", "plant_a")
+	connect_by_name("center_south_hub", "center_south_approach")
+	connect_by_name("center_south_approach", "plant_a")
 	connect_by_name("plant_a", "center_a_bypass_e")
 	connect_by_name("center_a_bypass_e", "center_south_mid")
 	connect_by_name("center_south_mid", "center_plaza_sw")
@@ -196,34 +226,49 @@ func build_industrial_frontline_graph(
 	connect_by_name("center_plaza_ne", "center_north_mid")
 	connect_by_name("center_north_mid", "center_c_bypass_w")
 	connect_by_name("center_c_bypass_w", "plant_c")
-	connect_by_name("plant_c", "center_north_hub")
+	connect_by_name("plant_c", "center_north_approach")
+	connect_by_name("center_north_approach", "center_north_hub")
 	connect_by_name("center_north_hub", "center_gate_north")
 
 	# West Lane
 	connect_by_name("west_gate_south", "west_south_corridor")
-	connect_by_name("west_south_corridor", "west_south_mid")
+	connect_by_name("west_south_corridor", "west_south_far")
+	connect_by_name("west_south_far", "west_south_plant_a")
+	connect_by_name("west_south_plant_a", "west_south_mid")
 	connect_by_name("west_south_mid", "west_south_bypass")
 	connect_by_name("west_south_bypass", "west_center")
 	connect_by_name("west_center", "west_north_bypass")
 	connect_by_name("west_north_bypass", "west_north_mid")
-	connect_by_name("west_north_mid", "west_north_corridor")
+	connect_by_name("west_north_mid", "west_north_plant_c")
+	connect_by_name("west_north_plant_c", "west_north_far")
+	connect_by_name("west_north_far", "west_north_corridor")
 	connect_by_name("west_north_corridor", "west_gate_north")
 
 	# East Lane (Overpass: strict ramp entry -> elevated deck -> ramp exit)
 	connect_by_name("east_gate_south", "east_south_corridor")
-	connect_by_name("east_south_corridor", "east_ramp_south_entry", true, 1.15)
+	connect_by_name("east_south_corridor", "east_south_far")
+	connect_by_name("east_south_far", "east_south_plant_a")
+	connect_by_name("east_south_plant_a", "east_south_mid")
+	connect_by_name("east_south_mid", "east_ramp_south_entry", true, 1.15)
 	connect_by_name("east_ramp_south_entry", "east_ramp_south_top", true, 1.15)
 	connect_by_name("east_ramp_south_top", "east_overpass_center", true, 1.15)
 	connect_by_name("east_overpass_center", "east_ramp_north_top", true, 1.15)
 	connect_by_name("east_ramp_north_top", "east_ramp_north_entry", true, 1.15)
-	connect_by_name("east_ramp_north_entry", "east_north_corridor", true, 1.15)
+	connect_by_name("east_ramp_north_entry", "east_north_mid", true, 1.15)
+	connect_by_name("east_north_mid", "east_north_plant_c")
+	connect_by_name("east_north_plant_c", "east_north_far")
+	connect_by_name("east_north_far", "east_north_corridor")
 	connect_by_name("east_north_corridor", "east_gate_north")
 
 	# Cross-lane connectors strictly through LaneDivider gaps
 	connect_by_name("center_south_hub", "west_south_corridor", true, 1.05)
 	connect_by_name("center_south_hub", "east_south_corridor", true, 1.1)
+	connect_by_name("plant_a", "west_south_plant_a", true, 1.05)
+	connect_by_name("plant_a", "east_south_plant_a", true, 1.1)
 	connect_by_name("center_plaza_sw", "west_south_bypass", true, 1.05)
 	connect_by_name("center_plaza_nw", "west_north_bypass", true, 1.05)
+	connect_by_name("plant_c", "west_north_plant_c", true, 1.05)
+	connect_by_name("plant_c", "east_north_plant_c", true, 1.1)
 	connect_by_name("center_north_hub", "west_north_corridor", true, 1.05)
 	connect_by_name("center_north_hub", "east_north_corridor", true, 1.1)
 
@@ -659,11 +704,13 @@ func _add_core_fortress_waypoints(
 	front_sign: float,
 	base_spawn_name: String,
 	base_west_name: String,
-	base_east_name: String
+	base_east_name: String,
+	right_dir: Vector3 = Vector3.RIGHT,
+	front_dir: Vector3 = Vector3.ZERO
 ) -> void:
-	var cx: float = core_pos.x
-	var cz: float = core_pos.z
-	var approach_z: float = cz + front_sign * 14.0
+	var r_dir: Vector3 = right_dir.normalized() if right_dir.length_squared() > 0.001 else Vector3.RIGHT
+	var f_dir: Vector3 = front_dir.normalized() if front_dir.length_squared() > 0.001 else Vector3(0.0, 0.0, front_sign)
+	var base_core_xz := Vector3(core_pos.x, 0.0, core_pos.z)
 	var outer_x: float = 20.0
 	var gate_x: float = 10.7
 	var inner_r: float = 6.8
@@ -680,16 +727,16 @@ func _add_core_fortress_waypoints(
 	var inner_front: String = prefix + "_fortress_inner_front"
 	var inner_back: String = prefix + "_fortress_inner_back"
 
-	add_waypoint(Vector3(cx - outer_x, 0.0, approach_z), app_w, "base", "fortress_approach")
-	add_waypoint(Vector3(cx + outer_x, 0.0, approach_z), app_e, "base", "fortress_approach")
-	add_waypoint(Vector3(cx - outer_x, 0.0, cz), gate_out_w, "base", "fortress_gate_outer")
-	add_waypoint(Vector3(cx + outer_x, 0.0, cz), gate_out_e, "base", "fortress_gate_outer")
-	add_waypoint(Vector3(cx - gate_x, 0.0, cz), gate_w, "base", "fortress_gate")
-	add_waypoint(Vector3(cx + gate_x, 0.0, cz), gate_e, "base", "fortress_gate")
-	add_waypoint(Vector3(cx - inner_r, 0.0, cz), inner_w, "base", "fortress_inner")
-	add_waypoint(Vector3(cx + inner_r, 0.0, cz), inner_e, "base", "fortress_inner")
-	add_waypoint(Vector3(cx, 0.0, cz + front_sign * inner_r), inner_front, "base", "fortress_inner")
-	add_waypoint(Vector3(cx, 0.0, cz - front_sign * inner_r), inner_back, "base", "fortress_inner")
+	add_waypoint(base_core_xz + f_dir * 14.0 - r_dir * outer_x, app_w, "base", "fortress_approach")
+	add_waypoint(base_core_xz + f_dir * 14.0 + r_dir * outer_x, app_e, "base", "fortress_approach")
+	add_waypoint(base_core_xz - r_dir * outer_x, gate_out_w, "base", "fortress_gate_outer")
+	add_waypoint(base_core_xz + r_dir * outer_x, gate_out_e, "base", "fortress_gate_outer")
+	add_waypoint(base_core_xz - r_dir * gate_x, gate_w, "base", "fortress_gate")
+	add_waypoint(base_core_xz + r_dir * gate_x, gate_e, "base", "fortress_gate")
+	add_waypoint(base_core_xz - r_dir * inner_r, inner_w, "base", "fortress_inner")
+	add_waypoint(base_core_xz + r_dir * inner_r, inner_e, "base", "fortress_inner")
+	add_waypoint(base_core_xz + f_dir * inner_r, inner_front, "base", "fortress_inner")
+	add_waypoint(base_core_xz - f_dir * inner_r, inner_back, "base", "fortress_inner")
 
 	# Route around solid front wall from base spawn & flanks to West/East gates
 	connect_by_name(base_spawn_name, app_w)

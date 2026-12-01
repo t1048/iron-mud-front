@@ -159,7 +159,7 @@ func test_main_phase4_rematch_resets_squads_and_radio(check: Callable) -> void:
 	var enemy_core := map_node.call("get_base_core", 1) as BaseCore
 	check.call(enemy_core != null, "Enemy BaseCore found for rematch trigger")
 	if enemy_core != null:
-		enemy_core.apply_damage(enemy_core.max_hp + 500.0)
+		enemy_core.apply_damage(enemy_core.max_hp * 2.5)
 		await tree.process_frame
 		check.call(result_ui.is_result_visible(), "MatchResultUI visible after enemy core destruction")
 

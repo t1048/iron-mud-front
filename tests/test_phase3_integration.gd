@@ -93,7 +93,10 @@ func test_main_plant_capture_unlocks_forward_respawn(check: Callable) -> void:
 	var spawn_points: Array[Dictionary] = match_manager.get_available_spawn_points(0)
 	check.call(spawn_points.size() == 2, "Capturing Plant A unlocks 2 spawn points (BASE + A)")
 
-	# Destroy player mech to trigger death penalty + loadout respawn menu
+	# Initial spawn has 0.0 respawn countdown
+	check.call(is_equal_approx(main.get_player_respawn_remaining(), 0.0), "Initial spawn has 0.0s respawn countdown")
+
+	# Destroy player mech to trigger death penalty + loadout respawn menu + 6.0s countdown
 	var initial_gauge: float = match_manager.friendly_gauge
 	var mech: CharacterBody3D = main.get_active_mech()
 	check.call(mech != null, "Active mech exists before destruction")
@@ -107,10 +110,19 @@ func test_main_plant_capture_unlocks_forward_respawn(check: Callable) -> void:
 	check.call(match_manager.friendly_gauge < initial_gauge, "Player mech destruction reduces friendly force gauge")
 	check.call(loadout_ui.is_menu_open(), "Player mech destruction opens LoadoutSelectUI")
 	check.call(loadout_ui.get_spawn_points_count() == 2, "LoadoutSelectUI lists BASE and captured Plant A")
+	check.call(main.get_player_respawn_remaining() > 5.0, "Player mech destruction starts ~6.0s respawn countdown (got %.2f)" % main.get_player_respawn_remaining())
 
-	# Select Plant A forward spawn and deploy
+	# Select Plant A forward spawn while waiting (allowed), but deploy is blocked until countdown finishes
 	loadout_ui.select_spawn_point("A")
 	check.call(loadout_ui.get_selected_spawn_id() == "A", "LoadoutSelectUI selects Plant A spawn point")
+	loadout_ui.request_deploy()
+	await tree.process_frame
+	check.call(loadout_ui.is_menu_open(), "Deploy is blocked while respawn countdown > 0.0")
+	check.call(main.get_active_mech() == mech, "Active mech is not replaced while respawn countdown > 0.0")
+
+	# Advance respawn countdown to 0.0 and deploy
+	main.step_player_respawn_countdown(6.5)
+	check.call(is_equal_approx(main.get_player_respawn_remaining(), 0.0), "Respawn countdown reaches 0.0 after delay")
 	loadout_ui.request_deploy()
 	await tree.process_frame
 
@@ -158,8 +170,8 @@ func test_main_enemy_core_destruction_victory_and_rematch_reset(check: Callable)
 		await tree.process_frame
 		return
 
-	# Destroy enemy core -> VICTORY
-	enemy_core.apply_damage(enemy_core.max_hp + 500.0)
+	# Destroy enemy core -> VICTORY (accounts for 0.5x shielded multiplier at 0 plants)
+	enemy_core.apply_damage(enemy_core.max_hp * 2.5)
 	await tree.process_frame
 
 	check.call(match_manager.is_match_ended, "Destroying enemy core ends match")

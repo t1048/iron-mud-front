@@ -132,17 +132,21 @@ func test_base_core_damage_destruction_and_reset(check: Callable) -> void:
 	)
 
 	check.call(is_equal_approx(core.get_hp_ratio(), 1.0) and not core.is_destroyed(), "BaseCore starts at full HP and alive")
+	check.call(is_equal_approx(core.damage_multiplier, 0.5), "BaseCore starts with default damage_multiplier 0.5")
 	check.call(core.get_node_or_null("CoreHitbox") is Area3D, "BaseCore.tscn includes child Area3D CoreHitbox")
 
+	# Default 0.5x shielded multiplier
 	var dmg1: float = core.apply_damage(500.0)
-	check.call(is_equal_approx(dmg1, 500.0) and is_equal_approx(core.current_hp, 1500.0), "apply_damage reduces core HP to 1500")
-	check.call(is_equal_approx(core.get_hp_ratio(), 0.75), "get_hp_ratio returns 0.75")
+	check.call(is_equal_approx(dmg1, 250.0) and is_equal_approx(core.current_hp, 1750.0), "apply_damage scales by default 0.5x multiplier (500 -> 250, hp=1750)")
+	check.call(is_equal_approx(core.get_hp_ratio(), 0.875), "get_hp_ratio returns 0.875")
 
+	# Exposed 1.0x multiplier
+	core.set_damage_multiplier(1.0)
 	var dmg2: float = core.receive_hit(500.0)
-	check.call(is_equal_approx(dmg2, 500.0) and is_equal_approx(core.current_hp, 1000.0), "receive_hit reduces core HP to 1000")
+	check.call(is_equal_approx(dmg2, 500.0) and is_equal_approx(core.current_hp, 1250.0), "receive_hit at 1.0x reduces core HP to 1250")
 
 	var dmg3: float = core.apply_part_damage("torso", 1400.0)
-	check.call(is_equal_approx(dmg3, 1000.0) and is_equal_approx(core.current_hp, 0.0), "apply_part_damage clamps HP at 0 and returns actual applied damage")
+	check.call(is_equal_approx(dmg3, 1250.0) and is_equal_approx(core.current_hp, 0.0), "apply_part_damage clamps HP at 0 and returns actual applied damage")
 	check.call(core.is_destroyed(), "BaseCore reports is_destroyed() == true at 0 HP")
 	check.call(destroyed_events.size() == 1 and destroyed_events[0] == 1, "core_destroyed emitted once for team 1")
 	check.call(damaged_events.size() == 3, "core_damaged emitted 3 times")
@@ -156,6 +160,14 @@ func test_base_core_damage_destruction_and_reset(check: Callable) -> void:
 
 	core.reset_core()
 	check.call(not core.is_destroyed() and is_equal_approx(core.get_hp_ratio(), 1.0), "reset_core restores BaseCore to full HP")
+
+	# Negative multiplier clamps to 0.0; 1.25x scales up
+	core.set_damage_multiplier(-2.0)
+	check.call(is_equal_approx(core.damage_multiplier, 0.0), "set_damage_multiplier clamps negative values to 0.0")
+	check.call(is_equal_approx(core.apply_damage(100.0), 0.0), "0.0x damage_multiplier deals 0 damage")
+	core.set_damage_multiplier(1.25)
+	var dmg_vuln: float = core.apply_damage(200.0)
+	check.call(is_equal_approx(dmg_vuln, 250.0) and is_equal_approx(core.current_hp, 1750.0), "1.25x damage_multiplier deals 250 damage from 200 raw")
 
 	container.queue_free()
 	await tree.process_frame
@@ -196,10 +208,11 @@ func test_match_manager_core_destroyed_plant_drain_and_spawns(check: Callable) -
 	container.add_child(e_core)
 
 	var mm := MatchManager.new()
-	mm.match_duration = 480.0
-	mm.initial_gauge = 1000.0
-	mm.kill_gauge_penalty = 100.0
-	mm.plant_advantage_drain_per_sec = 3.0
+	check.call(is_equal_approx(mm.match_duration, 480.0), "Default match_duration is 480.0")
+	check.call(is_equal_approx(mm.initial_gauge, 1000.0), "Default initial_gauge is 1000.0")
+	check.call(is_equal_approx(mm.kill_gauge_penalty, 12.0), "Default kill_gauge_penalty is 12.0")
+	check.call(is_equal_approx(mm.plant_advantage_drain_per_sec, 1.0), "Default plant_advantage_drain_per_sec is 1.0")
+	check.call(is_equal_approx(mm.plant_capture_gauge_penalty, 25.0), "Default plant_capture_gauge_penalty is 25.0")
 	container.add_child(mm)
 
 	var f_base := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 80.0))
@@ -223,10 +236,10 @@ func test_match_manager_core_destroyed_plant_drain_and_spawns(check: Callable) -
 	check.call(f_spawns_2.size() == 3, "Friendly has BASE + Plant A + Plant B spawn points")
 	check.call(e_spawns_0.size() == 1, "Enemy still has only BASE spawn point")
 
-	# Plant advantage drain: 2 plant advantage * 3.0/sec * 10 sec = 60.0 enemy gauge drained
+	# Plant advantage drain: 2 plant advantage * 1.0/sec * 10 sec = 20.0 enemy gauge drained
 	mm.step_match(10.0)
 	check.call(is_equal_approx(mm.time_remaining, 470.0), "step_match decrements match timer to 470.0")
-	check.call(is_equal_approx(mm.enemy_gauge, 940.0), "Plant advantage drains enemy gauge by 60.0 (got %.2f)" % mm.enemy_gauge)
+	check.call(is_equal_approx(mm.enemy_gauge, 980.0), "Plant advantage drains enemy gauge by 20.0 (got %.2f)" % mm.enemy_gauge)
 	check.call(is_equal_approx(mm.friendly_gauge, 1000.0), "Friendly gauge remains 1000.0 while holding plant advantage")
 
 	# Enemy core destroyed -> friendly wins with CORE_DESTROYED
@@ -294,6 +307,177 @@ func test_match_manager_gauge_depleted_and_time_up_rules(check: Callable) -> voi
 	mm.reset_match()
 	mm.step_match(61.0)
 	check.call(mm.is_match_ended and mm.winner_team == -1 and mm.win_reason == "TIME_UP", "Time up with equal core HP and gauge results in draw (-1)")
+
+	container.queue_free()
+	await tree.process_frame
+
+
+func test_match_manager_rebalance_kill_penalty_and_plant_capture_bonus(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var container := Node3D.new()
+	container.name = "MatchRebalanceTestContainer"
+	tree.root.add_child(container)
+
+	var plant_a := RelayPlant.new()
+	plant_a.plant_id = "A"
+	plant_a.owner_team = -1
+	plant_a.capture_time = 8.0
+	container.add_child(plant_a)
+
+	var plant_b := RelayPlant.new()
+	plant_b.plant_id = "B"
+	plant_b.owner_team = -1
+	plant_b.capture_time = 8.0
+	container.add_child(plant_b)
+
+	var f_core := BaseCore.new()
+	f_core.team_id = 0
+	f_core.max_hp = 2000.0
+	container.add_child(f_core)
+
+	var e_core := BaseCore.new()
+	e_core.team_id = 1
+	e_core.max_hp = 2000.0
+	container.add_child(e_core)
+
+	var mm := MatchManager.new()
+	container.add_child(mm)
+	mm.setup_match([plant_a, plant_b], f_core, e_core, Transform3D.IDENTITY, Transform3D.IDENTITY)
+
+	var bonus_events: Array = []
+	mm.plant_captured_bonus.connect(func(cap_team: int, pen_team: int, pid: String, amount: float) -> void:
+		bonus_events.append([cap_team, pen_team, pid, amount])
+	)
+
+	# 1. Default kill penalty is 12.0
+	mm.on_mech_destroyed(0)
+	check.call(is_equal_approx(mm.friendly_gauge, 988.0), "Friendly kill reduces gauge by 12.0 to 988.0 (got %.2f)" % mm.friendly_gauge)
+	mm.on_mech_destroyed(1)
+	check.call(is_equal_approx(mm.enemy_gauge, 988.0), "Enemy kill reduces gauge by 12.0 to 988.0 (got %.2f)" % mm.enemy_gauge)
+
+	# 2. Capturing neutral plant A by team 0 deducts 25.0 from enemy gauge & emits signal once
+	var friendly := MockBattleMech.new()
+	friendly.team_id = 0
+	container.add_child(friendly)
+	var enemy := MockBattleMech.new()
+	enemy.team_id = 1
+	container.add_child(enemy)
+
+	plant_a.register_mech(friendly)
+	plant_a.step_plant(8.0)
+	check.call(plant_a.owner_team == 0, "Friendly captures plant A")
+	check.call(is_equal_approx(mm.enemy_gauge, 963.0), "Plant A capture deducts 25.0 from enemy gauge (988 -> 963, got %.2f)" % mm.enemy_gauge)
+	check.call(bonus_events.size() == 1, "plant_captured_bonus emitted once on capture")
+	if bonus_events.size() == 1:
+		check.call(
+			int(bonus_events[0][0]) == 0 and int(bonus_events[0][1]) == 1 and str(bonus_events[0][2]) == "A" and is_equal_approx(float(bonus_events[0][3]), 25.0),
+			"plant_captured_bonus payload matches (0, 1, 'A', 25.0)"
+		)
+
+	# 3. Enemy neutralizes plant A -> no capture bonus yet; enemy captures plant A -> deducts 25.0 from friendly
+	plant_a.unregister_mech(friendly)
+	plant_a.register_mech(enemy)
+	plant_a.step_plant(8.0)
+	check.call(plant_a.owner_team == -1, "Enemy neutralizes plant A")
+	check.call(is_equal_approx(mm.friendly_gauge, 988.0) and bonus_events.size() == 1, "Neutralization does not trigger plant_captured_bonus")
+
+	plant_a.step_plant(8.0)
+	check.call(plant_a.owner_team == 1, "Enemy captures plant A")
+	check.call(is_equal_approx(mm.friendly_gauge, 963.0), "Enemy plant A capture deducts 25.0 from friendly gauge (got %.2f)" % mm.friendly_gauge)
+	check.call(bonus_events.size() == 2 and int(bonus_events[1][0]) == 1 and int(bonus_events[1][1]) == 0, "plant_captured_bonus emitted for enemy capture")
+
+	# 4. Plant capture bonus depleting gauge clamps at 0 and triggers GAUGE_DEPLETED match end
+	mm.enemy_gauge = 10.0
+	plant_b.register_mech(friendly)
+	plant_b.step_plant(8.0)
+	check.call(is_equal_approx(mm.enemy_gauge, 0.0), "Plant capture bonus clamps opposing gauge at 0.0")
+	check.call(mm.is_match_ended and mm.winner_team == 0 and mm.win_reason == MatchManager.REASON_GAUGE_DEPLETED, "Depleting gauge via plant capture ends match with GAUGE_DEPLETED")
+
+	container.queue_free()
+	await tree.process_frame
+
+
+func test_match_manager_plant_to_core_defense_link(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var container := Node3D.new()
+	container.name = "CoreDefenseLinkTestContainer"
+	tree.root.add_child(container)
+
+	var plant_a := RelayPlant.new()
+	plant_a.plant_id = "A"
+	plant_a.capture_time = 8.0
+	container.add_child(plant_a)
+
+	var plant_b := RelayPlant.new()
+	plant_b.plant_id = "B"
+	plant_b.capture_time = 8.0
+	container.add_child(plant_b)
+
+	var plant_c := RelayPlant.new()
+	plant_c.plant_id = "C"
+	plant_c.capture_time = 8.0
+	container.add_child(plant_c)
+
+	var f_core := BaseCore.new()
+	f_core.team_id = 0
+	f_core.max_hp = 2000.0
+	container.add_child(f_core)
+
+	var e_core := BaseCore.new()
+	e_core.team_id = 1
+	e_core.max_hp = 2000.0
+	container.add_child(e_core)
+
+	var mm := MatchManager.new()
+	container.add_child(mm)
+	mm.setup_match([plant_a, plant_b, plant_c], f_core, e_core, Transform3D.IDENTITY, Transform3D.IDENTITY)
+
+	# 0 plants owned -> both cores 0.5x SHIELDED
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(0), 0.5) and mm.get_core_defense_state(0) == "SHIELDED", "Friendly core starts SHIELDED (0.5x)")
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(1), 0.5) and mm.get_core_defense_state(1) == "SHIELDED", "Enemy core starts SHIELDED (0.5x)")
+	check.call(is_equal_approx(f_core.damage_multiplier, 0.5) and is_equal_approx(e_core.damage_multiplier, 0.5), "Both BaseCore nodes synced to 0.5x at match start")
+
+	var friendly := MockBattleMech.new()
+	friendly.team_id = 0
+	container.add_child(friendly)
+	var enemy := MockBattleMech.new()
+	enemy.team_id = 1
+	container.add_child(enemy)
+
+	# 1 plant owned by friendly -> enemy core still 0.5x SHIELDED
+	plant_a.register_mech(friendly)
+	plant_a.step_plant(8.0)
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(1), 0.5) and mm.get_core_defense_state(1) == "SHIELDED", "1 friendly plant keeps enemy core SHIELDED (0.5x)")
+	var d1: float = e_core.apply_damage(100.0)
+	check.call(is_equal_approx(d1, 50.0), "SHIELDED enemy core takes 50 damage from 100 raw (got %.1f)" % d1)
+
+	# 2 plants owned by friendly -> enemy core 1.0x EXPOSED
+	plant_b.register_mech(friendly)
+	plant_b.step_plant(8.0)
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(1), 1.0) and mm.get_core_defense_state(1) == "EXPOSED", "2 friendly plants set enemy core EXPOSED (1.0x)")
+	check.call(is_equal_approx(e_core.damage_multiplier, 1.0), "Enemy BaseCore synced to 1.0x")
+	var d2: float = e_core.apply_damage(100.0)
+	check.call(is_equal_approx(d2, 100.0), "EXPOSED enemy core takes 100 damage from 100 raw (got %.1f)" % d2)
+
+	# 3 plants owned by friendly -> enemy core 1.25x VULNERABLE
+	plant_c.register_mech(friendly)
+	plant_c.step_plant(8.0)
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(1), 1.25) and mm.get_core_defense_state(1) == "VULNERABLE", "3 friendly plants set enemy core VULNERABLE (1.25x)")
+	check.call(is_equal_approx(e_core.damage_multiplier, 1.25), "Enemy BaseCore synced to 1.25x")
+	var d3: float = e_core.apply_damage(100.0)
+	check.call(is_equal_approx(d3, 125.0), "VULNERABLE enemy core takes 125 damage from 100 raw (got %.1f)" % d3)
+
+	var snap: Dictionary = mm.get_snapshot()
+	check.call(str(snap.get("enemy_core_defense_state", "")) == "VULNERABLE" and is_equal_approx(float(snap.get("enemy_core_damage_multiplier", 0.0)), 1.25), "Snapshot reports enemy core VULNERABLE / 1.25x")
+	check.call(str(snap.get("friendly_core_defense_state", "")) == "SHIELDED" and is_equal_approx(float(snap.get("friendly_core_damage_multiplier", 0.0)), 0.5), "Snapshot reports friendly core SHIELDED / 0.5x")
+
+	# Neutralizing plant C drops enemy core back to 1.0x EXPOSED
+	plant_c.unregister_mech(friendly)
+	plant_c.register_mech(enemy)
+	plant_c.step_plant(8.0)
+	check.call(plant_c.owner_team == -1, "Plant C neutralized")
+	check.call(is_equal_approx(mm.get_core_damage_multiplier(1), 1.0) and mm.get_core_defense_state(1) == "EXPOSED", "Losing 3rd plant reverts enemy core to EXPOSED (1.0x)")
+	check.call(is_equal_approx(e_core.damage_multiplier, 1.0), "Enemy BaseCore synced back to 1.0x after neutralization")
 
 	container.queue_free()
 	await tree.process_frame

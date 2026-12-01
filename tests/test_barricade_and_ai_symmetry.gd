@@ -152,7 +152,7 @@ func test_nav_graph_overpass_elevation_and_no_off_bridge_shortcuts(check: Callab
 			check.call(op_pos.y >= 3.0, "east_overpass_center is at deck height Y >= 3.0 (got %.2f)" % op_pos.y)
 
 		# Path from bridge center to Plant B must descend a ramp rather than jumping sideways off the bridge
-		var bridge_to_b: PackedVector3Array = graph.compute_path(Vector3(32.0, 3.5, 0.0), Vector3(0.0, 0.0, 0.0))
+		var bridge_to_b: PackedVector3Array = graph.compute_path(Vector3(30.0, 3.5, 0.0), Vector3(0.0, 0.0, 0.0))
 		var descends_via_ramp: bool = false
 		for pt in bridge_to_b:
 			if absf(pt.z) >= 30.0 and pt.y <= 0.5:

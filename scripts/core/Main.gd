@@ -44,6 +44,8 @@ const RADIO_SLOT_COMMANDS: Dictionary = {
 	4: "DEFEND",
 }
 
+@export var player_respawn_delay: float = 6.0
+
 @onready var fallback_camera: Camera3D = get_node_or_null("Camera3D") as Camera3D
 @onready var fallback_hud: CanvasLayer = get_node_or_null("HUD") as CanvasLayer
 @onready var fallback_status_label: Label = get_node_or_null("HUD/StatusLabel") as Label
@@ -79,6 +81,7 @@ var _enemy_core: BaseCore = null
 var _squad_mech_root: Node3D = null
 var _relay_plants: Array = []
 var _nav_graph: Node = null
+var _player_respawn_remaining: float = 0.0
 
 
 func _ready() -> void:
@@ -174,6 +177,8 @@ func _physics_process(delta: float) -> void:
 		_status_timer = maxf(0.0, _status_timer - delta)
 		if _status_timer <= 0.0:
 			_status_message = ""
+
+	step_player_respawn_countdown(delta)
 
 	var overlay_open: bool = is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open()
 	var match_ended: bool = is_instance_valid(match_manager) and match_manager.is_match_ended
@@ -299,10 +304,32 @@ func open_loadout_menu() -> void:
 	if is_instance_valid(loadout_ui):
 		_refresh_loadout_spawn_points()
 		loadout_ui.open_menu(_current_role_id)
+		_sync_loadout_respawn_countdown()
 		if not _current_part_paths.is_empty() and loadout_ui.has_method("apply_part_paths"):
 			loadout_ui.call("apply_part_paths", _current_part_paths)
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func get_player_respawn_remaining() -> float:
+	return _player_respawn_remaining
+
+
+func step_player_respawn_countdown(delta: float) -> void:
+	if _player_respawn_remaining > 0.0:
+		_player_respawn_remaining = maxf(0.0, _player_respawn_remaining - maxf(0.0, delta))
+		_sync_loadout_respawn_countdown()
+
+
+func _get_player_respawn_delay() -> float:
+	if is_instance_valid(squad_roster) and "player_respawn_delay" in squad_roster:
+		return maxf(0.0, float(squad_roster.get("player_respawn_delay")))
+	return maxf(0.0, player_respawn_delay)
+
+
+func _sync_loadout_respawn_countdown() -> void:
+	if is_instance_valid(loadout_ui) and loadout_ui.has_method("set_respawn_countdown"):
+		loadout_ui.call("set_respawn_countdown", _player_respawn_remaining)
 
 
 func close_loadout_menu() -> void:
@@ -1226,6 +1253,11 @@ func _on_mech_weapon_fired(recoil_strength: float) -> void:
 
 
 func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
+	if _player_respawn_remaining > 0.0:
+		if is_instance_valid(loadout_ui):
+			loadout_ui.visible = true
+			_sync_loadout_respawn_countdown()
+		return
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
 	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
 	var x_gadget_id: String = loadout_ui.get_selected_x_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_x_gadget_id") else ""
@@ -1281,6 +1313,7 @@ func _on_player_mech_destroyed() -> void:
 		match_manager.on_mech_destroyed(0)
 		if match_manager.is_match_ended:
 			return
+	_player_respawn_remaining = _get_player_respawn_delay()
 	_set_status_message("MECH DESTROYED // SELECT REDEPLOY LOADOUT", 5.0)
 	open_loadout_menu()
 
@@ -1291,6 +1324,8 @@ func _on_match_state_updated(snapshot: Dictionary) -> void:
 
 
 func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> void:
+	_player_respawn_remaining = 0.0
+	_sync_loadout_respawn_countdown()
 	if is_settings_menu_open():
 		close_settings_menu()
 	if is_loadout_menu_open():
@@ -1302,6 +1337,8 @@ func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> v
 
 
 func _on_rematch_requested() -> void:
+	_player_respawn_remaining = 0.0
+	_sync_loadout_respawn_countdown()
 	var tree := get_tree()
 	if tree != null:
 		tree.paused = false

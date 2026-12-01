@@ -16,6 +16,7 @@ const COLOR_DEAD_GLOW := Color(0.14, 0.12, 0.12, 1.0)
 @export var alert_reemit_interval: float = 1.5
 
 var current_hp: float = 2000.0
+var damage_multiplier: float = 0.5
 var _destroyed: bool = false
 var _glow_material: StandardMaterial3D = null
 var _under_attack_timer: float = 0.0
@@ -104,11 +105,18 @@ func detect_enemy_intruder(candidate_mechs: Array = []) -> Node:
 	return nearest_intruder
 
 
+func set_damage_multiplier(mult: float) -> void:
+	damage_multiplier = maxf(0.0, mult)
+
+
 func apply_damage(amount: float, attacker: Node = null) -> float:
 	if _destroyed or amount <= 0.0:
 		return 0.0
+	var scaled_amount: float = amount * maxf(0.0, damage_multiplier)
+	if scaled_amount <= 0.0:
+		return 0.0
 	var before: float = current_hp
-	current_hp = maxf(0.0, current_hp - amount)
+	current_hp = maxf(0.0, current_hp - scaled_amount)
 	var applied: float = before - current_hp
 	_update_core_visuals()
 	if applied > 0.0:
@@ -176,6 +184,7 @@ func get_state_dict() -> Dictionary:
 		"hp_ratio": get_hp_ratio(),
 		"destroyed": is_destroyed(),
 		"under_attack": is_under_attack(),
+		"damage_multiplier": damage_multiplier,
 		"position": get_core_position(),
 	}
 

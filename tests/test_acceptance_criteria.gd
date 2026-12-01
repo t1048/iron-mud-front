@@ -492,7 +492,7 @@ func test_ac05_plant_capture_and_core_destruction(check: Callable) -> void:
 	var enemy_core: BaseCore = map_node.get_base_core(1)
 	check.call(enemy_core != null, "AC-05: Enemy BaseCore exists on map")
 	if enemy_core != null:
-		enemy_core.apply_damage(enemy_core.max_hp + 500.0)
+		enemy_core.apply_damage(enemy_core.max_hp * 2.5)
 		await tree.process_frame
 		check.call(bool(end_info["fired"]), "AC-05: Destroying enemy BaseCore emits MatchManager.match_ended")
 		check.call(int(end_info["winner"]) == 0, "AC-05: Winner team is friendly (0)")

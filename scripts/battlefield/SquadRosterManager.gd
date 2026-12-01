@@ -476,9 +476,10 @@ func _on_ai_mech_destroyed(slot_index: int) -> void:
 
 
 func _select_spawn_transform(team_id: int, team_slot: int, prefer_forward_plant: bool) -> Transform3D:
+	var fallback_yaw: float = deg_to_rad(-15.0) if team_id == 0 else deg_to_rad(195.0)
 	var base_tf: Transform3D = Transform3D(
-		Basis.IDENTITY,
-		Vector3(0.0, 0.2, 80.0 if team_id == 0 else -80.0)
+		Basis(Vector3.UP, fallback_yaw),
+		Vector3(-38.0464, 0.2, 141.9911 if team_id == 0 else -141.9911)
 	)
 	var chosen_tf: Transform3D = base_tf
 

@@ -445,6 +445,7 @@ func test_pile_bunker_structure_targets_direct_damage_no_grab(check: Callable) -
 	var core := core_packed.instantiate() as BaseCore
 	core.team_id = 1
 	core.max_hp = 2000.0
+	core.set_damage_multiplier(1.0)
 	arena_c.add_child(core)
 	core.global_position = Vector3(0.0, 0.0, -5.0)
 	await tree.physics_frame

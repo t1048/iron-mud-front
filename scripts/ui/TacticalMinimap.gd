@@ -21,12 +21,13 @@ const COLOR_CORE_ALERT := Color(1.0, 0.16, 0.12, 1.0)
 const COLOR_SENSOR_FILL := Color(0.28, 0.82, 0.76, 0.10)
 const COLOR_SENSOR_RING := Color(0.36, 0.92, 0.84, 0.55)
 const COLOR_SENSOR_MARKER := Color(0.42, 0.96, 0.88, 0.95)
+const COLOR_FRONTLINE_SPINE := Color(0.55, 0.62, 0.46, 0.42)
 
 const HEADER_HEIGHT: float = 20.0
 const PADDING: float = 6.0
 
-var _min_xz: Vector2 = Vector2(-80.0, -120.0)
-var _max_xz: Vector2 = Vector2(80.0, 120.0)
+var _min_xz: Vector2 = Vector2(-92.0, -184.0)
+var _max_xz: Vector2 = Vector2(50.0, 184.0)
 var _obstacles: Array[Rect2] = []
 var _player_pos: Vector3 = Vector3.ZERO
 var _player_yaw: float = 0.0
@@ -200,6 +201,11 @@ func _draw() -> void:
 		draw_rect(r, COLOR_OBSTACLE_FILL, true)
 		draw_rect(r, COLOR_OBSTACLE_EDGE, false, 1.0)
 
+	# Frontline corridor spine (Friendly Core -> Plants A/B/C -> Enemy Core) showing bent route
+	var spine_pts := _build_frontline_spine_points()
+	if spine_pts.size() >= 2:
+		draw_polyline(spine_pts, COLOR_FRONTLINE_SPINE, 1.8, true)
+
 	# Friendly Recon Sensor coverage rings & markers
 	if not _recon_sensors.is_empty():
 		var span_x: float = maxf(_max_xz.x - _min_xz.x, 1.0)
@@ -310,6 +316,39 @@ func _extract_minimap_pos(pos_val: Variant) -> Vector2:
 	if pos_val is Vector2:
 		return world_xz_to_minimap(pos_val)
 	return world_xz_to_minimap(Vector2.ZERO)
+
+
+func _build_frontline_spine_points() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var f_core_pos: Variant = null
+	var e_core_pos: Variant = null
+	for core_item in _cores:
+		if not (core_item is Dictionary):
+			continue
+		var t_id: int = int((core_item as Dictionary).get("team_id", -1))
+		if t_id == 0:
+			f_core_pos = (core_item as Dictionary).get("position", null)
+		elif t_id == 1:
+			e_core_pos = (core_item as Dictionary).get("position", null)
+
+	var plant_entries: Array[Dictionary] = []
+	for plant_item in _plants:
+		if not (plant_item is Dictionary):
+			continue
+		var pd: Dictionary = plant_item as Dictionary
+		var p2d: Vector2 = _extract_minimap_pos(pd.get("position", Vector3.ZERO))
+		plant_entries.append({"id": str(pd.get("id", "")).to_upper(), "pos": p2d})
+	plant_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float((a["pos"] as Vector2).y) > float((b["pos"] as Vector2).y)
+	)
+
+	if f_core_pos != null:
+		pts.append(_extract_minimap_pos(f_core_pos))
+	for pe in plant_entries:
+		pts.append(pe["pos"] as Vector2)
+	if e_core_pos != null:
+		pts.append(_extract_minimap_pos(e_core_pos))
+	return pts
 
 
 func _normalize_recon_sensors(sensors: Array) -> Array[Dictionary]:

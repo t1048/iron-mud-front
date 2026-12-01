@@ -1,16 +1,20 @@
 class_name IndustrialRuinsMap
 extends Node3D
 
-const MAP_MIN_XZ := Vector2(-45.0, -110.0)
-const MAP_MAX_XZ := Vector2(45.0, 110.0)
+const MAP_MIN_XZ := Vector2(-92.0, -184.0)
+const MAP_MAX_XZ := Vector2(50.0, 184.0)
 
-const FALLBACK_FRIENDLY_SPAWN := Vector3(0.0, 1.5, 81.0)
-const FALLBACK_ENEMY_SPAWN := Vector3(0.0, 1.5, -81.0)
-const FALLBACK_FRIENDLY_CORE := Vector3(0.0, 4.6, 98.0)
-const FALLBACK_ENEMY_CORE := Vector3(0.0, 4.6, -98.0)
-const FALLBACK_PLANT_A := Vector3(-6.0, 0.0, 44.0)
+const BEND_HALF_ANGLE_DEG := 15.0
+const BEND_COS := 0.9659258262890683
+const BEND_SIN := 0.25881904510252074
+
+const FALLBACK_FRIENDLY_SPAWN := Vector3(-38.0464, 1.5, 141.9911)
+const FALLBACK_ENEMY_SPAWN := Vector3(-38.0464, 1.5, -141.9911)
+const FALLBACK_FRIENDLY_CORE := Vector3(-42.4463, 4.6, 158.4118)
+const FALLBACK_ENEMY_CORE := Vector3(-42.4463, 4.6, -158.4118)
+const FALLBACK_PLANT_A := Vector3(-19.6702, 0.0, 73.4104)
 const FALLBACK_PLANT_B := Vector3(0.0, 0.0, 0.0)
-const FALLBACK_PLANT_C := Vector3(6.0, 0.0, -44.0)
+const FALLBACK_PLANT_C := Vector3(-19.6702, 0.0, -73.4104)
 
 const ENV_TEXTURE_PATHS := {
 	"concrete": "res://assets/textures/env_concrete_wall.png",
@@ -57,8 +61,8 @@ func get_base_spawn_transform(team_id: int) -> Transform3D:
 	if marker != null:
 		return _node_map_transform(marker)
 	if team_id == 0:
-		return Transform3D(Basis.IDENTITY, FALLBACK_FRIENDLY_SPAWN)
-	return Transform3D(Basis(Vector3.UP, PI), FALLBACK_ENEMY_SPAWN)
+		return Transform3D(Basis(Vector3.UP, deg_to_rad(-BEND_HALF_ANGLE_DEG)), FALLBACK_FRIENDLY_SPAWN)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(BEND_HALF_ANGLE_DEG + 180.0)), FALLBACK_ENEMY_SPAWN)
 
 
 func get_core_transform(team_id: int) -> Transform3D:
@@ -66,8 +70,8 @@ func get_core_transform(team_id: int) -> Transform3D:
 	if marker != null:
 		return _node_map_transform(marker)
 	if team_id == 0:
-		return Transform3D(Basis.IDENTITY, FALLBACK_FRIENDLY_CORE)
-	return Transform3D(Basis(Vector3.UP, PI), FALLBACK_ENEMY_CORE)
+		return Transform3D(Basis(Vector3.UP, deg_to_rad(-BEND_HALF_ANGLE_DEG)), FALLBACK_FRIENDLY_CORE)
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(BEND_HALF_ANGLE_DEG + 180.0)), FALLBACK_ENEMY_CORE)
 
 
 func get_plant_transforms() -> Dictionary:
@@ -437,6 +441,14 @@ func _add_cyl(
 	return mi
 
 
+func _south_pos(u: float, y: float, s: float) -> Vector3:
+	return Vector3(u * BEND_COS - s * BEND_SIN, y, u * BEND_SIN + s * BEND_COS)
+
+
+func _north_pos(u: float, y: float, t: float) -> Vector3:
+	return Vector3(u * BEND_COS - t * BEND_SIN, y, -(u * BEND_SIN + t * BEND_COS))
+
+
 func _build_ruin_architecture(parent: Node3D) -> void:
 	var building_paths: Array[String] = [
 		"WestLane/RuinOuterNorth",
@@ -445,11 +457,15 @@ func _build_ruin_architecture(parent: Node3D) -> void:
 		"WestLane/AlleyBlockNorth",
 		"WestLane/AlleyBlockSouth",
 		"LaneDividers/DividerWC_North",
+		"LaneDividers/DividerWC_NorthFar",
 		"LaneDividers/DividerWC_Center",
 		"LaneDividers/DividerWC_South",
+		"LaneDividers/DividerWC_SouthFar",
 		"LaneDividers/DividerCE_North",
+		"LaneDividers/DividerCE_NorthFar",
 		"LaneDividers/DividerCE_Center",
 		"LaneDividers/DividerCE_South",
+		"LaneDividers/DividerCE_SouthFar",
 	]
 
 	for idx in range(building_paths.size()):
@@ -575,7 +591,12 @@ func _build_ruin_architecture(parent: Node3D) -> void:
 			)
 
 	# Broken alley walls: exposed rebar & rubble lip
-	for wall_path in ["WestLane/AlleyWallNorthWest", "WestLane/AlleyWallSouthEast"]:
+	for wall_path in [
+		"WestLane/AlleyWallNorthWest",
+		"WestLane/AlleyWallSouthEast",
+		"WestLane/AlleyWallNorthMid",
+		"WestLane/AlleyWallSouthMid",
+	]:
 		var wall := get_node_or_null(wall_path) as StaticBody3D
 		if wall == null:
 			continue
@@ -653,23 +674,24 @@ func _build_base_fortifications(parent: Node3D) -> void:
 			var px: float = p_frac * (box_size.x - 1.4)
 			_add_box(holder, "RailPost_%d" % p_i, Vector3(px, hy + 0.38, 0.0), Vector3(0.14, 0.76, 0.14), "steel_dark")
 
-	# Base Gate Floodlight Towers (framing Center Gate North and South at Z = +/-70)
-	var gate_towers: Array[Vector3] = [
-		Vector3(-8.5, 0.0, 70.0),
-		Vector3(8.5, 0.0, 70.0),
-		Vector3(-8.5, 0.0, -70.0),
-		Vector3(8.5, 0.0, -70.0),
+	# Base Gate Floodlight Towers (framing Center Gate South and North along bent base blast walls at s=136)
+	var gate_tower_specs: Array[Dictionary] = [
+		{"pos": _south_pos(-8.5, 0.0, 136.0), "yaw": -BEND_HALF_ANGLE_DEG, "light": true},
+		{"pos": _south_pos(8.5, 0.0, 136.0), "yaw": -BEND_HALF_ANGLE_DEG, "light": false},
+		{"pos": _north_pos(-8.5, 0.0, 136.0), "yaw": BEND_HALF_ANGLE_DEG, "light": true},
+		{"pos": _north_pos(8.5, 0.0, 136.0), "yaw": BEND_HALF_ANGLE_DEG, "light": false},
 	]
-	for idx in range(gate_towers.size()):
-		var tpos: Vector3 = gate_towers[idx]
+	for idx in range(gate_tower_specs.size()):
+		var tspec: Dictionary = gate_tower_specs[idx]
 		var tower := Node3D.new()
 		tower.name = "GateFloodlightTower_%d" % idx
-		tower.position = tpos
+		tower.position = tspec["pos"] as Vector3
+		tower.rotation_degrees = Vector3(0.0, float(tspec["yaw"]), 0.0)
 		parent.add_child(tower)
 		_add_cyl(tower, "Mast", Vector3(0.0, 5.2, 0.0), 0.18, 0.28, 10.4, "steel", 8)
 		_add_box(tower, "LampBar", Vector3(0.0, 10.2, 0.0), Vector3(1.8, 0.35, 0.55), "steel_dark")
 		_add_box(tower, "LampGlow", Vector3(0.0, 10.0, 0.0), Vector3(1.5, 0.18, 0.45), "lamp_warm")
-		if idx == 0 or idx == 2:
+		if bool(tspec["light"]):
 			var light := OmniLight3D.new()
 			light.name = "GateLight"
 			light.position = Vector3(8.5, 9.2, 0.0)
@@ -759,8 +781,12 @@ func _build_container_details(parent: Node3D) -> void:
 		"CenterLane/ContainerNE",
 		"CenterLane/ContainerSW",
 		"CenterLane/ContainerSE",
+		"CenterLane/ContainerMidNorth",
+		"CenterLane/ContainerMidSouth",
 		"CenterLane/ContainerFarNorth",
 		"CenterLane/ContainerFarSouth",
+		"CenterLane/ContainerApproachNorth",
+		"CenterLane/ContainerApproachSouth",
 		"EastLane/EastApproachCoverNorth",
 		"EastLane/EastApproachCoverSouth",
 	]
@@ -842,17 +868,17 @@ func _build_overpass_and_gantry_details(parent: Node3D) -> void:
 		parent.add_child(holder)
 
 		# Upper secondary beam + truss struts
-		_add_box(holder, "UpperTrussBeam", Vector3(0.0, 7.6, 0.0), Vector3(14.5, 0.45, 0.55), "steel")
-		for i in range(-3, 4):
+		_add_box(holder, "UpperTrussBeam", Vector3(0.0, 7.6, 0.0), Vector3(12.5, 0.45, 0.55), "steel")
+		for i in range(-2, 3):
 			var tx: float = float(i) * 2.0
-			_add_box(holder, "TrussDiag_%d" % (i + 3), Vector3(tx, 7.0, 0.0), Vector3(0.18, 1.45, 0.18), "steel_dark", Vector3(0.0, 0.0, 32.0 if i % 2 == 0 else -32.0))
+			_add_box(holder, "TrussDiag_%d" % (i + 2), Vector3(tx, 7.0, 0.0), Vector3(0.18, 1.45, 0.18), "steel_dark", Vector3(0.0, 0.0, 32.0 if i % 2 == 0 else -32.0))
 
 		# Corner knee braces
-		_add_box(holder, "KneeBraceW", Vector3(-5.6, 5.2, 0.0), Vector3(0.32, 3.0, 0.32), "rust", Vector3(0.0, 0.0, -42.0))
-		_add_box(holder, "KneeBraceE", Vector3(5.6, 5.2, 0.0), Vector3(0.32, 3.0, 0.32), "rust", Vector3(0.0, 0.0, 42.0))
+		_add_box(holder, "KneeBraceW", Vector3(-4.8, 5.2, 0.0), Vector3(0.32, 3.0, 0.32), "rust", Vector3(0.0, 0.0, -42.0))
+		_add_box(holder, "KneeBraceE", Vector3(4.8, 5.2, 0.0), Vector3(0.32, 3.0, 0.32), "rust", Vector3(0.0, 0.0, 42.0))
 
 		# Hanging industrial sodium lamps
-		for lx in [-3.5, 3.5]:
+		for lx in [-3.2, 3.2]:
 			_add_box(holder, "LampHousing_%d" % int(signf(lx)), Vector3(lx, 5.82, 0.0), Vector3(1.5, 0.28, 0.65), "steel_dark")
 			_add_box(holder, "LampLens_%d" % int(signf(lx)), Vector3(lx, 5.66, 0.0), Vector3(1.3, 0.12, 0.52), "lamp_warm")
 
@@ -864,33 +890,33 @@ func _build_overpass_and_gantry_details(parent: Node3D) -> void:
 		overpass_light.omni_range = 20.0
 		holder.add_child(overpass_light)
 
-	# Under-deck cross I-beams and pipe conduits (below OverpassDeck at X=32, y=2.65)
+	# Under-deck cross I-beams and pipe conduits (below OverpassDeck at X=30, y=2.65)
 	var under := Node3D.new()
 	under.name = "OverpassUnderside"
 	parent.add_child(under)
 	for uz in [-13.0, -6.5, 0.0, 6.5, 13.0]:
-		_add_box(under, "CrossGirder_%d" % int(uz + 20.0), Vector3(32.0, 2.55, uz), Vector3(12.6, 0.42, 0.5), "steel")
-	for ux in [28.0, 36.0]:
+		_add_box(under, "CrossGirder_%d" % int(uz + 20.0), Vector3(30.0, 2.55, uz), Vector3(10.8, 0.42, 0.5), "steel")
+	for ux in [26.5, 33.5]:
 		_add_cyl(under, "UnderPipe_%d" % int(ux), Vector3(ux, 2.32, 0.0), 0.22, 0.22, 30.0, "rust", 8, Vector3(90.0, 0.0, 0.0))
 
-	# Ramp-edge hazard warning bollards (strictly outside 12m ramp width [26..38]: x=25.2 and x=38.8)
+	# Ramp-edge hazard warning bollards (strictly outside 11m ramp width [24.5..35.5]: x=23.8 and x=36.2)
 	var ramp_guides := Node3D.new()
 	ramp_guides.name = "RampWarningBollards"
 	parent.add_child(ramp_guides)
 	for rz in [-31.5, 31.5]:
-		for rx in [25.2, 38.8]:
+		for rx in [23.8, 36.2]:
 			var bname: String = "RampBollard_%d_%d" % [int(rx), int(rz + 40.0)]
 			_add_cyl(ramp_guides, bname, Vector3(rx, 0.75, rz), 0.22, 0.26, 1.5, "hazard", 8)
 			_add_cyl(ramp_guides, bname + "_Cap", Vector3(rx, 1.56, rz), 0.20, 0.20, 0.16, "lamp_warm", 8)
 
 
 func _build_industrial_skyline(parent: Node3D) -> void:
-	# Towering factory smokestacks outside playable perimeter (|x| > 45 or |z| > 110)
+	# Towering factory smokestacks outside the 30-deg bent playable perimeter (|u| > 60)
 	var stacks: Array[Dictionary] = [
-		{"name": "SmokestackNW", "pos": Vector3(-68.0, 0.0, -96.0), "h": 48.0, "r": 3.4},
-		{"name": "SmokestackNE", "pos": Vector3(68.0, 0.0, -100.0), "h": 52.0, "r": 3.8},
-		{"name": "SmokestackSW", "pos": Vector3(-70.0, 0.0, 94.0), "h": 42.0, "r": 3.1},
-		{"name": "SmokestackSE", "pos": Vector3(66.0, 0.0, 98.0), "h": 46.0, "r": 3.5},
+		{"name": "SmokestackNW", "pos": _north_pos(-68.0, 0.0, 148.0), "h": 48.0, "r": 3.4},
+		{"name": "SmokestackNE", "pos": _north_pos(68.0, 0.0, 152.0), "h": 52.0, "r": 3.8},
+		{"name": "SmokestackSW", "pos": _south_pos(-68.0, 0.0, 148.0), "h": 42.0, "r": 3.1},
+		{"name": "SmokestackSE", "pos": _south_pos(68.0, 0.0, 152.0), "h": 46.0, "r": 3.5},
 	]
 	for spec in stacks:
 		var spos: Vector3 = spec["pos"] as Vector3
@@ -907,12 +933,12 @@ func _build_industrial_skyline(parent: Node3D) -> void:
 		_add_cyl(stack_root, "TopRim", Vector3(0.0, sh + 0.4, 0.0), sr * 0.74, sr * 0.66, 1.0, "steel_dark", 12)
 		_add_cyl(stack_root, "AircraftBeacon", Vector3(0.0, sh + 1.25, 0.0), 0.55, 0.55, 0.9, "beacon_red", 8)
 
-	# Massive cylindrical industrial storage tanks outside East & West walls
+	# Massive cylindrical industrial storage tanks outside East & West bent walls
 	var tanks: Array[Dictionary] = [
-		{"name": "StorageTankW1", "pos": Vector3(-62.0, 0.0, -30.0), "r": 7.2, "h": 15.0},
-		{"name": "StorageTankW2", "pos": Vector3(-62.0, 0.0, 28.0), "r": 7.6, "h": 16.5},
-		{"name": "StorageTankE1", "pos": Vector3(62.0, 0.0, -28.0), "r": 7.5, "h": 15.5},
-		{"name": "StorageTankE2", "pos": Vector3(62.0, 0.0, 30.0), "r": 7.0, "h": 14.5},
+		{"name": "StorageTankW1", "pos": _north_pos(-64.0, 0.0, 62.0), "r": 7.2, "h": 15.0},
+		{"name": "StorageTankW2", "pos": _south_pos(-64.0, 0.0, 62.0), "r": 7.6, "h": 16.5},
+		{"name": "StorageTankE1", "pos": _north_pos(64.0, 0.0, 56.0), "r": 7.5, "h": 15.5},
+		{"name": "StorageTankE2", "pos": _south_pos(64.0, 0.0, 56.0), "r": 7.0, "h": 14.5},
 	]
 	for tspec in tanks:
 		var tpos: Vector3 = tspec["pos"] as Vector3
@@ -928,30 +954,30 @@ func _build_industrial_skyline(parent: Node3D) -> void:
 		_add_cyl(tank, "TankRoof", Vector3(0.0, th + 0.8, 0.0), tr * 0.82, tr + 0.2, 1.6, "steel_dark", 14)
 		_add_box(tank, "Catwalk", Vector3(0.0, th + 1.8, 0.0), Vector3(tr * 2.2, 0.35, 1.4), "steel")
 
-	# Overhead pipeline bridges linking the West and East tanks
-	_add_cyl(parent, "SkylinePipeWest", Vector3(-62.0, 12.0, -1.0), 0.75, 0.75, 58.0, "steel", 10, Vector3(90.0, 0.0, 0.0))
-	_add_cyl(parent, "SkylinePipeEast", Vector3(62.0, 12.5, 1.0), 0.75, 0.75, 58.0, "steel", 10, Vector3(90.0, 0.0, 0.0))
+	# Overhead pipeline bridges outside the outer East/West bends
+	_add_cyl(parent, "SkylinePipeWest", Vector3(-68.0, 12.0, 0.0), 0.75, 0.75, 64.0, "steel", 10, Vector3(90.0, 0.0, 0.0))
+	_add_cyl(parent, "SkylinePipeEast", Vector3(68.0, 12.5, 0.0), 0.75, 0.75, 64.0, "steel", 10, Vector3(90.0, 0.0, 0.0))
 
-	# Distant factory warehouse silhouettes beyond North & South walls
-	_add_box(parent, "FactoryHallNorthW", Vector3(-26.0, 11.0, -134.0), Vector3(34.0, 22.0, 22.0), "concrete_dark")
-	_add_box(parent, "FactoryHallNorthE", Vector3(26.0, 13.0, -136.0), Vector3(36.0, 26.0, 24.0), "concrete_dark")
-	_add_box(parent, "FactoryHallSouthW", Vector3(-26.0, 10.5, 134.0), Vector3(34.0, 21.0, 22.0), "concrete_dark")
-	_add_box(parent, "FactoryHallSouthE", Vector3(26.0, 12.0, 136.0), Vector3(36.0, 24.0, 24.0), "concrete_dark")
+	# Distant factory warehouse silhouettes beyond North & South bent walls (s > 195)
+	_add_box(parent, "FactoryHallNorthW", _north_pos(-26.0, 11.0, 202.0), Vector3(34.0, 22.0, 22.0), "concrete_dark", Vector3(0.0, BEND_HALF_ANGLE_DEG, 0.0))
+	_add_box(parent, "FactoryHallNorthE", _north_pos(26.0, 13.0, 204.0), Vector3(36.0, 26.0, 24.0), "concrete_dark", Vector3(0.0, BEND_HALF_ANGLE_DEG, 0.0))
+	_add_box(parent, "FactoryHallSouthW", _south_pos(-26.0, 10.5, 202.0), Vector3(34.0, 21.0, 22.0), "concrete_dark", Vector3(0.0, -BEND_HALF_ANGLE_DEG, 0.0))
+	_add_box(parent, "FactoryHallSouthE", _south_pos(26.0, 12.0, 204.0), Vector3(36.0, 24.0, 24.0), "concrete_dark", Vector3(0.0, -BEND_HALF_ANGLE_DEG, 0.0))
 
 
 func _build_battlefield_props(parent: Node3D) -> void:
 	# Oil drum clusters tucked tightly against existing cover/fortress flanks (zero nav interference)
 	var drum_clusters: Array[Vector3] = [
-		Vector3(-12.8, 0.0, 88.5),
-		Vector3(12.8, 0.0, 88.5),
-		Vector3(-12.8, 0.0, -88.5),
-		Vector3(12.8, 0.0, -88.5),
-		Vector3(-14.0, 0.0, -14.5),
-		Vector3(14.0, 0.0, 14.5),
-		Vector3(-37.2, 0.0, -16.8),
-		Vector3(-24.8, 0.0, 16.8),
-		Vector3(39.2, 0.0, -52.0),
-		Vector3(30.8, 0.0, 52.0),
+		_south_pos(-12.8, 0.0, 154.5),
+		_south_pos(12.8, 0.0, 154.5),
+		_north_pos(-12.8, 0.0, 154.5),
+		_north_pos(12.8, 0.0, 154.5),
+		Vector3(-14.0, 0.0, -15.5),
+		Vector3(14.0, 0.0, 15.5),
+		_north_pos(-37.2, 0.0, 26.8),
+		_south_pos(-24.8, 0.0, 26.8),
+		_north_pos(39.2, 0.0, 88.0),
+		_south_pos(30.8, 0.0, 88.0),
 	]
 	var drum_mats: Array[String] = ["rust", "olive", "steel_dark"]
 	for c_i in range(drum_clusters.size()):
@@ -966,12 +992,12 @@ func _build_battlefield_props(parent: Node3D) -> void:
 
 	# Concrete Jersey barriers tucked along road shoulders & perimeter walls
 	var barrier_specs: Array[Dictionary] = [
-		{"pos": Vector3(-7.6, 0.0, 62.0), "rot": 0.0},
-		{"pos": Vector3(7.6, 0.0, 62.0), "rot": 0.0},
-		{"pos": Vector3(-7.6, 0.0, -62.0), "rot": 0.0},
-		{"pos": Vector3(7.6, 0.0, -62.0), "rot": 0.0},
-		{"pos": Vector3(-24.2, 0.0, 26.0), "rot": 90.0},
-		{"pos": Vector3(24.2, 0.0, -26.0), "rot": 90.0},
+		{"pos": _south_pos(-7.6, 0.0, 126.0), "rot": -BEND_HALF_ANGLE_DEG},
+		{"pos": _south_pos(7.6, 0.0, 126.0), "rot": -BEND_HALF_ANGLE_DEG},
+		{"pos": _north_pos(-7.6, 0.0, 126.0), "rot": BEND_HALF_ANGLE_DEG},
+		{"pos": _north_pos(7.6, 0.0, 126.0), "rot": BEND_HALF_ANGLE_DEG},
+		{"pos": _south_pos(-24.2, 0.0, 56.0), "rot": -BEND_HALF_ANGLE_DEG + 90.0},
+		{"pos": _north_pos(-24.2, 0.0, 56.0), "rot": BEND_HALF_ANGLE_DEG + 90.0},
 	]
 	for b_i in range(barrier_specs.size()):
 		var bpos: Vector3 = barrier_specs[b_i]["pos"] as Vector3
@@ -986,34 +1012,38 @@ func _build_battlefield_props(parent: Node3D) -> void:
 		_add_box(barrier, "Stripe", Vector3(0.0, 0.88, 0.0), Vector3(2.9, 0.16, 0.46), "hazard")
 
 	# Industrial sector signs & warning poles near base entrances & road forks
-	var sign_positions: Array[Vector3] = [
-		Vector3(-18.5, 0.0, 68.0),
-		Vector3(18.5, 0.0, 68.0),
-		Vector3(-18.5, 0.0, -68.0),
-		Vector3(18.5, 0.0, -68.0),
-		Vector3(-17.5, 0.0, 12.0),
-		Vector3(17.5, 0.0, -12.0),
+	var sign_specs: Array[Dictionary] = [
+		{"pos": _south_pos(-18.5, 0.0, 134.0), "rot": -BEND_HALF_ANGLE_DEG},
+		{"pos": _south_pos(18.5, 0.0, 134.0), "rot": -BEND_HALF_ANGLE_DEG},
+		{"pos": _north_pos(-18.5, 0.0, 134.0), "rot": BEND_HALF_ANGLE_DEG},
+		{"pos": _north_pos(18.5, 0.0, 134.0), "rot": BEND_HALF_ANGLE_DEG},
+		{"pos": Vector3(-17.5, 0.0, 12.0), "rot": 0.0},
+		{"pos": Vector3(-17.5, 0.0, -12.0), "rot": 0.0},
 	]
-	for s_i in range(sign_positions.size()):
-		var spos: Vector3 = sign_positions[s_i]
+	for s_i in range(sign_specs.size()):
+		var sspec: Dictionary = sign_specs[s_i]
 		var sign_node := Node3D.new()
 		sign_node.name = "WarningSign_%d" % s_i
-		sign_node.position = spos
+		sign_node.position = sspec["pos"] as Vector3
+		sign_node.rotation_degrees = Vector3(0.0, float(sspec["rot"]), 0.0)
 		parent.add_child(sign_node)
 		_add_cyl(sign_node, "Pole", Vector3(0.0, 1.6, 0.0), 0.08, 0.10, 3.2, "steel", 6)
 		_add_box(sign_node, "SignBoard", Vector3(0.0, 2.75, 0.0), Vector3(1.5, 0.85, 0.12), "hazard")
 
-	# Perimeter industrial streetlamps along East & West outer walls
-	for lz in [-84.0, -42.0, 0.0, 42.0, 84.0]:
+	# Perimeter industrial streetlamps along bent East & West outer walls
+	for ls in [38.0, 88.0, 146.0]:
 		for lx in [-43.5, 43.5]:
-			var lamp := Node3D.new()
-			lamp.name = "StreetLamp_%d_%d" % [int(signf(lx)), int(lz + 100.0)]
-			lamp.position = Vector3(lx, 0.0, lz)
-			parent.add_child(lamp)
 			var inward: float = -signf(lx)
-			_add_cyl(lamp, "Pole", Vector3(0.0, 4.5, 0.0), 0.12, 0.18, 9.0, "steel", 6)
-			_add_box(lamp, "Arm", Vector3(inward * 1.1, 8.85, 0.0), Vector3(2.2, 0.18, 0.18), "steel_dark")
-			_add_box(lamp, "Head", Vector3(inward * 2.0, 8.65, 0.0), Vector3(0.85, 0.18, 0.45), "lamp_warm")
+			for is_south in [true, false]:
+				var lamp := Node3D.new()
+				var half_tag: String = "S" if is_south else "N"
+				lamp.name = "StreetLamp_%s_%d_%d" % [half_tag, int(signf(lx)), int(ls)]
+				lamp.position = _south_pos(lx, 0.0, ls) if is_south else _north_pos(lx, 0.0, ls)
+				lamp.rotation_degrees = Vector3(0.0, -BEND_HALF_ANGLE_DEG if is_south else BEND_HALF_ANGLE_DEG, 0.0)
+				parent.add_child(lamp)
+				_add_cyl(lamp, "Pole", Vector3(0.0, 4.5, 0.0), 0.12, 0.18, 9.0, "steel", 6)
+				_add_box(lamp, "Arm", Vector3(inward * 1.1, 8.85, 0.0), Vector3(2.2, 0.18, 0.18), "steel_dark")
+				_add_box(lamp, "Head", Vector3(inward * 2.0, 8.65, 0.0), Vector3(0.85, 0.18, 0.45), "lamp_warm")
 
 
 func _get_static_body_box_size(body: StaticBody3D) -> Vector3:

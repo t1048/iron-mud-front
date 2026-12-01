@@ -173,7 +173,7 @@ func get_ordered_frontline_plants() -> Array:
 		origin = _extract_pos(friendly_core as Node3D)
 	else:
 		# Default team 0 starts south (+Z), team 1 starts north (-Z)
-		origin = Vector3(0.0, 0.0, 110.0 if team_id == 0 else -110.0)
+		origin = Vector3(-42.4463, 0.0, 158.4118 if team_id == 0 else -158.4118)
 
 	var ordered: Array = plants.duplicate()
 	ordered.sort_custom(func(a: Variant, b: Variant) -> bool:
@@ -202,7 +202,7 @@ func get_frontline_anchor_pos(back_offset: float = 18.0) -> Vector3:
 	if push_plant == null:
 		return Vector3.INF
 	var p_pos: Vector3 = get_plant_position(push_plant)
-	var base_pos: Vector3 = Vector3(0.0, 0.0, 110.0 if team_id == 0 else -110.0)
+	var base_pos: Vector3 = Vector3(-42.4463, 0.0, 158.4118 if team_id == 0 else -158.4118)
 	if is_instance_valid(friendly_core) and friendly_core is Node3D:
 		base_pos = _extract_pos(friendly_core as Node3D)
 	var to_base: Vector3 = base_pos - p_pos

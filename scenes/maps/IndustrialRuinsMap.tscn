@@ -39,7 +39,7 @@ glow_bloom = 0.08
 fog_enabled = true
 fog_light_color = Color(0.48, 0.43, 0.36, 1)
 fog_sun_scatter = 0.25
-fog_density = 0.0055
+fog_density = 0.0042
 fog_aerial_perspective = 0.42
 fog_sky_affect = 0.55
 
@@ -146,46 +146,57 @@ uv1_scale = Vector3(0.55, 0.55, 0.55)
 uv1_triplanar = true
 uv1_world_triplanar = true
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
-size = Vector3(90, 2, 220)
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground_half"]
+size = Vector3(92, 2, 190.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+[sub_resource type="BoxMesh" id="BoxMesh_ground_half"]
 material = SubResource("StandardMaterial3D_mud")
-size = Vector3(90, 2, 220)
+size = Vector3(92, 2, 190.4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_main_road"]
+[sub_resource type="BoxMesh" id="BoxMesh_main_road_half"]
 material = SubResource("StandardMaterial3D_asphalt")
-size = Vector3(14, 0.03, 180)
+size = Vector3(14, 0.03, 164)
 
-[sub_resource type="BoxMesh" id="BoxMesh_flank_road"]
+[sub_resource type="BoxMesh" id="BoxMesh_west_road_half"]
 material = SubResource("StandardMaterial3D_asphalt")
-size = Vector3(8, 0.03, 152)
+size = Vector3(8, 0.03, 134)
+
+[sub_resource type="BoxMesh" id="BoxMesh_east_road_half"]
+material = SubResource("StandardMaterial3D_asphalt")
+size = Vector3(8, 0.03, 114)
 
 [sub_resource type="BoxMesh" id="BoxMesh_plaza_pad"]
 material = SubResource("StandardMaterial3D_concrete_dark")
-size = Vector3(30, 0.03, 30)
+size = Vector3(32, 0.03, 32)
 
 [sub_resource type="BoxMesh" id="BoxMesh_depot_pad"]
 material = SubResource("StandardMaterial3D_concrete_dark")
-size = Vector3(26, 0.03, 24)
+size = Vector3(28, 0.03, 26)
 
 [sub_resource type="BoxMesh" id="BoxMesh_base_pad"]
 material = SubResource("StandardMaterial3D_asphalt")
 size = Vector3(72, 0.03, 34)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_x"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_end"]
 size = Vector3(94, 6, 2)
 
-[sub_resource type="BoxMesh" id="BoxMesh_perimeter_x"]
+[sub_resource type="BoxMesh" id="BoxMesh_perimeter_end"]
 material = SubResource("StandardMaterial3D_concrete_dark")
 size = Vector3(94, 6, 2)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_z"]
-size = Vector3(2, 6, 220)
+[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_west"]
+size = Vector3(2, 6, 166)
 
-[sub_resource type="BoxMesh" id="BoxMesh_perimeter_z"]
+[sub_resource type="BoxMesh" id="BoxMesh_perimeter_west"]
 material = SubResource("StandardMaterial3D_concrete_dark")
-size = Vector3(2, 6, 220)
+size = Vector3(2, 6, 166)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_perimeter_east"]
+size = Vector3(2, 6, 190.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_perimeter_east"]
+material = SubResource("StandardMaterial3D_concrete_dark")
+size = Vector3(2, 6, 190.8)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_blast_outer"]
 size = Vector3(8, 5.5, 2.4)
@@ -252,18 +263,18 @@ material = SubResource("StandardMaterial3D_steel")
 size = Vector3(6.6, 0.4, 6.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_divider_long"]
-size = Vector3(5, 8, 18)
+size = Vector3(5, 8, 22)
 
 [sub_resource type="BoxMesh" id="BoxMesh_divider_long"]
 material = SubResource("StandardMaterial3D_concrete_dark")
-size = Vector3(5, 8, 18)
+size = Vector3(5, 8, 22)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_divider_mid"]
-size = Vector3(5, 8, 16)
+size = Vector3(4.5, 8, 16)
 
 [sub_resource type="BoxMesh" id="BoxMesh_divider_mid"]
 material = SubResource("StandardMaterial3D_concrete_dark")
-size = Vector3(5, 8, 16)
+size = Vector3(4.5, 8, 16)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ruin_large"]
 size = Vector3(8, 9, 18)
@@ -312,18 +323,18 @@ material = SubResource("StandardMaterial3D_sandbag")
 size = Vector3(8, 1.8, 1.6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_overpass_deck"]
-size = Vector3(14, 0.8, 32)
+size = Vector3(12, 0.8, 32)
 
 [sub_resource type="BoxMesh" id="BoxMesh_overpass_deck"]
 material = SubResource("StandardMaterial3D_concrete")
-size = Vector3(14, 0.8, 32)
+size = Vector3(12, 0.8, 32)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_overpass_ramp"]
-size = Vector3(12, 0.8, 16)
+size = Vector3(11, 0.8, 16)
 
 [sub_resource type="BoxMesh" id="BoxMesh_overpass_ramp"]
 material = SubResource("StandardMaterial3D_concrete")
-size = Vector3(12, 0.8, 16)
+size = Vector3(11, 0.8, 16)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_steel_pillar"]
 size = Vector3(1.4, 2.7, 1.4)
@@ -341,7 +352,7 @@ size = Vector3(1.0, 1.1, 10.0)
 
 [sub_resource type="BoxMesh" id="BoxMesh_gantry_beam"]
 material = SubResource("StandardMaterial3D_rust")
-size = Vector3(14.5, 0.8, 0.8)
+size = Vector3(12.5, 0.8, 0.8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_gantry_post"]
 material = SubResource("StandardMaterial3D_steel")
@@ -384,40 +395,40 @@ shadow_enabled = false
 [node name="Anchors" type="Node3D" parent="."]
 
 [node name="FriendlyBaseSpawn" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 81)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -38.0464, 1.5, 141.991096)
 
 [node name="EnemyBaseSpawn" type="Marker3D" parent="Anchors"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1.5, -81)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -38.0464, 1.5, -141.991096)
 
 [node name="FriendlyCoreAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, 98)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -42.446323, 4.6, 158.411836)
 
 [node name="EnemyCoreAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.6, -98)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -42.446323, 4.6, -158.411836)
 
 [node name="PlantAAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 44)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -19.670247, 0, 73.410363)
 
 [node name="PlantBAnchor" type="Marker3D" parent="Anchors"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
 [node name="PlantCAnchor" type="Marker3D" parent="Anchors"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -44)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -19.670247, 0, -73.410363)
 
 [node name="SupplyZones" type="Node3D" parent="."]
 
 [node name="FriendlySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, 84)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -63.936928, 0, 138.159579)
 team_id = 0
 
 [node name="EnemySupplyZone" parent="SupplyZones" instance=ExtResource("2_supply_zone")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 0, -84)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -63.936928, 0, -138.159579)
 team_id = 1
 
 [node name="RelayPlants" type="Node3D" parent="."]
 
 [node name="RelayPlantA" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 44)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -19.670247, 0, 73.410363)
 plant_id = "A"
 
 [node name="RelayPlantB" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
@@ -425,126 +436,165 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 plant_id = "B"
 
 [node name="RelayPlantC" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -44)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -19.670247, 0, -73.410363)
 plant_id = "C"
 
 [node name="BaseCores" type="Node3D" parent="."]
 
 [node name="FriendlyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.6, 98)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -42.446323, 4.6, 158.411836)
 team_id = 0
 
 [node name="EnemyBaseCore" parent="BaseCores" instance=ExtResource("4_base_core")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 4.6, -98)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -42.446323, 4.6, -158.411836)
 team_id = 1
 
 [node name="DefenseTurrets" type="Node3D" parent="."]
 
 [node name="FriendlyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0, 91.5)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -55.73585, 0, 148.121622)
 team_id = 0
 turret_tier = "heavy_cannon"
 
 [node name="FriendlyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.5, 0, 91.5)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -25.792149, 0, 156.145013)
 team_id = 0
 turret_tier = "heavy_cannon"
 
 [node name="EnemyCoreCannonW" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -15.5, 0, -91.5)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -55.73585, 0, -148.121622)
 team_id = 1
 turret_tier = "heavy_cannon"
 
 [node name="EnemyCoreCannonE" parent="DefenseTurrets" instance=ExtResource("7_defense_turret")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 15.5, 0, -91.5)
+transform = Transform3D(-0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, -0.965926, -25.792149, 0, -156.145013)
 team_id = 1
 turret_tier = "heavy_cannon"
 
 [node name="Ground" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -21.430217, -1, 79.978658)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
-shape = SubResource("BoxShape3D_ground")
+shape = SubResource("BoxShape3D_ground_half")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
-mesh = SubResource("BoxMesh_ground")
+mesh = SubResource("BoxMesh_ground_half")
+
+[node name="GroundNorth" type="StaticBody3D" parent="."]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -21.430217, -1.003, -79.978658)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GroundNorth"]
+shape = SubResource("BoxShape3D_ground_half")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="GroundNorth"]
+mesh = SubResource("BoxMesh_ground_half")
 
 [node name="RoadMarkings" type="Node3D" parent="."]
 
-[node name="WestRoad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0.015, 0)
-mesh = SubResource("BoxMesh_flank_road")
+[node name="WestRoadSouth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -51.873969, 0.015, 69.957782)
+mesh = SubResource("BoxMesh_west_road_half")
 
-[node name="CenterRoad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
-mesh = SubResource("BoxMesh_main_road")
+[node name="WestRoadNorth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -51.873969, 0.014, -69.957782)
+mesh = SubResource("BoxMesh_west_road_half")
 
-[node name="EastRoad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 0.015, 0)
-mesh = SubResource("BoxMesh_flank_road")
+[node name="CenterRoadSouth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -21.223162, 0.015, 79.205918)
+mesh = SubResource("BoxMesh_main_road_half")
+
+[node name="CenterRoadNorth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -21.223162, 0.014, -79.205918)
+mesh = SubResource("BoxMesh_main_road_half")
+
+[node name="EastRoadSouth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 7.098274, 0.015, 97.147385)
+mesh = SubResource("BoxMesh_east_road_half")
+
+[node name="EastRoadNorth" type="MeshInstance3D" parent="RoadMarkings"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 7.098274, 0.014, -97.147385)
+mesh = SubResource("BoxMesh_east_road_half")
 
 [node name="PlantADepotPad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.02, 44)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -19.670247, 0.02, 73.410363)
 mesh = SubResource("BoxMesh_depot_pad")
 
 [node name="CenterPlazaPad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, 0)
 mesh = SubResource("BoxMesh_plaza_pad")
 
 [node name="PlantCDepotPad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.02, -44)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -19.670247, 0.02, -73.410363)
 mesh = SubResource("BoxMesh_depot_pad")
 
 [node name="FriendlyBasePad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 90)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -40.375771, 0.016, 150.684429)
 mesh = SubResource("BoxMesh_base_pad")
 
 [node name="EnemyBasePad" type="MeshInstance3D" parent="RoadMarkings"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, -90)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -40.375771, 0.016, -150.684429)
 mesh = SubResource("BoxMesh_base_pad")
 
 [node name="Perimeter" type="Node3D" parent="."]
 
 [node name="WallNorth" type="StaticBody3D" parent="Perimeter"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -111)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -45.810971, 3, -170.968871)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallNorth"]
-shape = SubResource("BoxShape3D_perimeter_x")
+shape = SubResource("BoxShape3D_perimeter_end")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallNorth"]
-mesh = SubResource("BoxMesh_perimeter_x")
+mesh = SubResource("BoxMesh_perimeter_end")
 
 [node name="WallSouth" type="StaticBody3D" parent="Perimeter"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 111)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -45.810971, 3, 170.968871)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallSouth"]
-shape = SubResource("BoxShape3D_perimeter_x")
+shape = SubResource("BoxShape3D_perimeter_end")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallSouth"]
-mesh = SubResource("BoxMesh_perimeter_x")
+mesh = SubResource("BoxMesh_perimeter_end")
 
 [node name="WallEast" type="StaticBody3D" parent="Perimeter"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 3, 0)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 23.054135, 3, 91.691149)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallEast"]
-shape = SubResource("BoxShape3D_perimeter_z")
+shape = SubResource("BoxShape3D_perimeter_east")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallEast"]
-mesh = SubResource("BoxMesh_perimeter_z")
+mesh = SubResource("BoxMesh_perimeter_east")
+
+[node name="WallEastNorth" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 23.054135, 3, -91.691149)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallEastNorth"]
+shape = SubResource("BoxShape3D_perimeter_east")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallEastNorth"]
+mesh = SubResource("BoxMesh_perimeter_east")
 
 [node name="WallWest" type="StaticBody3D" parent="Perimeter"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 3, 0)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -69.020397, 3, 79.857277)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallWest"]
-shape = SubResource("BoxShape3D_perimeter_z")
+shape = SubResource("BoxShape3D_perimeter_west")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallWest"]
-mesh = SubResource("BoxMesh_perimeter_z")
+mesh = SubResource("BoxMesh_perimeter_west")
+
+[node name="WallWestNorth" type="StaticBody3D" parent="Perimeter"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -69.020397, 3, -79.857277)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Perimeter/WallWestNorth"]
+shape = SubResource("BoxShape3D_perimeter_west")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Perimeter/WallWestNorth"]
+mesh = SubResource("BoxMesh_perimeter_west")
 
 [node name="Bases" type="Node3D" parent="."]
 
 [node name="FriendlyBlastWestOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 2.75, 70)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -74.802349, 2.75, 120.754332)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastWestOuter"]
 shape = SubResource("BoxShape3D_blast_outer")
@@ -553,7 +603,7 @@ shape = SubResource("BoxShape3D_blast_outer")
 mesh = SubResource("BoxMesh_blast_outer")
 
 [node name="FriendlyBlastWestMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 2.75, 70)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -51.620129, 2.75, 126.965989)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastWestMid"]
 shape = SubResource("BoxShape3D_blast_mid")
@@ -562,7 +612,7 @@ shape = SubResource("BoxShape3D_blast_mid")
 mesh = SubResource("BoxMesh_blast_mid")
 
 [node name="FriendlyBlastEastMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2.75, 70)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -18.778651, 2.75, 135.765836)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastEastMid"]
 shape = SubResource("BoxShape3D_blast_mid")
@@ -571,7 +621,7 @@ shape = SubResource("BoxShape3D_blast_mid")
 mesh = SubResource("BoxMesh_blast_mid")
 
 [node name="FriendlyBlastEastOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 2.75, 70)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 4.403569, 2.75, 141.977493)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/FriendlyBlastEastOuter"]
 shape = SubResource("BoxShape3D_blast_outer")
@@ -580,7 +630,7 @@ shape = SubResource("BoxShape3D_blast_outer")
 mesh = SubResource("BoxMesh_blast_outer")
 
 [node name="FriendlyCorePedestal" type="StaticBody3D" parent="Bases"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -42.446323, 0, 158.411836)
 
 [node name="PillarCollision" type="CollisionShape3D" parent="Bases/FriendlyCorePedestal"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
@@ -599,7 +649,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
 mesh = SubResource("BoxMesh_pedestal_slab")
 
 [node name="FriendlyCoreFortress" type="Node3D" parent="Bases"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 98)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -42.446323, 0, 158.411836)
 
 [node name="GateEastLintelS" type="StaticBody3D" parent="Bases/FriendlyCoreFortress"]
 transform = Transform3D(0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, 0.980785, 10.4944, 8.3, 2.0875)
@@ -788,7 +838,7 @@ light_energy = 2.4
 omni_range = 18.0
 
 [node name="EnemyBlastWestOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41, 2.75, -70)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -74.802349, 2.75, -120.754332)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastWestOuter"]
 shape = SubResource("BoxShape3D_blast_outer")
@@ -797,7 +847,7 @@ shape = SubResource("BoxShape3D_blast_outer")
 mesh = SubResource("BoxMesh_blast_outer")
 
 [node name="EnemyBlastWestMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 2.75, -70)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -51.620129, 2.75, -126.965989)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastWestMid"]
 shape = SubResource("BoxShape3D_blast_mid")
@@ -806,7 +856,7 @@ shape = SubResource("BoxShape3D_blast_mid")
 mesh = SubResource("BoxMesh_blast_mid")
 
 [node name="EnemyBlastEastMid" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 2.75, -70)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -18.778651, 2.75, -135.765836)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastEastMid"]
 shape = SubResource("BoxShape3D_blast_mid")
@@ -815,7 +865,7 @@ shape = SubResource("BoxShape3D_blast_mid")
 mesh = SubResource("BoxMesh_blast_mid")
 
 [node name="EnemyBlastEastOuter" type="StaticBody3D" parent="Bases" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 2.75, -70)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 4.403569, 2.75, -141.977493)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Bases/EnemyBlastEastOuter"]
 shape = SubResource("BoxShape3D_blast_outer")
@@ -824,7 +874,7 @@ shape = SubResource("BoxShape3D_blast_outer")
 mesh = SubResource("BoxMesh_blast_outer")
 
 [node name="EnemyCorePedestal" type="StaticBody3D" parent="Bases"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -98)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -42.446323, 0, -158.411836)
 
 [node name="PillarCollision" type="CollisionShape3D" parent="Bases/EnemyCorePedestal"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
@@ -843,7 +893,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.4, 0)
 mesh = SubResource("BoxMesh_pedestal_slab")
 
 [node name="EnemyCoreFortress" type="Node3D" parent="Bases"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -98)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -42.446323, 0, -158.411836)
 
 [node name="GateEastLintelS" type="StaticBody3D" parent="Bases/EnemyCoreFortress"]
 transform = Transform3D(0.980785, 0, -0.195090, 0, 1, 0, 0.195090, 0, 0.980785, 10.4944, 8.3, 2.0875)
@@ -1034,7 +1084,7 @@ omni_range = 18.0
 [node name="LaneDividers" type="Node3D" parent="."]
 
 [node name="DividerWC_North" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, -36)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -32.707757, 4, -40.92924)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_North"]
 shape = SubResource("BoxShape3D_divider_long")
@@ -1042,8 +1092,17 @@ shape = SubResource("BoxShape3D_divider_long")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_North"]
 mesh = SubResource("BoxMesh_divider_long")
 
+[node name="DividerWC_NorthFar" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -47.201623, 4, -95.021086)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_NorthFar"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_NorthFar"]
+mesh = SubResource("BoxMesh_divider_long")
+
 [node name="DividerWC_Center" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.5, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_Center"]
 shape = SubResource("BoxShape3D_divider_mid")
@@ -1052,7 +1111,7 @@ shape = SubResource("BoxShape3D_divider_mid")
 mesh = SubResource("BoxMesh_divider_mid")
 
 [node name="DividerWC_South" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21, 4, 36)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -32.707757, 4, 40.92924)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_South"]
 shape = SubResource("BoxShape3D_divider_long")
@@ -1060,8 +1119,17 @@ shape = SubResource("BoxShape3D_divider_long")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_South"]
 mesh = SubResource("BoxMesh_divider_long")
 
+[node name="DividerWC_SouthFar" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -47.201623, 4, 95.021086)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerWC_SouthFar"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerWC_SouthFar"]
+mesh = SubResource("BoxMesh_divider_long")
+
 [node name="DividerCE_North" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, -36)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, 6.825852, 4, -55.663343)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_North"]
 shape = SubResource("BoxShape3D_divider_long")
@@ -1069,8 +1137,17 @@ shape = SubResource("BoxShape3D_divider_long")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_North"]
 mesh = SubResource("BoxMesh_divider_long")
 
+[node name="DividerCE_NorthFar" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -6.632738, 4, -105.891486)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_NorthFar"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_NorthFar"]
+mesh = SubResource("BoxMesh_divider_long")
+
 [node name="DividerCE_Center" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_Center"]
 shape = SubResource("BoxShape3D_divider_mid")
@@ -1079,7 +1156,7 @@ shape = SubResource("BoxShape3D_divider_mid")
 mesh = SubResource("BoxMesh_divider_mid")
 
 [node name="DividerCE_South" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 4, 36)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 6.825852, 4, 55.663343)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_South"]
 shape = SubResource("BoxShape3D_divider_long")
@@ -1087,10 +1164,19 @@ shape = SubResource("BoxShape3D_divider_long")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_South"]
 mesh = SubResource("BoxMesh_divider_long")
 
+[node name="DividerCE_SouthFar" type="StaticBody3D" parent="LaneDividers" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -6.632738, 4, 105.891486)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LaneDividers/DividerCE_SouthFar"]
+shape = SubResource("BoxShape3D_divider_long")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LaneDividers/DividerCE_SouthFar"]
+mesh = SubResource("BoxMesh_divider_long")
+
 [node name="WestLane" type="Node3D" parent="."]
 
 [node name="RuinOuterNorth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 4.5, -40)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -52.613261, 4.5, -41.807233)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterNorth"]
 shape = SubResource("BoxShape3D_ruin_large")
@@ -1099,7 +1185,7 @@ shape = SubResource("BoxShape3D_ruin_large")
 mesh = SubResource("BoxMesh_ruin_large")
 
 [node name="RuinOuterMid" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40.5, 4.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41.5, 4.5, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterMid"]
 shape = SubResource("BoxShape3D_ruin_mid")
@@ -1108,7 +1194,7 @@ shape = SubResource("BoxShape3D_ruin_mid")
 mesh = SubResource("BoxMesh_ruin_mid")
 
 [node name="RuinOuterSouth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 4.5, 40)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -52.613261, 4.5, 41.807233)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/RuinOuterSouth"]
 shape = SubResource("BoxShape3D_ruin_large")
@@ -1117,7 +1203,7 @@ shape = SubResource("BoxShape3D_ruin_large")
 mesh = SubResource("BoxMesh_ruin_large")
 
 [node name="AlleyWallNorthWest" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33, 2.2, -16)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -38.604847, 2.2, -16.573043)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallNorthWest"]
 shape = SubResource("BoxShape3D_alley_wall")
@@ -1126,7 +1212,7 @@ shape = SubResource("BoxShape3D_alley_wall")
 mesh = SubResource("BoxMesh_alley_wall")
 
 [node name="AlleyWallSouthEast" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -29, 2.2, 16)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -34.741144, 2.2, 17.608319)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallSouthEast"]
 shape = SubResource("BoxShape3D_alley_wall")
@@ -1134,8 +1220,26 @@ shape = SubResource("BoxShape3D_alley_wall")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyWallSouthEast"]
 mesh = SubResource("BoxMesh_alley_wall")
 
+[node name="AlleyWallNorthMid" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -52.511726, 2.2, -64.610515)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallNorthMid"]
+shape = SubResource("BoxShape3D_alley_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyWallNorthMid"]
+mesh = SubResource("BoxMesh_alley_wall")
+
+[node name="AlleyWallSouthMid" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -52.511726, 2.2, 64.610515)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyWallSouthMid"]
+shape = SubResource("BoxShape3D_alley_wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="WestLane/AlleyWallSouthMid"]
+mesh = SubResource("BoxMesh_alley_wall")
+
 [node name="AlleyBlockNorth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 3, -58)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -61.69051, 3, -91.1388)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyBlockNorth"]
 shape = SubResource("BoxShape3D_ruin_block")
@@ -1144,7 +1248,7 @@ shape = SubResource("BoxShape3D_ruin_block")
 mesh = SubResource("BoxMesh_ruin_block")
 
 [node name="AlleyBlockSouth" type="StaticBody3D" parent="WestLane" groups=["minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 3, 58)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -61.69051, 3, 91.1388)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="WestLane/AlleyBlockSouth"]
 shape = SubResource("BoxShape3D_ruin_block")
@@ -1155,7 +1259,7 @@ mesh = SubResource("BoxMesh_ruin_block")
 [node name="CenterLane" type="Node3D" parent="."]
 
 [node name="ContainerNW" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -11, 1.5, -14)
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, -11, 1.5, -15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerNW"]
 shape = SubResource("BoxShape3D_container")
@@ -1164,7 +1268,7 @@ shape = SubResource("BoxShape3D_container")
 mesh = SubResource("BoxMesh_container_rust")
 
 [node name="ContainerNE" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 11, 1.5, -14)
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, 11, 1.5, -15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerNE"]
 shape = SubResource("BoxShape3D_container")
@@ -1173,7 +1277,7 @@ shape = SubResource("BoxShape3D_container")
 mesh = SubResource("BoxMesh_container_olive")
 
 [node name="ContainerSW" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, -11, 1.5, 14)
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, -11, 1.5, 15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerSW"]
 shape = SubResource("BoxShape3D_container")
@@ -1182,7 +1286,7 @@ shape = SubResource("BoxShape3D_container")
 mesh = SubResource("BoxMesh_container_olive")
 
 [node name="ContainerSE" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 11, 1.5, 14)
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 11, 1.5, 15)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerSE"]
 shape = SubResource("BoxShape3D_container")
@@ -1190,8 +1294,26 @@ shape = SubResource("BoxShape3D_container")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerSE"]
 mesh = SubResource("BoxMesh_container_rust")
 
+[node name="ContainerMidNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -2.177067, 1.5, -42.898256)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerMidNorth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerMidNorth"]
+mesh = SubResource("BoxMesh_container_olive")
+
+[node name="ContainerMidSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, -2.177067, 1.5, 42.898256)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerMidSouth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerMidSouth"]
+mesh = SubResource("BoxMesh_container_rust")
+
 [node name="ContainerFarNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8, 1.5, -42)
+transform = Transform3D(-0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.258819, -28.36358, 1.5, -71.080991)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerFarNorth"]
 shape = SubResource("BoxShape3D_container")
@@ -1200,7 +1322,7 @@ shape = SubResource("BoxShape3D_container")
 mesh = SubResource("BoxMesh_container_rust")
 
 [node name="ContainerFarSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8, 1.5, 42)
+transform = Transform3D(0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, 0.258819, -28.36358, 1.5, 71.080991)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerFarSouth"]
 shape = SubResource("BoxShape3D_container")
@@ -1208,8 +1330,26 @@ shape = SubResource("BoxShape3D_container")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerFarSouth"]
 mesh = SubResource("BoxMesh_container_olive")
 
+[node name="ContainerApproachNorth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.742087, 1.5, -106.519951)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerApproachNorth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerApproachNorth"]
+mesh = SubResource("BoxMesh_container_rust")
+
+[node name="ContainerApproachSouth" type="StaticBody3D" parent="CenterLane" groups=["minimap_obstacles"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.742087, 1.5, 106.519951)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterLane/ContainerApproachSouth"]
+shape = SubResource("BoxShape3D_container")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CenterLane/ContainerApproachSouth"]
+mesh = SubResource("BoxMesh_container_olive")
+
 [node name="SandbagNorth" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -20)
 script = ExtResource("8_barricade_script")
 max_hp = 200.0
 
@@ -1220,7 +1360,7 @@ shape = SubResource("BoxShape3D_sandbag")
 mesh = SubResource("BoxMesh_sandbag")
 
 [node name="SandbagSouth" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 20)
 script = ExtResource("8_barricade_script")
 max_hp = 200.0
 
@@ -1231,7 +1371,7 @@ shape = SubResource("BoxShape3D_sandbag")
 mesh = SubResource("BoxMesh_sandbag")
 
 [node name="SandbagWest" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.9, 32)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -18.875208, 0.9, 54.988422)
 script = ExtResource("8_barricade_script")
 max_hp = 200.0
 
@@ -1242,7 +1382,7 @@ shape = SubResource("BoxShape3D_sandbag")
 mesh = SubResource("BoxMesh_sandbag")
 
 [node name="SandbagEast" type="StaticBody3D" parent="CenterLane" groups=["destructible_barricades", "minimap_obstacles"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.9, -32)
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -18.875208, 0.9, -54.988422)
 script = ExtResource("8_barricade_script")
 max_hp = 200.0
 
@@ -1255,7 +1395,7 @@ mesh = SubResource("BoxMesh_sandbag")
 [node name="EastLane" type="Node3D" parent="."]
 
 [node name="OverpassDeck" type="StaticBody3D" parent="EastLane" groups=["overpass_deck"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 3.1, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/OverpassDeck"]
 shape = SubResource("BoxShape3D_overpass_deck")
@@ -1264,7 +1404,7 @@ shape = SubResource("BoxShape3D_overpass_deck")
 mesh = SubResource("BoxMesh_overpass_deck")
 
 [node name="RampSouth" type="StaticBody3D" parent="EastLane" groups=["ramps"]]
-transform = Transform3D(1, 0, 0, 0, 0.970296, -0.241922, 0, 0.241922, 0.970296, 32, 1.1765, 23.6656)
+transform = Transform3D(1, 0, 0, 0, 0.970296, -0.241922, 0, 0.241922, 0.970296, 30, 1.1765, 23.6656)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/RampSouth"]
 shape = SubResource("BoxShape3D_overpass_ramp")
@@ -1273,7 +1413,7 @@ shape = SubResource("BoxShape3D_overpass_ramp")
 mesh = SubResource("BoxMesh_overpass_ramp")
 
 [node name="RampNorth" type="StaticBody3D" parent="EastLane" groups=["ramps"]]
-transform = Transform3D(1, 0, 0, 0, 0.970296, 0.241922, 0, -0.241922, 0.970296, 32, 1.1765, -23.6656)
+transform = Transform3D(1, 0, 0, 0, 0.970296, 0.241922, 0, -0.241922, 0.970296, 30, 1.1765, -23.6656)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/RampNorth"]
 shape = SubResource("BoxShape3D_overpass_ramp")
@@ -1282,7 +1422,7 @@ shape = SubResource("BoxShape3D_overpass_ramp")
 mesh = SubResource("BoxMesh_overpass_ramp")
 
 [node name="PillarNW" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, -13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.2, 1.35, -13)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarNW"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1291,7 +1431,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="PillarNE" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, -13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.8, 1.35, -13)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarNE"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1300,7 +1440,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="PillarMidW" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.2, 1.35, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarMidW"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1309,7 +1449,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="PillarMidE" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.8, 1.35, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarMidE"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1318,7 +1458,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="PillarSW" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 1.35, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.2, 1.35, 13)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarSW"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1327,7 +1467,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="PillarSE" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 37.5, 1.35, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34.8, 1.35, 13)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/PillarSE"]
 shape = SubResource("BoxShape3D_steel_pillar")
@@ -1336,7 +1476,7 @@ shape = SubResource("BoxShape3D_steel_pillar")
 mesh = SubResource("BoxMesh_steel_pillar")
 
 [node name="ParapetWestNorth" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.05, -10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 4.05, -10)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetWestNorth"]
 shape = SubResource("BoxShape3D_parapet")
@@ -1345,7 +1485,7 @@ shape = SubResource("BoxShape3D_parapet")
 mesh = SubResource("BoxMesh_parapet")
 
 [node name="ParapetWestSouth" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 4.05, 10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 4.05, 10)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetWestSouth"]
 shape = SubResource("BoxShape3D_parapet")
@@ -1354,7 +1494,7 @@ shape = SubResource("BoxShape3D_parapet")
 mesh = SubResource("BoxMesh_parapet")
 
 [node name="ParapetEastNorth" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.5, 4.05, -10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.5, 4.05, -10)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetEastNorth"]
 shape = SubResource("BoxShape3D_parapet")
@@ -1363,7 +1503,7 @@ shape = SubResource("BoxShape3D_parapet")
 mesh = SubResource("BoxMesh_parapet")
 
 [node name="ParapetEastSouth" type="StaticBody3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38.5, 4.05, 10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.5, 4.05, 10)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/ParapetEastSouth"]
 shape = SubResource("BoxShape3D_parapet")
@@ -1372,37 +1512,37 @@ shape = SubResource("BoxShape3D_parapet")
 mesh = SubResource("BoxMesh_parapet")
 
 [node name="GantryArchNorth" type="Node3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.5, -15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 3.5, -15)
 
 [node name="Beam" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
 mesh = SubResource("BoxMesh_gantry_beam")
 
 [node name="PostW" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 3.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 3.2, 0)
 mesh = SubResource("BoxMesh_gantry_post")
 
 [node name="PostE" type="MeshInstance3D" parent="EastLane/GantryArchNorth"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 3.2, 0)
 mesh = SubResource("BoxMesh_gantry_post")
 
 [node name="GantryArchSouth" type="Node3D" parent="EastLane"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 3.5, 15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 3.5, 15)
 
 [node name="Beam" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.4, 0)
 mesh = SubResource("BoxMesh_gantry_beam")
 
 [node name="PostW" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.8, 3.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 3.2, 0)
 mesh = SubResource("BoxMesh_gantry_post")
 
 [node name="PostE" type="MeshInstance3D" parent="EastLane/GantryArchSouth"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 3.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 3.2, 0)
 mesh = SubResource("BoxMesh_gantry_post")
 
 [node name="EastApproachCoverNorth" type="StaticBody3D" parent="EastLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 35, 1.5, -52)
+transform = Transform3D(-0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, -0.258819, 11.031328, 1.5, -94.060139)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/EastApproachCoverNorth"]
 shape = SubResource("BoxShape3D_container")
@@ -1411,7 +1551,7 @@ shape = SubResource("BoxShape3D_container")
 mesh = SubResource("BoxMesh_container_rust")
 
 [node name="EastApproachCoverSouth" type="StaticBody3D" parent="EastLane" groups=["minimap_obstacles"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 35, 1.5, 52)
+transform = Transform3D(0.258819, 0, 0.965926, 0, 1, 0, -0.965926, 0, 0.258819, 11.031328, 1.5, 94.060139)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="EastLane/EastApproachCoverSouth"]
 shape = SubResource("BoxShape3D_container")
