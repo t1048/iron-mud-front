@@ -119,7 +119,7 @@ max_arms_hp = 160.0
 script = ExtResource("6_damage_vfx")
 torso_offset = Vector3(0, 1.95, 0)
 legs_offset = Vector3(0, 0.65, 0.1)
-arms_offset = Vector3(0.75, 1.9, -0.4)
+arms_offset = Vector3(0, 2.55, -0.25)
 
 [node name="LegSuspensionAnimator" type="Node" parent="."]
 script = ExtResource("7_leg_anim")
@@ -226,7 +226,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.72, 0.34, -0.16)
 mesh = SubResource("BoxMesh_arm")
 
 [node name="WeaponMount" type="Node3D" parent="UpperBody"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.26, -0.48)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.22, -0.28)
 
 [node name="RightArm" type="MeshInstance3D" parent="UpperBody/WeaponMount"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.18)
@@ -269,5 +269,5 @@ script = ExtResource("5_part_hitbox")
 part_name = "arms"
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="UpperBody/ArmsHitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 0.34, -0.42)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, -0.25)
 shape = SubResource("BoxShape3D_hitbox_arms")

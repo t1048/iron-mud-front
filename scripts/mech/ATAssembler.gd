@@ -5,6 +5,7 @@ signal assembled(summary: Dictionary)
 signal part_equipped(slot_name: String, part: ATPartData)
 
 const ARMOR_SHADER_PATH := "res://assets/shaders/gritty_military_armor.gdshader"
+const MUSCLE_NORMAL_PATH := "res://assets/textures/at_muscle_striation_normal.png"
 
 const PART_CATALOG: Dictionary = {
 	"torso": [
@@ -403,6 +404,15 @@ func _rebuild_slot(slot_name: String, part: ATPartData, torso_part: ATPartData, 
 	var weapon_mount: Node3D = upper_body.get_node_or_null("WeaponMount") as Node3D if upper_body != null else null
 
 	if slot_name == "arm":
+		if part.is_armless:
+			var parent_node_armless: Node3D = upper_body if upper_body != null else self
+			var empty_container := Node3D.new()
+			empty_container.name = "ATArmAssembly"
+			parent_node_armless.add_child(empty_container)
+			_slot_containers[slot_name] = empty_container
+			(summary["assembled_slots"] as Array).append(slot_name)
+			return true
+
 		var left_inst: Node3D = _instantiate_part_model(part)
 		var right_inst: Node3D = _instantiate_part_model(part)
 		if left_inst == null or right_inst == null:
@@ -640,18 +650,41 @@ func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Di
 	if lower.contains("muscletendon") or lower.contains("tendon"):
 		var tendon_mat := StandardMaterial3D.new()
 		tendon_mat.resource_name = "MuscleTendon"
-		tendon_mat.albedo_color = Color(0.30, 0.09, 0.09, 1.0)
-		tendon_mat.metallic = 0.18
-		tendon_mat.roughness = 0.48
+		tendon_mat.albedo_color = Color(0.46, 0.46, 0.41, 1.0)
+		tendon_mat.metallic = 0.08
+		tendon_mat.roughness = 0.32
+		tendon_mat.clearcoat_enabled = true
+		tendon_mat.clearcoat = 0.45
+		tendon_mat.clearcoat_roughness = 0.22
 		return tendon_mat
 
 	if lower.contains("musclefiber") or lower.contains("muscle"):
 		var muscle_mat := StandardMaterial3D.new()
 		muscle_mat.resource_name = "MuscleFiber"
-		muscle_mat.albedo_color = Color(0.11, 0.12, 0.14, 1.0)
-		muscle_mat.metallic = 0.35
-		muscle_mat.roughness = 0.36
+		muscle_mat.albedo_color = Color(0.025, 0.028, 0.035, 1.0)
+		muscle_mat.metallic = 0.06
+		muscle_mat.roughness = 0.14
+		muscle_mat.clearcoat_enabled = true
+		muscle_mat.clearcoat = 0.96
+		muscle_mat.clearcoat_roughness = 0.09
+		muscle_mat.rim_enabled = true
+		muscle_mat.rim = 0.32
+		muscle_mat.rim_tint = 0.25
+		if ResourceLoader.exists(MUSCLE_NORMAL_PATH):
+			var normal_tex: Texture2D = _load_texture_cached(MUSCLE_NORMAL_PATH)
+			if normal_tex != null:
+				muscle_mat.normal_enabled = true
+				muscle_mat.normal_texture = normal_tex
+				muscle_mat.normal_scale = 1.25
 		return muscle_mat
+
+	if lower.contains("accentorange") or lower.contains("orange"):
+		var orange_mat := StandardMaterial3D.new()
+		orange_mat.resource_name = "AccentOrange"
+		orange_mat.albedo_color = Color(0.84, 0.36, 0.09, 1.0)
+		orange_mat.metallic = 0.15
+		orange_mat.roughness = 0.55
+		return orange_mat
 
 	if lower.contains("armorframe") or lower.contains("frame") or lower.contains("joint") or lower.contains("barrel"):
 		var frame_mat: Material = _make_armor_shader_material(
@@ -746,23 +779,32 @@ func _rebuild_team_marking(torso_part: ATPartData) -> void:
 	team_mat.emission_energy_multiplier = 0.85
 	team_mat.roughness = 0.45
 
-	var left_shoulder_pos: Vector3 = torso_part.left_arm_mount_offset if torso_part != null else Vector3(-0.88, 0.72, 0.0)
-	var right_shoulder_pos: Vector3 = torso_part.right_arm_mount_offset if torso_part != null else Vector3(0.88, 0.72, 0.0)
+	var arm_part: ATPartData = current_parts.get("arm", null) as ATPartData
+	var is_armless_build: bool = (arm_part != null and arm_part.is_armless)
 
 	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.24, 0.06, 0.52)
 	stripe_mesh.material = team_mat
 
 	var left_stripe := MeshInstance3D.new()
 	left_stripe.name = "TeamStripeLeft"
 	left_stripe.mesh = stripe_mesh
-	left_stripe.position = left_shoulder_pos + Vector3(-0.08, 0.28, 0.0)
-	marking_root.add_child(left_stripe)
 
 	var right_stripe := MeshInstance3D.new()
 	right_stripe.name = "TeamStripeRight"
 	right_stripe.mesh = stripe_mesh
-	right_stripe.position = right_shoulder_pos + Vector3(0.08, 0.28, 0.0)
+
+	if is_armless_build:
+		stripe_mesh.size = Vector3(0.06, 0.10, 0.38)
+		left_stripe.position = Vector3(-0.44, 0.44, 0.0)
+		right_stripe.position = Vector3(0.44, 0.44, 0.0)
+	else:
+		var left_shoulder_pos: Vector3 = torso_part.left_arm_mount_offset if torso_part != null else Vector3(-0.88, 0.72, 0.0)
+		var right_shoulder_pos: Vector3 = torso_part.right_arm_mount_offset if torso_part != null else Vector3(0.88, 0.72, 0.0)
+		stripe_mesh.size = Vector3(0.24, 0.06, 0.52)
+		left_stripe.position = left_shoulder_pos + Vector3(-0.08, 0.28, 0.0)
+		right_stripe.position = right_shoulder_pos + Vector3(0.08, 0.28, 0.0)
+
+	marking_root.add_child(left_stripe)
 	marking_root.add_child(right_stripe)
 
 
@@ -792,7 +834,12 @@ func _update_weapon_mount_position(
 	elif "mech_type" in mech_root and str(mech_root.get("mech_type")) == "quad_tank":
 		is_quad = true
 
-	if align_to_arm and not is_quad and torso_part != null and arm_part != null:
+	if align_to_arm and not is_quad and arm_part != null and arm_part.is_armless:
+		var neck_fallback: Vector3 = torso_part.head_mount_offset if torso_part != null else Vector3(0.0, 0.88, -0.18)
+		var neck_pos: Vector3 = _get_torso_socket_offset("Socket_Neck", neck_fallback)
+		var turret_fallback: Vector3 = neck_pos + Vector3(0.0, 0.34, -0.10)
+		weapon_mount.position = _get_head_socket_offset("Socket_Weapon", turret_fallback)
+	elif align_to_arm and not is_quad and torso_part != null and arm_part != null:
 		var shoulder_r: Vector3 = _get_torso_socket_offset("Socket_Shoulder_R", torso_part.right_arm_mount_offset)
 		var weapon_sock: Vector3 = _get_arm_socket_offset("Socket_Weapon", arm_part.weapon_mount_offset)
 		weapon_mount.position = shoulder_r + weapon_sock
@@ -848,6 +895,21 @@ func _get_arm_socket_offset(socket_name: String, fallback: Vector3) -> Vector3:
 			var sock: Node3D = right_holder.find_child(socket_name, true, false) as Node3D
 			if sock != null:
 				return sock.position
+	return fallback
+
+
+func _get_head_socket_offset(socket_name: String, fallback: Vector3) -> Vector3:
+	var head_container: Node3D = _slot_containers.get("head", null) as Node3D
+	if head_container != null and is_instance_valid(head_container):
+		var sock: Node3D = head_container.find_child(socket_name, true, false) as Node3D
+		if sock != null:
+			var pos: Vector3 = sock.position
+			var cur: Node = sock.get_parent()
+			while cur != null and cur != head_container:
+				if cur is Node3D:
+					pos = (cur as Node3D).transform * pos
+				cur = cur.get_parent()
+			return head_container.position + pos
 	return fallback
 
 

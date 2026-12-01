@@ -5,18 +5,19 @@
 [resource]
 script = ExtResource("1_part")
 part_id = "arm_striker"
-display_name = "SD-A07 側面ウェポンポッド腕部"
+display_name = "腕部レス（機首砲塔マウント）"
 part_type = 2
 manufacturer_id = "strider"
 manufacturer_name = "ストライダー技研 (STRIDER DYNAMICS)"
-description = "マニピュレータを廃し、人工筋腱と直結した側面密着型の小型ウェポンポッド腕部。"
+description = "腕部マニピュレータを完全廃止し、武装を頭部ターレット上面へ同軸配置する軽量強襲構成。"
 model_path = "res://assets/models/at/arm_striker.glb"
 armor_texture_path = "res://assets/textures/at_armor_darksteel.png"
 frame_texture_path = "res://assets/textures/at_armor_gunmetal.png"
 logo_texture_path = "res://assets/textures/logos/logo_strider.png"
-base_albedo = Color(0.24, 0.26, 0.28, 1)
+base_albedo = Color(0.14, 0.15, 0.17, 1)
 sensor_color = Color(0.95, 0.24, 0.16, 1)
-weight = 4.2
+weight = 1.0
 armor_bonus = -5.0
 mobility_modifier = 1.07
-weapon_mount_offset = Vector3(0.04, -0.28, -0.44)
+weapon_mount_offset = Vector3(0.0, 0.34, -0.10)
+is_armless = true

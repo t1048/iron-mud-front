@@ -173,3 +173,113 @@ func test_cross_assembly_vanguard_torso_with_muscle_legs(check: Callable) -> voi
 
 	mech.queue_free()
 	await tree.process_frame
+
+
+func _compute_subtree_aabb(root: Node3D) -> AABB:
+	var combined := AABB()
+	var has_any := false
+	var inv_root: Transform3D = root.global_transform.affine_inverse()
+	var meshes: Array[Node] = root.find_children("", "MeshInstance3D", true, false)
+	for n: Node in meshes:
+		var mi := n as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null:
+			continue
+		var rel_tf: Transform3D = inv_root * mi.global_transform
+		var local_aabb: AABB = mi.mesh.get_aabb()
+		var mapped_aabb: AABB = rel_tf * local_aabb
+		if not has_any:
+			combined = mapped_aabb
+			has_any = true
+		else:
+			combined = combined.merge(mapped_aabb)
+	return combined
+
+
+func test_gekko_armless_turret_and_glossy_muscle_material(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(MUSCLE_MECH_SCENE_PATH) as PackedScene
+	var preset := ResourceLoader.load(STRIKER_PRESET_PATH) as MechPresetData
+	check.call(packed != null and preset != null, "MuscleBipedMech and striker_preset load for Gekko assembly check")
+	if packed == null or preset == null:
+		return
+
+	var mech := packed.instantiate() as MuscleBipedMech
+	tree.root.add_child(mech)
+	await tree.process_frame
+	mech.apply_preset(preset)
+	await tree.process_frame
+
+	var assembler: ATAssembler = mech.get_at_assembler()
+	check.call(assembler != null, "Gekko has ATAssembler")
+	if assembler != null:
+		var arm_part: ATPartData = assembler.get_part("arm")
+		check.call(arm_part != null and arm_part.is_armless, "Gekko striker arm part has is_armless == true")
+
+		var arm_container: Node3D = assembler.get_assembled_node("arm")
+		check.call(arm_container != null and arm_container.name == "ATArmAssembly", "Gekko creates empty ATArmAssembly container")
+		if arm_container != null:
+			var arm_meshes: Array[Node] = arm_container.find_children("", "MeshInstance3D", true, false)
+			check.call(arm_meshes.size() == 0, "Gekko ATArmAssembly has 0 mesh children (got %d)" % arm_meshes.size())
+
+		var upper_body: Node3D = mech.get_node_or_null("UpperBody") as Node3D
+		var weapon_mount: Node3D = upper_body.get_node_or_null("WeaponMount") as Node3D if upper_body != null else null
+		check.call(weapon_mount != null, "Gekko has WeaponMount on UpperBody")
+		if weapon_mount != null:
+			check.call(absf(weapon_mount.position.x) < 0.15, "Gekko WeaponMount is centered on head turret (x=%.3f)" % weapon_mount.position.x)
+
+		var probe_summary: Dictionary = {"logo_materials_applied": 0, "armor_materials_applied": 0}
+		var leg_part: ATPartData = assembler.get_part("leg")
+		var muscle_mat: Material = assembler._build_material_for_surface("MuscleFiber", leg_part, probe_summary)
+		check.call(muscle_mat is StandardMaterial3D, "Gekko MuscleFiber builds StandardMaterial3D")
+		if muscle_mat is StandardMaterial3D:
+			var std_m := muscle_mat as StandardMaterial3D
+			check.call(std_m.resource_name == "MuscleFiber", "Gekko MuscleFiber keeps exact resource_name")
+			check.call(std_m.clearcoat_enabled, "Gekko MuscleFiber enables clearcoat for glossy wet bio-muscle")
+			check.call(std_m.roughness <= 0.20, "Gekko MuscleFiber has low roughness <= 0.20 (got %.2f)" % std_m.roughness)
+
+	mech.queue_free()
+	await tree.process_frame
+
+
+func test_tieren_asymmetric_left_leg_shield_and_shoulder_armor(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var packed := ResourceLoader.load(HEAVY_BIPED_SCENE_PATH) as PackedScene
+	var preset := ResourceLoader.load(VANGUARD_PRESET_PATH) as MechPresetData
+	check.call(packed != null and preset != null, "HeavyBipedMech and vanguard_preset load for Tieren geometry check")
+	if packed == null or preset == null:
+		return
+
+	var mech := packed.instantiate() as HeavyBipedMech
+	tree.root.add_child(mech)
+	await tree.process_frame
+	mech.apply_preset(preset)
+	await tree.process_frame
+
+	var lower_body: Node3D = mech.get_node_or_null("LowerBody") as Node3D
+	var left_leg: Node3D = lower_body.get_node_or_null("LeftLeg") as Node3D if lower_body != null else null
+	var right_leg: Node3D = lower_body.get_node_or_null("RightLeg") as Node3D if lower_body != null else null
+	check.call(left_leg != null and right_leg != null, "Tieren has promoted LeftLeg and RightLeg nodes")
+	if left_leg != null and right_leg != null:
+		var left_aabb: AABB = _compute_subtree_aabb(left_leg)
+		var right_aabb: AABB = _compute_subtree_aabb(right_leg)
+		var left_fwd: float = -left_aabb.position.z
+		var right_fwd: float = -right_aabb.position.z
+		var left_vol: float = left_aabb.get_volume()
+		var right_vol: float = right_aabb.get_volume()
+		check.call(
+			left_vol > right_vol * 1.10 or left_fwd > right_fwd + 0.08,
+			"Tieren LeftLeg has asymmetric front shield (L vol=%.3f fwd=%.3f vs R vol=%.3f fwd=%.3f)" % [left_vol, left_fwd, right_vol, right_fwd]
+		)
+
+	var assembler: ATAssembler = mech.get_at_assembler()
+	var arm_container: Node3D = assembler.get_assembled_node("arm") if assembler != null else null
+	check.call(arm_container != null, "Tieren has ATArmAssembly container")
+	if arm_container != null:
+		var arm_aabb: AABB = _compute_subtree_aabb(arm_container)
+		check.call(
+			arm_aabb.size.x >= 2.10 and arm_aabb.size.y >= 0.85,
+			"Tieren ATArmAssembly has wide shoulder armor shields (size=%s)" % str(arm_aabb.size)
+		)
+
+	mech.queue_free()
+	await tree.process_frame

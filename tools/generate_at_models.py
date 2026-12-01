@@ -224,17 +224,25 @@ MATERIAL_SPECS: Dict[str, dict] = {
     "MuscleFiber": {
         "name": "MuscleFiber",
         "pbrMetallicRoughness": {
-            "baseColorFactor": [0.11, 0.12, 0.14, 1.0],
-            "metallicFactor": 0.35,
-            "roughnessFactor": 0.36,
+            "baseColorFactor": [0.035, 0.038, 0.044, 1.0],
+            "metallicFactor": 0.08,
+            "roughnessFactor": 0.16,
         },
     },
     "MuscleTendon": {
         "name": "MuscleTendon",
         "pbrMetallicRoughness": {
-            "baseColorFactor": [0.30, 0.09, 0.09, 1.0],
-            "metallicFactor": 0.18,
-            "roughnessFactor": 0.48,
+            "baseColorFactor": [0.56, 0.54, 0.48, 1.0],
+            "metallicFactor": 0.08,
+            "roughnessFactor": 0.42,
+        },
+    },
+    "AccentOrange": {
+        "name": "AccentOrange",
+        "pbrMetallicRoughness": {
+            "baseColorFactor": [0.82, 0.36, 0.10, 1.0],
+            "metallicFactor": 0.10,
+            "roughnessFactor": 0.68,
         },
     },
     "LogoDecal": {
@@ -255,6 +263,7 @@ MATERIAL_ORDER: List[str] = [
     "TurnPickSteel",
     "MuscleFiber",
     "MuscleTendon",
+    "AccentOrange",
     "LogoDecal",
 ]
 
@@ -886,6 +895,152 @@ class MeshBuilder:
         qn = quantize_unit_normal(n)
         self.add_raw_tri("LogoDecal", tl, bl, br, qn, qn, qn, (0.0, 0.0), (0.0, 1.0), (1.0, 1.0))
         self.add_raw_tri("LogoDecal", tl, br, tr, qn, qn, qn, (0.0, 0.0), (1.0, 1.0), (1.0, 0.0))
+
+    def add_lofted_tube(
+        self,
+        material: str,
+        rings: Sequence[Tuple[Vec3, float, float]],
+        segments: int = 16,
+        cap_start: bool = True,
+        cap_end: bool = True,
+        flute_amp: float = 0.0,
+        flute_count: int = 0,
+        uv_u_scale: float = 1.0,
+        uv_v_scale: float = 1.0,
+        dome_cap: float = 0.0,
+    ) -> None:
+        """
+        Smooth multi-ring lofted organic tube / muscle-belly mesh builder.
+        Each ring is (center: Vec3, radius_x: float, radius_z: float).
+        Produces continuous smooth vertex normals and fiber-aligned UVs (V along spine).
+        """
+        n_rings = len(rings)
+        if n_rings < 2:
+            return
+        segs = max(6, segments)
+
+        # Spine tangents and cumulative arc-length V coordinates
+        tangents: List[Vec3] = []
+        v_coords: List[float] = [0.0]
+        for k in range(n_rings):
+            if k == 0:
+                t = v_sub(rings[1][0], rings[0][0])
+            elif k == n_rings - 1:
+                t = v_sub(rings[-1][0], rings[-2][0])
+            else:
+                t = v_sub(rings[k + 1][0], rings[k - 1][0])
+            tangents.append(v_norm(t))
+            if k > 0:
+                v_coords.append(v_coords[-1] + v_len(v_sub(rings[k][0], rings[k - 1][0])))
+        total_arc = max(v_coords[-1], 1e-6)
+        v_normed = [(vc / total_arc) * uv_v_scale for vc in v_coords]
+
+        # Build ring vertices
+        ring_verts: List[List[Vec3]] = []
+        for k, (center, rx, rz) in enumerate(rings):
+            tk = tangents[k]
+            ref = (1.0, 0.0, 0.0) if abs(tk[0]) < 0.9 else (0.0, 0.0, 1.0)
+            ax_x = v_norm(v_sub(ref, v_mul(tk, v_dot(ref, tk))))
+            ax_z = v_norm(v_cross(ax_x, tk))
+
+            t_frac = k / float(n_rings - 1)
+            flute_env = math.sin(math.pi * t_frac) if flute_amp > 0.0 and flute_count > 0 else 0.0
+
+            verts_k: List[Vec3] = []
+            for i in range(segs):
+                ang = (2.0 * math.pi * i) / segs
+                flute = 1.0 + flute_amp * flute_env * math.cos(flute_count * ang)
+                px = math.cos(ang) * rx * flute
+                pz = math.sin(ang) * rz * flute
+                pt = v_add(center, v_add(v_mul(ax_x, px), v_mul(ax_z, pz)))
+                verts_k.append(pt)
+            ring_verts.append(verts_k)
+
+        # Accumulate smooth outward normals from adjacent quads
+        n_acc: List[List[Vec3]] = [[(0.0, 0.0, 0.0) for _ in range(segs)] for _ in range(n_rings)]
+        for k in range(n_rings - 1):
+            mid_c = v_lerp(rings[k][0], rings[k + 1][0], 0.5)
+            for i in range(segs):
+                j = (i + 1) % segs
+                p00 = ring_verts[k][i]
+                p10 = ring_verts[k][j]
+                p11 = ring_verts[k + 1][j]
+                p01 = ring_verts[k + 1][i]
+                q_center = (
+                    (p00[0] + p10[0] + p11[0] + p01[0]) * 0.25,
+                    (p00[1] + p10[1] + p11[1] + p01[1]) * 0.25,
+                    (p00[2] + p10[2] + p11[2] + p01[2]) * 0.25,
+                )
+                hint = v_sub(q_center, mid_c)
+                fn = v_cross(v_sub(p10, p00), v_sub(p11, p00))
+                if v_len(fn) < 1e-9:
+                    fn = v_cross(v_sub(p11, p00), v_sub(p01, p00))
+                if v_len(fn) < 1e-9:
+                    continue
+                if v_dot(fn, hint) < 0.0:
+                    fn = v_mul(fn, -1.0)
+                fn_u = v_norm(fn)
+                n_acc[k][i] = v_add(n_acc[k][i], fn_u)
+                n_acc[k][j] = v_add(n_acc[k][j], fn_u)
+                n_acc[k + 1][j] = v_add(n_acc[k + 1][j], fn_u)
+                n_acc[k + 1][i] = v_add(n_acc[k + 1][i], fn_u)
+
+        ring_norms: List[List[Vec3]] = []
+        for k in range(n_rings):
+            norms_k: List[Vec3] = []
+            for i in range(segs):
+                nv = n_acc[k][i]
+                if v_len(nv) < 1e-6:
+                    nv = v_sub(ring_verts[k][i], rings[k][0])
+                norms_k.append(v_norm(nv))
+            ring_norms.append(norms_k)
+
+        # Emit smooth lofted side triangles
+        for k in range(n_rings - 1):
+            v0, v1 = v_normed[k], v_normed[k + 1]
+            for i in range(segs):
+                j = (i + 1) % segs
+                u0 = (i / float(segs)) * uv_u_scale
+                u1 = ((i + 1) / float(segs)) * uv_u_scale
+                p00, p10 = ring_verts[k][i], ring_verts[k][j]
+                p11, p01 = ring_verts[k + 1][j], ring_verts[k + 1][i]
+                n00, n10 = ring_norms[k][i], ring_norms[k][j]
+                n11, n01 = ring_norms[k + 1][j], ring_norms[k + 1][i]
+                self.add_raw_tri(material, p00, p10, p11, n00, n10, n11, (u0, v0), (u1, v0), (u1, v1))
+                self.add_raw_tri(material, p00, p11, p01, n00, n11, n01, (u0, v0), (u1, v1), (u0, v1))
+
+        # Start & end caps
+        if cap_start and rings[0][1] > 1e-4 and rings[0][2] > 1e-4:
+            n_start = v_mul(tangents[0], -1.0)
+            if dome_cap > 1e-4:
+                pole = v_add(rings[0][0], v_mul(n_start, dome_cap))
+                for i in range(segs):
+                    j = (i + 1) % segs
+                    u0 = (i / float(segs)) * uv_u_scale
+                    u1 = ((i + 1) / float(segs)) * uv_u_scale
+                    self.add_raw_tri(
+                        material, pole, ring_verts[0][j], ring_verts[0][i],
+                        n_start, ring_norms[0][j], ring_norms[0][i],
+                        (0.5 * (u0 + u1), 0.0), (u1, v_normed[0]), (u0, v_normed[0]),
+                    )
+            else:
+                self.emit_convex_poly(material, ring_verts[0], n_start)
+
+        if cap_end and rings[-1][1] > 1e-4 and rings[-1][2] > 1e-4:
+            n_end = tangents[-1]
+            if dome_cap > 1e-4:
+                pole = v_add(rings[-1][0], v_mul(n_end, dome_cap))
+                for i in range(segs):
+                    j = (i + 1) % segs
+                    u0 = (i / float(segs)) * uv_u_scale
+                    u1 = ((i + 1) / float(segs)) * uv_u_scale
+                    self.add_raw_tri(
+                        material, pole, ring_verts[-1][i], ring_verts[-1][j],
+                        n_end, ring_norms[-1][i], ring_norms[-1][j],
+                        (0.5 * (u0 + u1), v_normed[-1]), (u0, v_normed[-1]), (u1, v_normed[-1]),
+                    )
+            else:
+                self.emit_convex_poly(material, ring_verts[-1], n_end)
 
 
 # ---------------------------------------------------------------------------
@@ -2317,167 +2472,171 @@ def _add_muscle_strand(
     p1: Vec3,
     radius: float,
     material: str = "MuscleFiber",
-    segments: int = 10,
+    segments: int = 12,
 ) -> None:
-    """Adds a bulging organic carbon-nanotube muscle fiber strand between p0 and p1."""
+    """Adds a smooth multi-ring sculpted organic muscle fiber belly between p0 and p1."""
     diff = v_sub(p1, p0)
     total_len = v_len(diff)
     if total_len < 1e-4:
         return
-    d = v_norm(diff)
-    up = (0.0, 1.0, 0.0)
-    dot_ud = max(-1.0, min(1.0, v_dot(up, d)))
-    if dot_ud > 0.9999:
-        q = (0.0, 0.0, 0.0, 1.0)
-    elif dot_ud < -0.9999:
-        q = (1.0, 0.0, 0.0, 0.0)
-    else:
-        ax = v_norm(v_cross(up, d))
-        q = quat_from_axis_angle(ax, math.acos(dot_ud))
-
-    tmp = MeshBuilder()
-    # 3-segment spindle (tapered ends + thick belly) for organic muscle silhouette
-    h1 = total_len * 0.28
-    h2 = total_len * 0.44
-    tmp.add_cylinder(material, radius * 0.72, radius * 1.15, h1, (0.0, h1 * 0.5, 0.0), "y", segments, True, True)
-    tmp.add_cylinder(material, radius * 1.15, radius * 1.15, h2, (0.0, h1 + h2 * 0.5, 0.0), "y", segments, True, True)
-    tmp.add_cylinder(material, radius * 1.15, radius * 0.72, h1, (0.0, h1 + h2 + h1 * 0.5, 0.0), "y", segments, True, True)
-    # Tendon collar rings near insertion ends
-    tmp.add_cylinder("MuscleTendon", radius * 0.88, radius * 0.88, total_len * 0.09, (0.0, total_len * 0.10, 0.0), "y", segments, True, False)
-    tmp.add_cylinder("MuscleTendon", radius * 0.88, radius * 0.88, total_len * 0.09, (0.0, total_len * 0.90, 0.0), "y", segments, True, False)
-
-    for mat, src in tmp.buckets.items():
-        dst = m._bucket(mat)
-        base = len(dst.positions)
-        for p, n, uv in zip(src.positions, src.normals, src.uvs):
-            dst.positions.append(quantize_f32_vec3(v_add(quat_rotate_vec(q, p), p0)))
-            dst.normals.append(quantize_unit_normal(quat_rotate_vec(q, n)))
-            dst.uvs.append(uv)
-        for idx in src.indices:
-            dst.indices.append(base + idx)
+    profile = [
+        (0.00, 0.58),
+        (0.14, 0.90),
+        (0.32, 1.14),
+        (0.50, 1.20),
+        (0.68, 1.12),
+        (0.86, 0.88),
+        (1.00, 0.58),
+    ]
+    rings = [(v_lerp(p0, p1, t), radius * s, radius * s) for t, s in profile]
+    m.add_lofted_tube(
+        material,
+        rings,
+        segments=segments,
+        cap_start=True,
+        cap_end=True,
+        flute_amp=0.05,
+        flute_count=6,
+        uv_u_scale=1.0,
+        uv_v_scale=1.5,
+        dome_cap=radius * 0.25,
+    )
 
 
 def build_torso_striker(out_dir: Path) -> dict:
-    """ストライダー技研: 月光モチーフ・低背機首砲塔型コンパクト胴体"""
+    """ストライダー技研: 月光モチーフ・コンパクトステルス骨盤コア＆ネックペデスタル（腕なし構造）"""
     scene = GltfSceneBuilder("torso_striker")
     m = MeshBuilder()
 
-    # Compact gimbaled waist ring & armored belly cradle
-    m.add_cylinder("ArmorFrame", 0.38, 0.42, 0.10, center=(0.0, 0.05, 0.0), axis="y", segments=16)
-    m.add_chamfer_box("ArmorFrame", (0.78, 0.20, 0.96), center=(0.0, 0.16, -0.06), bevel=0.025)
+    # Compact gimbaled waist ring directly atop the hips (y = 0)
+    m.add_cylinder("ArmorFrame", 0.30, 0.34, 0.09, center=(0.0, 0.045, 0.0), axis="y", segments=16)
 
-    # Low-slung forward-jutting nose-turret fuselage (Gekko-style pod profile)
-    striker_zy = [
-        (-0.84, 0.22),
-        (0.56, 0.20),
-        (0.66, 0.62),
-        (0.28, 0.78),
-        (-0.34, 0.76),
-        (-0.92, 0.44),
+    # Compact, angular dark stealth pelvis/waist core (NO bulky humanoid chest, NO shoulder sponsons)
+    core_zy = [
+        (-0.46, 0.12),
+        (0.38, 0.10),
+        (0.44, 0.36),
+        (0.18, 0.48),
+        (-0.26, 0.46),
+        (-0.54, 0.28),
     ]
-    m.add_extruded_x("ArmorMain", striker_zy, width_x=0.92, center=(0.0, 0.0, 0.0))
+    m.add_extruded_x("ArmorMain", core_zy, width_x=0.64, center=(0.0, 0.0, 0.0))
 
-    # Rounded top carapace armor plates & central dorsal spine
+    # Sleek faceted dorsal stealth carapace & subtle side cheek armor plates (flush, no arm sockets)
     m.add_tapered_box(
         "ArmorMain",
-        bot_x=0.88, bot_z=0.98, top_x=0.64, top_z=0.72, height=0.22,
-        center=(0.0, 0.78, -0.06), top_shift_z=0.04,
+        bot_x=0.68, bot_z=0.72, top_x=0.46, top_z=0.48, height=0.14,
+        center=(0.0, 0.46, -0.02), top_shift_z=0.02,
     )
-    m.add_chamfer_box("ArmorFrame", (0.28, 0.12, 1.04), center=(0.0, 0.84, 0.02), bevel=0.018)
-
-    # Chin sensor pod & forward camera eye recess under nose
-    m.add_chamfer_box("ArmorFrame", (0.48, 0.20, 0.28), center=(0.0, 0.34, -0.84), bevel=0.02)
-    m.add_sensor_lens((0.0, 0.36, -0.97), radius=0.068, depth=0.06, axis="z", forward_sign=-1.0)
-    m.add_chamfer_box("SensorGlass", (0.34, 0.04, 0.04), center=(0.0, 0.46, -0.90), bevel=0.004)
-
-    # Side cooling louver gills & tendon-like power conduits feeding shoulder pods
     for sx in (-1.0, 1.0):
-        m.add_chamfer_box("ArmorMain", (0.16, 0.38, 0.72), center=(sx * 0.52, 0.50, -0.02), bevel=0.022)
-        m.add_cylinder("ArmorFrame", 0.14, 0.14, 0.14, center=(sx * 0.60, 0.54, -0.04), axis="x", segments=12)
-        m.add_louvers((sx * 0.60, 0.46, 0.22), width=0.28, height=0.14, slat_count=4, facing="+x" if sx > 0 else "-x")
-        _add_muscle_strand(m, (sx * 0.36, 0.22, 0.24), (sx * 0.54, 0.50, 0.04), 0.048, "MuscleFiber", 8)
+        m.add_chamfer_box("ArmorFrame", (0.06, 0.22, 0.56), center=(sx * 0.34, 0.28, -0.02), bevel=0.014)
+        m.add_louvers((sx * 0.37, 0.26, 0.12), width=0.22, height=0.10, slat_count=3, facing="+x" if sx > 0 else "-x")
 
-    # Rear compact turbine / heat-sink exhaust bustle
-    m.add_chamfer_box("ArmorFrame", (0.72, 0.44, 0.34), center=(0.0, 0.46, 0.70), bevel=0.025)
-    m.add_louvers((0.0, 0.46, 0.87), width=0.46, height=0.22, slat_count=5, facing="+z")
-    for sx in (-0.24, 0.24):
-        m.add_hollow_tube("TurnPickSteel", 0.062, 0.042, 0.18, center=(sx, 0.58, 0.84), axis="z", segments=12, rot_deg=(12.0, 0.0, 0.0))
+    # Forward angular chin sensor housing under core nose (matches Gekko lower belly optic)
+    m.add_chamfer_box("ArmorFrame", (0.28, 0.12, 0.18), center=(0.0, 0.18, -0.50), bevel=0.014)
+    m.add_sensor_lens((0.0, 0.18, -0.59), radius=0.042, depth=0.04, axis="z", forward_sign=-1.0)
 
-    # LogoDecal on left & right cheek flanks and rear bustle
-    m.add_decal_plate((-0.60, 0.50, -0.20), normal=(-1.0, 0.0, 0.0), width=0.22, height=0.18)
-    m.add_decal_plate((0.60, 0.50, -0.20), normal=(1.0, 0.0, 0.0), width=0.22, height=0.18)
+    # Rear compact turbine / heat-sink vent bustle
+    m.add_chamfer_box("ArmorFrame", (0.48, 0.24, 0.22), center=(0.0, 0.26, 0.46), bevel=0.018)
+    m.add_louvers((0.0, 0.26, 0.57), width=0.32, height=0.14, slat_count=4, facing="+z")
+
+    # Clean narrow neck pedestal on top for the wide hammerhead head turret
+    m.add_cylinder("ArmorFrame", 0.16, 0.15, 0.12, center=(0.0, 0.54, -0.04), axis="y", segments=14)
+    m.add_chamfer_box("ArmorMain", (0.26, 0.08, 0.28), center=(0.0, 0.50, -0.04), bevel=0.012)
+
+    # LogoDecal on left & right stealth flanks
+    m.add_decal_plate((-0.375, 0.30, -0.10), normal=(-1.0, 0.0, 0.0), width=0.18, height=0.14)
+    m.add_decal_plate((0.375, 0.30, -0.10), normal=(1.0, 0.0, 0.0), width=0.18, height=0.14)
 
     root = scene.add_node("TorsoStriker", mesh=m)
-    scene.add_node("Socket_Neck", translation=(0.0, 0.88, -0.18), parent=root)
-    scene.add_node("Socket_Shoulder_R", translation=(0.66, 0.54, -0.04), parent=root)
-    scene.add_node("Socket_Shoulder_L", translation=(-0.66, 0.54, -0.04), parent=root)
+    scene.add_node("Socket_Neck", translation=(0.0, 0.60, -0.04), parent=root)
+    # Flush compatibility shoulder sockets (unused when is_armless=true)
+    scene.add_node("Socket_Shoulder_R", translation=(0.36, 0.32, -0.02), parent=root)
+    scene.add_node("Socket_Shoulder_L", translation=(-0.36, 0.32, -0.02), parent=root)
     return scene.export_glb(out_dir / "torso_striker.glb")
 
 
 def build_head_striker(out_dir: Path) -> dict:
-    """ストライダー技研: 機首上部センサー・カメラアイ頭部"""
+    """ストライダー技研: 月光モチーフ・ワイドハンマーヘッド型ステルスカメラ砲塔（上部Socket_Weapon付）"""
     scene = GltfSceneBuilder("head_striker")
     m = MeshBuilder()
 
-    # Low-profile gimbal turret base
-    m.add_cylinder("ArmorFrame", 0.18, 0.20, 0.06, center=(0.0, 0.03, 0.0), axis="y", segments=14)
+    # Gimbal turret neck base collar at (0, 0, 0)
+    m.add_cylinder("ArmorFrame", 0.17, 0.19, 0.08, center=(0.0, 0.04, 0.0), axis="y", segments=14)
 
-    # Sleek forward-sloped radome & optical pod shell
-    pod_zy = [
-        (-0.46, 0.06),
-        (0.28, 0.06),
-        (0.32, 0.24),
-        (-0.04, 0.28),
-        (-0.50, 0.16),
+    # Wide angular hammerhead stealth turret body (horizontal wedge/box profile)
+    hammer_zy = [
+        (-0.34, 0.08),
+        (0.28, 0.09),
+        (0.32, 0.30),
+        (-0.08, 0.34),
+        (-0.38, 0.24),
     ]
-    m.add_extruded_x("ArmorMain", pod_zy, width_x=0.44, center=(0.0, 0.0, 0.0))
-    m.add_chamfer_box("ArmorFrame", (0.36, 0.09, 0.26), center=(0.0, 0.14, -0.38), bevel=0.012)
+    m.add_extruded_x("ArmorMain", hammer_zy, width_x=1.12, center=(0.0, 0.0, 0.0))
 
-    # Iconic glowing mono-eye / tri-optic front eye + side laser designators
-    m.add_sensor_lens((0.0, 0.14, -0.50), radius=0.052, depth=0.05, axis="z", forward_sign=-1.0)
-    m.add_chamfer_box("SensorGlass", (0.30, 0.032, 0.03), center=(0.0, 0.20, -0.44), bevel=0.004)
+    # Tapered stealth upper deck & subtle angled brow overhangs
+    m.add_tapered_box(
+        "ArmorMain",
+        bot_x=1.08, bot_z=0.58, top_x=0.92, top_z=0.44, height=0.07,
+        center=(0.0, 0.34, -0.02),
+    )
+
+    # Recessed central armored camera / optic sensor pod protruding forward
+    m.add_chamfer_box("ArmorMain", (0.34, 0.24, 0.28), center=(0.0, 0.22, -0.34), bevel=0.02)
+    m.add_chamfer_box("ArmorFrame", (0.28, 0.16, 0.14), center=(0.0, 0.20, -0.44), bevel=0.012)
+    m.add_sensor_lens((0.0, 0.21, -0.50), radius=0.048, depth=0.05, axis="z", forward_sign=-1.0)
+    m.add_chamfer_box("SensorGlass", (0.22, 0.032, 0.03), center=(0.0, 0.27, -0.48), bevel=0.004)
+    # Lower chin micro-sensor array under central pod
+    m.add_chamfer_box("ArmorFrame", (0.22, 0.08, 0.16), center=(0.0, 0.09, -0.34), bevel=0.01)
+
+    # Twin vertical slotted side weapon/sensor pods on the left and right hammerhead tips!
     for sx in (-1.0, 1.0):
-        m.add_chamfer_box("ArmorFrame", (0.08, 0.08, 0.22), center=(sx * 0.24, 0.15, -0.10), bevel=0.01)
-        m.add_sensor_lens((sx * 0.24, 0.15, -0.22), radius=0.026, depth=0.04, axis="z", forward_sign=-1.0)
+        # Strut collar joining hammerhead body to vertical tip pod
+        m.add_chamfer_box("ArmorFrame", (0.10, 0.20, 0.28), center=(sx * 0.56, 0.21, -0.02), bevel=0.012)
+        # Tall vertical angular stealth wingtip pod (iconic Gekko silhouette)
+        m.add_chamfer_box("ArmorMain", (0.16, 0.44, 0.34), center=(sx * 0.66, 0.24, -0.02), bevel=0.018)
+        # Vertical recessed dark frontal slot & internal sensor bar
+        m.add_chamfer_box("ArmorFrame", (0.09, 0.34, 0.10), center=(sx * 0.66, 0.24, -0.17), bevel=0.008)
+        m.add_chamfer_box("SensorGlass", (0.04, 0.22, 0.03), center=(sx * 0.66, 0.24, -0.21), bevel=0.004)
+        # Outer flank reinforcement rib
+        m.add_chamfer_box("ArmorFrame", (0.03, 0.36, 0.18), center=(sx * 0.745, 0.24, 0.0), bevel=0.006)
+        # Top/bottom stealth bevel caps on vertical pods
+        m.add_tapered_box(
+            "ArmorFrame",
+            bot_x=0.14, bot_z=0.30, top_x=0.10, top_z=0.22, height=0.06,
+            center=(sx * 0.66, 0.48, -0.02),
+        )
 
-    # Twin swept-back comms blade antennas
-    for sx in (-0.14, 0.14):
-        m.add_tapered_box("TurnPickSteel", 0.024, 0.08, 0.012, 0.03, 0.34, center=(sx, 0.34, 0.22), top_shift_z=0.14)
+    # Rear sensor spine & dual fine comms whip antennas
+    m.add_chamfer_box("ArmorFrame", (0.42, 0.16, 0.20), center=(0.0, 0.22, 0.34), bevel=0.016)
+    m.add_louvers((0.0, 0.21, 0.44), width=0.28, height=0.10, slat_count=3, facing="+z")
+    for sx in (-0.16, 0.16):
+        m.add_cylinder("TurnPickSteel", 0.008, 0.004, 0.36, center=(sx, 0.46, 0.26), axis="y", segments=8, rot_deg=(-12.0, 0.0, 0.0))
 
-    # LogoDecal on top sloped carapace
-    m.add_decal_plate((0.0, 0.26, -0.18), normal=(0.0, 0.96, -0.28), width=0.16, height=0.14, up_hint=(0.0, 0.0, 1.0))
+    # Top dorsal weapon turret mount ring (for coaxial twin machine guns)
+    m.add_cylinder("ArmorFrame", 0.13, 0.12, 0.05, center=(0.0, 0.38, -0.04), axis="y", segments=14)
 
-    scene.add_node("HeadStriker", mesh=m)
+    # LogoDecal on left & right front-upper hammerhead panels
+    m.add_decal_plate((-0.36, 0.22, -0.37), normal=(0.0, 0.18, -0.984), width=0.18, height=0.12)
+    m.add_decal_plate((0.36, 0.22, -0.37), normal=(0.0, 0.18, -0.984), width=0.18, height=0.12)
+
+    root = scene.add_node("HeadStriker", mesh=m)
+    scene.add_node("Socket_Weapon", translation=(0.0, 0.40, -0.04), parent=root)
     return scene.export_glb(out_dir / "head_striker.glb")
 
 
 def build_arm_striker(out_dir: Path) -> dict:
-    """ストライダー技研: 側面密着型ウェポンポッド／小型スタブアーム（原点=右肩ジョイント）"""
+    """ストライダー技研: 腕部レス互換マイクロキャップ（is_armless=true時は非生成）"""
     scene = GltfSceneBuilder("arm_striker")
     m = MeshBuilder()
 
-    # Compact shoulder rotary actuator
-    m.add_cylinder("ArmorFrame", 0.13, 0.13, 0.20, center=(0.04, 0.0, 0.0), axis="x", segments=12)
-
-    # Low-profile streamlined side weapon-pod fairing (+X outboard)
-    m.add_tapered_box(
-        "ArmorMain",
-        bot_x=0.30, bot_z=0.62, top_x=0.24, top_z=0.46, height=0.26,
-        center=(0.14, 0.02, -0.04), top_shift_x=-0.03,
-    )
-    # Exposed CNT muscle tendon linking shoulder to forward gun cradle
-    _add_muscle_strand(m, (0.12, -0.06, 0.14), (0.14, -0.24, -0.26), 0.042, "MuscleFiber", 8)
-
-    # Compact stubby forearm weapon saddle (tucked close to fuselage)
-    m.add_chamfer_box("ArmorFrame", (0.18, 0.18, 0.44), center=(0.14, -0.22, -0.20), bevel=0.018)
-    m.add_chamfer_box("ArmorMain", (0.08, 0.22, 0.48), center=(0.24, -0.20, -0.22), bevel=0.015)
-    m.add_chamfer_box("TurnPickSteel", (0.14, 0.12, 0.14), center=(0.06, -0.28, -0.44), bevel=0.01)
-
-    # LogoDecal on outboard pod fairing
-    m.add_decal_plate((0.28, -0.20, -0.22), normal=(1.0, 0.0, 0.0), width=0.18, height=0.14)
+    # Minimal flush micro-cap passing validate_glb_file (ArmorMain + ArmorFrame + LogoDecal)
+    m.add_chamfer_box("ArmorMain", (0.06, 0.08, 0.08), center=(0.02, 0.0, 0.0), bevel=0.01)
+    m.add_cylinder("ArmorFrame", 0.03, 0.03, 0.04, center=(0.0, 0.0, 0.0), axis="x", segments=8)
+    m.add_decal_plate((0.05, 0.0, 0.0), normal=(1.0, 0.0, 0.0), width=0.05, height=0.05)
 
     root = scene.add_node("ArmStriker", mesh=m)
-    scene.add_node("Socket_Weapon", translation=(0.04, -0.28, -0.44), parent=root)
+    scene.add_node("Socket_Weapon", translation=(0.0, 0.0, 0.0), parent=root)
     return scene.export_glb(out_dir / "arm_striker.glb")
 
 
@@ -2486,109 +2645,232 @@ def _build_biped_muscle_leg_side(
     side_sign: float,
     leg_name: str,
 ) -> None:
-    """Builds LeftLeg (-1) or RightLeg (+1) for leg_biped_muscle with CNT muscle fiber bundles & avian claws."""
-    leg_root = scene.add_node(leg_name, translation=(side_sign * 0.44, 1.36, 0.0))
+    """Builds LeftLeg (-1) or RightLeg (+1) for leg_biped_muscle with sculpted glossy bio-muscle & raptor claws."""
+    leg_root = scene.add_node(leg_name, translation=(side_sign * 0.42, 1.36, 0.0))
 
-    # UpperLeg: rest rotation -26 deg X (reverse-joint digitigrade thigh swept back)
+    # UpperLeg: rest rotation -26 deg X (matches LegSuspensionAnimator reverse/muscle kinematics)
     thigh_m = MeshBuilder()
-    # Hip ball-socket joint & top armor thigh cap
-    thigh_m.add_cylinder("ArmorFrame", 0.13, 0.13, 0.22, center=(0.0, 0.0, 0.0), axis="x", segments=12)
+    # Hip mechanical ball-joint hub
+    thigh_m.add_cylinder("ArmorFrame", 0.11, 0.11, 0.18, center=(0.0, 0.0, 0.0), axis="x", segments=12)
+
+    # Angular stealth hip armor pod overhanging upper-outer thigh + iconic amber circular side marker
     thigh_m.add_tapered_box(
         "ArmorMain",
-        bot_x=0.22, bot_z=0.26, top_x=0.28, top_z=0.34, height=0.24,
-        center=(side_sign * 0.02, -0.14, -0.02),
+        bot_x=0.14, bot_z=0.34, top_x=0.20, top_z=0.40, height=0.24,
+        center=(side_sign * 0.12, -0.05, 0.02), rot_deg=(12.0, 0.0, side_sign * -10.0),
     )
-    # Central carbon-fiber endoskeleton femur rod
-    thigh_m.add_cylinder("ArmorFrame", 0.055, 0.055, 0.60, center=(0.0, -0.31, 0.0), axis="y", segments=10)
-    # Multi-strand Carbon Nanotube Muscle Fiber Bundles (quadriceps, hamstrings, lateral abductors)
-    _add_muscle_strand(thigh_m, (0.0, -0.06, -0.08), (0.0, -0.58, -0.06), 0.068, "MuscleFiber", 12)
-    _add_muscle_strand(thigh_m, (-0.06, -0.06, 0.06), (-0.04, -0.58, 0.08), 0.058, "MuscleFiber", 10)
-    _add_muscle_strand(thigh_m, (0.06, -0.06, 0.06), (0.04, -0.58, 0.08), 0.058, "MuscleFiber", 10)
-    _add_muscle_strand(thigh_m, (side_sign * 0.09, -0.08, 0.0), (side_sign * 0.07, -0.56, 0.0), 0.050, "MuscleFiber", 10)
+    # Amber/yellow circular side hip marker (iconic Gekko detail)
+    thigh_m.add_cylinder("ArmorFrame", 0.052, 0.052, 0.04, center=(side_sign * 0.21, -0.06, -0.05), axis="x", segments=14)
+    thigh_m.add_cylinder("SensorGlass", 0.038, 0.038, 0.05, center=(side_sign * 0.215, -0.06, -0.05), axis="x", segments=14)
+    # Subtle dark stealth upper-thigh cap plate hugging top-front of thigh (leaving muscle exposed)
+    thigh_m.add_tapered_box(
+        "ArmorMain",
+        bot_x=0.14, bot_z=0.10, top_x=0.20, top_z=0.16, height=0.22,
+        center=(side_sign * 0.02, -0.14, -0.13), rot_deg=(8.0, 0.0, 0.0),
+    )
+
+    # Sculpted primary organic thigh muscle mass (bulging quadriceps & hamstrings, smooth lofted tube)
+    thigh_rings = [
+        ((0.0, -0.02, 0.00), 0.135, 0.155),
+        ((side_sign * 0.01, -0.10, -0.01), 0.168, 0.198),
+        ((side_sign * 0.015, -0.22, -0.015), 0.186, 0.224),
+        ((side_sign * 0.01, -0.34, -0.01), 0.174, 0.206),
+        ((side_sign * 0.005, -0.46, 0.00), 0.146, 0.168),
+        ((0.0, -0.56, 0.005), 0.122, 0.134),
+        ((0.0, -0.62, 0.00), 0.110, 0.118),
+    ]
+    thigh_m.add_lofted_tube(
+        "MuscleFiber",
+        thigh_rings,
+        segments=18,
+        cap_start=True,
+        cap_end=True,
+        flute_amp=0.055,
+        flute_count=6,
+        uv_u_scale=1.5,
+        uv_v_scale=2.0,
+        dome_cap=0.04,
+    )
+    # Distinct anterior quadriceps ridge & posterior hamstring belly for sculpted organic contour
+    quad_rings = [
+        ((0.0, -0.08, -0.06), 0.065, 0.065),
+        ((0.0, -0.24, -0.11), 0.115, 0.105),
+        ((0.0, -0.42, -0.09), 0.098, 0.088),
+        ((0.0, -0.58, -0.05), 0.062, 0.058),
+    ]
+    thigh_m.add_lofted_tube("MuscleFiber", quad_rings, segments=14, flute_amp=0.04, flute_count=4, uv_v_scale=1.6, dome_cap=0.025)
+    ham_rings = [
+        ((0.0, -0.06, 0.06), 0.075, 0.070),
+        ((0.0, -0.24, 0.11), 0.122, 0.110),
+        ((0.0, -0.44, 0.08), 0.095, 0.085),
+        ((0.0, -0.58, 0.04), 0.060, 0.055),
+    ]
+    thigh_m.add_lofted_tube("MuscleFiber", ham_rings, segments=14, flute_amp=0.04, flute_count=4, uv_v_scale=1.6, dome_cap=0.025)
+
+    # LogoDecal on angular stealth hip pod outer face
+    thigh_m.add_decal_plate(
+        (side_sign * 0.215, -0.03, 0.08),
+        normal=(side_sign * 0.985, -0.17, 0.0),
+        width=0.14,
+        height=0.12,
+    )
     upper_node = scene.add_node("UpperLeg", mesh=thigh_m, rot_deg=(-26.0, 0.0, 0.0), parent=leg_root)
 
-    # KneePivot at (0, -0.62, 0): rest rotation +48.1 deg X
+    # KneePivot at (0, -0.62, 0): rest rotation +48.1 deg X (tapered muscular knee joint)
     knee_m = MeshBuilder()
-    knee_m.add_cylinder("ArmorFrame", 0.125, 0.125, 0.26, center=(0.0, 0.0, 0.0), axis="x", segments=14)
-    knee_m.add_chamfer_box("ArmorMain", (0.20, 0.16, 0.24), center=(0.0, 0.02, 0.12), bevel=0.018)
-    knee_m.add_cylinder("MuscleTendon", 0.09, 0.09, 0.22, center=(0.0, -0.04, -0.04), axis="x", segments=12)
+    knee_m.add_cylinder("ArmorFrame", 0.095, 0.095, 0.22, center=(0.0, 0.0, 0.0), axis="x", segments=14)
+    # Rounded organic muscular knee capsule
+    knee_rings = [
+        ((0.0, 0.07, 0.0), 0.105, 0.115),
+        ((0.0, 0.00, 0.01), 0.124, 0.136),
+        ((0.0, -0.07, 0.0), 0.108, 0.118),
+    ]
+    knee_m.add_lofted_tube("MuscleFiber", knee_rings, segments=16, uv_v_scale=0.6, dome_cap=0.02)
+    # Subtle dark stealth patella/knee-cap plate
+    knee_m.add_tapered_box(
+        "ArmorMain",
+        bot_x=0.14, bot_z=0.10, top_x=0.18, top_z=0.12, height=0.16,
+        center=(0.0, 0.01, 0.11), rot_deg=(-10.0, 0.0, 0.0),
+    )
     knee_node = scene.add_node("KneePivot", mesh=knee_m, translation=(0.0, -0.62, 0.0), rot_deg=(48.1, 0.0, 0.0), parent=upper_node)
 
-    # LowerLeg: slim organic bird-like shin with bulging calf CNT muscle bundles + tendon straps
+    # LowerLeg: sculpted glossy-black gastrocnemius calf tapering into pale greyish-tan sinewy ankle
     shin_m = MeshBuilder()
-    shin_m.add_cylinder("ArmorFrame", 0.042, 0.036, 0.72, center=(0.0, -0.37, 0.0), axis="y", segments=10)
-    # Upper shin minimal knee/shin guard plate (carries LogoDecal)
-    shin_m.add_tapered_box(
-        "ArmorMain",
-        bot_x=0.16, bot_z=0.18, top_x=0.22, top_z=0.24, height=0.28,
-        center=(side_sign * 0.01, -0.20, -0.06),
+    # Sculpted organic black calf muscle mass (y = -0.02 down to ankle transition at y = -0.52)
+    calf_rings = [
+        ((0.0, -0.02, 0.00), 0.112, 0.122),
+        ((0.0, -0.10, 0.015), 0.142, 0.164),
+        ((0.0, -0.20, 0.030), 0.156, 0.186),
+        ((0.0, -0.32, 0.022), 0.138, 0.160),
+        ((0.0, -0.43, 0.010), 0.106, 0.118),
+        ((0.0, -0.52, 0.000), 0.084, 0.092),
+    ]
+    shin_m.add_lofted_tube(
+        "MuscleFiber",
+        calf_rings,
+        segments=18,
+        cap_start=True,
+        cap_end=True,
+        flute_amp=0.06,
+        flute_count=6,
+        uv_u_scale=1.5,
+        uv_v_scale=2.0,
+        dome_cap=0.02,
     )
-    # Bulging organic calf muscle bundles (gastrocnemius + Achilles tendon)
-    _add_muscle_strand(shin_m, (-0.05, -0.04, 0.06), (-0.03, -0.46, 0.07), 0.062, "MuscleFiber", 12)
-    _add_muscle_strand(shin_m, (0.05, -0.04, 0.06), (0.03, -0.46, 0.07), 0.062, "MuscleFiber", 12)
-    _add_muscle_strand(shin_m, (0.0, -0.05, -0.05), (0.0, -0.58, -0.04), 0.050, "MuscleFiber", 10)
-    _add_muscle_strand(shin_m, (0.0, -0.42, 0.06), (0.0, -0.72, 0.02), 0.034, "MuscleTendon", 10)
-    shin_m.add_decal_plate(
-        (side_sign * 0.115, -0.20, -0.06),
-        normal=(side_sign * 0.995, 0.09, 0.0),
-        width=0.15,
-        height=0.15,
+    # Twin sculpted gastrocnemius muscle heads on posterior calf
+    for gx in (-0.052, 0.052):
+        gastro_rings = [
+            ((gx, -0.06, 0.04), 0.052, 0.056),
+            ((gx * 1.15, -0.20, 0.095), 0.086, 0.092),
+            ((gx * 0.9, -0.36, 0.065), 0.068, 0.072),
+            ((gx * 0.5, -0.49, 0.030), 0.042, 0.044),
+        ]
+        shin_m.add_lofted_tube("MuscleFiber", gastro_rings, segments=12, flute_amp=0.04, flute_count=4, uv_v_scale=1.4, dome_cap=0.018)
+
+    # Subtle ankle transition collar separating black bio-muscle from pale greyish-tan sinew
+    shin_m.add_cylinder("ArmorFrame", 0.088, 0.088, 0.032, center=(0.0, -0.52, 0.0), axis="y", segments=16)
+
+    # Lower ankle pale greyish-tan sinewy tendon sleeve (MuscleTendon) running down to foot joint (-0.74)
+    tendon_rings = [
+        ((0.0, -0.52, 0.00), 0.084, 0.092),
+        ((0.0, -0.60, 0.005), 0.074, 0.082),
+        ((0.0, -0.68, 0.00), 0.068, 0.076),
+        ((0.0, -0.74, 0.00), 0.072, 0.080),
+    ]
+    shin_m.add_lofted_tube(
+        "MuscleTendon",
+        tendon_rings,
+        segments=16,
+        cap_start=True,
+        cap_end=True,
+        flute_amp=0.085,
+        flute_count=8,
+        uv_u_scale=1.5,
+        uv_v_scale=1.4,
     )
+    # Prominent rear Achilles tendon cord (MuscleTendon)
+    achilles_rings = [
+        ((0.0, -0.44, 0.068), 0.034, 0.034),
+        ((0.0, -0.58, 0.064), 0.032, 0.034),
+        ((0.0, -0.73, 0.056), 0.030, 0.032),
+    ]
+    shin_m.add_lofted_tube("MuscleTendon", achilles_rings, segments=10, uv_v_scale=1.2)
     scene.add_node("LowerLeg", mesh=shin_m, parent=knee_node)
 
     # RollerFoot at (0, -0.74, 0): rest rotation -22.1 deg X -> world y = 0.11712m, world rot = 0 deg
     # Ground y=0.0000m corresponds to local y = -0.11712m!
-    # No rollers: 3-toed organic avian/raptor claws touching local y = -0.1171m
+    # Pale greyish-tan sinewy ankle/foot transitioning into 3-toed splayed raptor/bird claws gripping y=0.0!
     foot_m = MeshBuilder()
-    foot_m.add_cylinder("ArmorFrame", 0.095, 0.095, 0.20, center=(0.0, 0.0, 0.0), axis="x", segments=12)
-    foot_m.add_chamfer_box("ArmorMain", (0.24, 0.12, 0.30), center=(0.0, -0.02, -0.04), bevel=0.016)
-    # Two forward splayed raptor toes + rear balancing spur claw (bottoms at local y = -0.1171m)
-    for tx, yaw in ((-0.12, 12.0), (0.12, -12.0)):
+    # Organic sinewy ankle-to-instep hub (MuscleTendon)
+    instep_rings = [
+        ((0.0, 0.02, 0.00), 0.074, 0.082),
+        ((0.0, -0.03, -0.02), 0.090, 0.105),
+        ((0.0, -0.075, -0.04), 0.095, 0.115),
+    ]
+    foot_m.add_lofted_tube("MuscleTendon", instep_rings, segments=14, flute_amp=0.06, flute_count=6, dome_cap=0.015)
+
+    # 3 forward splayed organic raptor/bird toes (left, center, right) gripping the ground at local y = -0.1171m
+    toe_specs = [
+        # (tip_x, tip_z, mid_x, mid_z, width_r)
+        (-0.19, -0.46, -0.10, -0.24, 0.036),
+        (0.00, -0.54, 0.00, -0.28, 0.042),
+        (0.19, -0.46, 0.10, -0.24, 0.036),
+    ]
+    for tx, tz, mx, mz, wr in toe_specs:
+        # Organic sinewy toe shaft arching down onto the ground
+        toe_rings = [
+            ((mx * 0.35, -0.035, -0.05), wr * 1.15, wr * 1.05),
+            ((mx, -0.062, mz), wr * 0.96, wr * 0.90),
+            ((tx * 0.80, -0.082, tz * 0.80), wr * 0.80, wr * 0.72),
+            ((tx * 0.94, -0.092, tz * 0.94), wr * 0.62, wr * 0.54),
+        ]
+        foot_m.add_lofted_tube("MuscleTendon", toe_rings, segments=10, flute_amp=0.05, flute_count=4, dome_cap=0.01)
+        # Ground-gripping raptor claw pad & dark talon tip (bottom precisely at local y = -0.1171m)
+        yaw = math.degrees(math.atan2(-tx, -tz))
         foot_m.add_tapered_box(
             "ArmorFrame",
-            bot_x=0.10, bot_z=0.36, top_x=0.08, top_z=0.26, height=0.085,
-            center=(tx, -0.0746, -0.26), top_shift_z=0.04, rot_deg=(0.0, yaw, 0.0),
+            bot_x=wr * 1.65, bot_z=0.14, top_x=wr * 1.15, top_z=0.09, height=0.050,
+            center=(tx * 0.98, -0.0921, tz * 0.98), top_shift_z=0.02, rot_deg=(0.0, yaw, 0.0),
         )
         foot_m.add_tapered_box(
             "TurnPickSteel",
-            bot_x=0.065, bot_z=0.14, top_x=0.03, top_z=0.06, height=0.07,
-            center=(tx * 1.18, -0.0821, -0.47), top_shift_z=0.03, rot_deg=(0.0, yaw, 0.0),
+            bot_x=wr * 1.10, bot_z=0.09, top_x=wr * 0.45, top_z=0.04, height=0.042,
+            center=(tx * 1.10, -0.0961, tz * 1.10), top_shift_z=0.015, rot_deg=(0.0, yaw, 0.0),
         )
-    # Center-front main talon + rear heel spur talon
-    foot_m.add_tapered_box(
-        "ArmorMain",
-        bot_x=0.12, bot_z=0.40, top_x=0.09, top_z=0.28, height=0.095,
-        center=(0.0, -0.0696, -0.28), top_shift_z=0.04,
-    )
-    foot_m.add_tapered_box(
-        "TurnPickSteel",
-        bot_x=0.08, bot_z=0.16, top_x=0.035, top_z=0.07, height=0.075,
-        center=(0.0, -0.0796, -0.52), top_shift_z=0.03,
-    )
+
+    # Rear balancing raptor dewclaw / heel spur touching local y = -0.1171m
+    heel_rings = [
+        ((0.0, -0.035, 0.04), 0.044, 0.042),
+        ((0.0, -0.065, 0.16), 0.036, 0.034),
+        ((0.0, -0.088, 0.27), 0.028, 0.026),
+    ]
+    foot_m.add_lofted_tube("MuscleTendon", heel_rings, segments=10, dome_cap=0.01)
     foot_m.add_tapered_box(
         "ArmorFrame",
-        bot_x=0.14, bot_z=0.28, top_x=0.11, top_z=0.20, height=0.09,
-        center=(0.0, -0.0721, 0.20), top_shift_z=-0.03,
+        bot_x=0.075, bot_z=0.13, top_x=0.050, top_z=0.08, height=0.050,
+        center=(0.0, -0.0921, 0.30), top_shift_z=-0.02,
     )
     foot_m.add_tapered_box(
         "TurnPickSteel",
-        bot_x=0.07, bot_z=0.12, top_x=0.03, top_z=0.05, height=0.07,
-        center=(0.0, -0.0821, 0.36), top_shift_z=-0.02,
+        bot_x=0.048, bot_z=0.08, top_x=0.022, top_z=0.035, height=0.040,
+        center=(0.0, -0.0971, 0.38), top_shift_z=-0.015,
     )
     scene.add_node("RollerFoot", mesh=foot_m, translation=(0.0, -0.74, 0.0), rot_deg=(-22.1, 0.0, 0.0), parent=knee_node)
 
 
 def build_leg_biped_muscle(out_dir: Path) -> dict:
-    """ストライダー技研: 月光モチーフ・カーボンナノチューブ人工筋繊維二足（原点 y=0 接地）"""
+    """ストライダー技研: 月光モチーフ・彫刻的人工筋繊維二足＆猛禽類3本爪（原点 y=0 接地）"""
     scene = GltfSceneBuilder("leg_biped_muscle")
 
     pelvis_m = MeshBuilder()
-    pelvis_m.add_chamfer_box("ArmorFrame", (0.76, 0.24, 0.68), center=(0.0, 0.0, 0.0), bevel=0.022)
-    pelvis_m.add_cylinder("ArmorFrame", 0.34, 0.36, 0.08, center=(0.0, 0.14, 0.0), axis="y", segments=14)
-    pelvis_m.add_tapered_box("ArmorMain", bot_x=0.34, bot_z=0.32, top_x=0.46, top_z=0.42, height=0.24, center=(0.0, -0.02, -0.26))
+    pelvis_m.add_chamfer_box("ArmorFrame", (0.64, 0.20, 0.56), center=(0.0, 0.0, 0.0), bevel=0.02)
+    pelvis_m.add_cylinder("ArmorFrame", 0.30, 0.32, 0.08, center=(0.0, 0.13, 0.0), axis="y", segments=14)
+    # Angular dark stealth pelvis front wedge
+    pelvis_m.add_tapered_box("ArmorMain", bot_x=0.26, bot_z=0.26, top_x=0.38, top_z=0.36, height=0.24, center=(0.0, -0.03, -0.22))
+    # Sculpted glossy-black gluteal / hip flexor muscles bridging pelvis to hip joints
     for sx in (-1.0, 1.0):
-        _add_muscle_strand(pelvis_m, (sx * 0.24, 0.06, -0.18), (sx * 0.42, -0.06, 0.0), 0.052, "MuscleFiber", 10)
-        _add_muscle_strand(pelvis_m, (sx * 0.24, 0.06, 0.18), (sx * 0.42, -0.06, 0.0), 0.052, "MuscleFiber", 10)
+        _add_muscle_strand(pelvis_m, (sx * 0.20, 0.04, -0.14), (sx * 0.40, -0.06, -0.02), 0.065, "MuscleFiber", 12)
+        _add_muscle_strand(pelvis_m, (sx * 0.20, 0.04, 0.14), (sx * 0.40, -0.06, 0.04), 0.072, "MuscleFiber", 12)
     scene.add_node("Pelvis", mesh=pelvis_m, translation=(0.0, 1.42, 0.0))
 
     _build_biped_muscle_leg_side(scene, -1.0, "LeftLeg")
@@ -2598,88 +2880,112 @@ def build_leg_biped_muscle(out_dir: Path) -> dict:
 
 
 def build_weapon_rotary_mg(out_dir: Path) -> dict:
-    """ストライダー技研: 25mm 連装機首機関砲・高速連射ポッド"""
+    """ストライダー技研: 月光モチーフ・頭部砲塔上面マウント連装同軸機銃"""
     scene = GltfSceneBuilder("weapon_rotary_mg")
     m = MeshBuilder()
 
-    # Compact side-mount cradle
-    m.add_chamfer_box("ArmorFrame", (0.14, 0.14, 0.22), center=(0.0, 0.0, 0.0), bevel=0.012)
-    # Armored twin-feed receiver housing
-    m.add_chamfer_box("ArmorMain", (0.28, 0.24, 0.78), center=(0.0, 0.06, -0.18), bevel=0.02)
-    # Side-hung rectangular belt-ammo box
-    m.add_chamfer_box("ArmorMain", (0.20, 0.22, 0.34), center=(0.22, -0.04, -0.16), bevel=0.016)
-    m.add_chamfer_box("ArmorFrame", (0.14, 0.08, 0.24), center=(0.14, 0.08, -0.16), bevel=0.01)
+    # Low-profile dorsal turret elevation cradle at (0, 0, 0)
+    m.add_cylinder("ArmorFrame", 0.11, 0.10, 0.06, center=(0.0, 0.03, 0.0), axis="y", segments=12)
+    m.add_chamfer_box("ArmorFrame", (0.18, 0.10, 0.22), center=(0.0, 0.09, -0.02), bevel=0.012)
 
-    # Twin parallel 25mm barrels with perforated cooling sleeves
-    for bx in (-0.065, 0.065):
-        m.add_cylinder("ArmorFrame", 0.052, 0.052, 0.46, center=(bx, 0.07, -0.78), axis="z", segments=12)
-        m.add_hollow_tube("ArmorFrame", 0.036, 0.020, 0.48, center=(bx, 0.07, -1.22), axis="z", segments=12)
-        m.add_hollow_tube("TurnPickSteel", 0.046, 0.022, 0.12, center=(bx, 0.07, -1.48), axis="z", segments=10, smooth=False)
-    # Barrel clamp yoke & forward laser sensor
-    m.add_chamfer_box("ArmorFrame", (0.24, 0.14, 0.08), center=(0.0, 0.07, -0.98), bevel=0.01)
-    m.add_sensor_lens((0.0, 0.16, -0.58), radius=0.028, depth=0.04, axis="z", forward_sign=-1.0)
+    # Sleek stealth coaxial twin-gun receiver housing
+    m.add_chamfer_box("ArmorMain", (0.24, 0.15, 0.60), center=(0.0, 0.15, -0.12), bevel=0.016)
+    # Compact rear dual-feed ammo drum / box
+    m.add_chamfer_box("ArmorFrame", (0.28, 0.14, 0.22), center=(0.0, 0.13, 0.24), bevel=0.014)
+    # Coaxial top micro-optic sight
+    m.add_chamfer_box("ArmorFrame", (0.08, 0.06, 0.14), center=(0.0, 0.24, -0.16), bevel=0.008)
+    m.add_sensor_lens((0.0, 0.24, -0.24), radius=0.022, depth=0.03, axis="z", forward_sign=-1.0)
 
-    m.add_decal_plate((-0.14, 0.06, -0.10), normal=(-1.0, 0.0, 0.0), width=0.18, height=0.14)
-    m.add_decal_plate((0.32, -0.04, -0.16), normal=(1.0, 0.0, 0.0), width=0.16, height=0.14)
+    # Sleek twin parallel long coaxial machine gun barrels (matching Gekko's dual top guns)
+    for bx in (-0.062, 0.062):
+        # Ventilated cooling jacket
+        m.add_cylinder("ArmorFrame", 0.032, 0.030, 0.42, center=(bx, 0.15, -0.62), axis="z", segments=12)
+        # Long slender precision barrel
+        m.add_hollow_tube("ArmorFrame", 0.022, 0.012, 0.62, center=(bx, 0.15, -1.12), axis="z", segments=12)
+        # Crisp flash hider tip
+        m.add_hollow_tube("TurnPickSteel", 0.028, 0.014, 0.10, center=(bx, 0.15, -1.46), axis="z", segments=10, smooth=False)
+    # Twin barrel stabilizer yoke
+    m.add_chamfer_box("ArmorFrame", (0.17, 0.07, 0.06), center=(0.0, 0.15, -0.82), bevel=0.008)
+
+    m.add_decal_plate((-0.12, 0.15, -0.10), normal=(-1.0, 0.0, 0.0), width=0.16, height=0.10)
+    m.add_decal_plate((0.12, 0.15, -0.10), normal=(1.0, 0.0, 0.0), width=0.16, height=0.10)
 
     root = scene.add_node("WeaponRotaryMG", mesh=m)
-    scene.add_node("Socket_Muzzle", translation=(0.0, 0.07, -1.56), parent=root)
+    scene.add_node("Socket_Muzzle", translation=(0.0, 0.15, -1.52), parent=root)
     return scene.export_glb(out_dir / "weapon_rotary_mg.glb")
 
 
 def build_torso_vanguard(out_dir: Path) -> dict:
-    """黒鉄重工: ティエレンモチーフ・厚板圧延リベット無骨陸戦胴体"""
+    """黒鉄重工: ティエレンモチーフ・無骨陸戦胴体（前面中央ブロック・左胸リブドラム・橙インテーク・長鞭アンテナ）"""
     scene = GltfSceneBuilder("torso_vanguard")
     m = MeshBuilder()
 
-    # Heavy cast-steel waist ring & lower armored pelvis skirt block
-    m.add_cylinder("ArmorFrame", 0.52, 0.54, 0.12, center=(0.0, 0.05, 0.0), axis="y", segments=16, smooth=False)
-    m.add_chamfer_box("ArmorFrame", (1.06, 0.24, 0.92), center=(0.0, 0.18, 0.0), bevel=0.028)
+    # Heavy cast-steel waist ring & dark mechanical abdomen drum (y = 0 .. 0.24)
+    m.add_cylinder("ArmorFrame", 0.48, 0.50, 0.14, center=(0.0, 0.07, 0.0), axis="y", segments=16, smooth=False)
+    m.add_cylinder("ArmorFrame", 0.42, 0.44, 0.14, center=(0.0, 0.19, 0.0), axis="y", segments=16, smooth=False)
+    m.add_chamfer_box("ArmorFrame", (0.98, 0.16, 0.86), center=(0.0, 0.24, 0.0), bevel=0.024)
 
     # Bulky boxy Tieren-style rolled steel torso hull
     vanguard_zy = [
-        (-0.56, 0.24),
-        (0.54, 0.24),
+        (-0.52, 0.28),
+        (0.54, 0.28),
         (0.58, 0.96),
-        (0.16, 1.04),
+        (0.18, 1.04),
         (-0.44, 1.00),
-        (-0.66, 0.62),
-        (-0.62, 0.32),
+        (-0.58, 0.66),
+        (-0.56, 0.34),
     ]
-    m.add_extruded_x("ArmorMain", vanguard_zy, width_x=1.42, center=(0.0, 0.0, 0.0))
+    m.add_extruded_x("ArmorMain", vanguard_zy, width_x=1.40, center=(0.0, 0.0, 0.0))
 
-    # Thick bolted front glacis hatch & heavy armored sensor visor bar
-    m.add_chamfer_box("ArmorMain", (0.94, 0.44, 0.18), center=(0.0, 0.62, -0.60), bevel=0.025, rot_deg=(-20.0, 0.0, 0.0))
-    m.add_chamfer_box("ArmorFrame", (0.58, 0.12, 0.14), center=(0.0, 0.78, -0.58), bevel=0.015)
-    m.add_chamfer_box("SensorGlass", (0.44, 0.045, 0.04), center=(0.0, 0.78, -0.64), bevel=0.005)
+    # Protruding central rectangular chest armor block (iconic Tieren flat-faced center chest)
+    m.add_chamfer_box("ArmorMain", (0.50, 0.58, 0.32), center=(0.06, 0.62, -0.58), bevel=0.025)
+    # Recessed central port/viewport indentation on front center block
+    m.add_cylinder("ArmorFrame", 0.048, 0.048, 0.04, center=(0.06, 0.64, -0.74), axis="z", segments=10)
     m.add_hex_bolts(
-        [
-            (-0.36, 0.72, -0.66), (0.36, 0.72, -0.66),
-            (-0.36, 0.50, -0.68), (0.36, 0.50, -0.68),
-            (-0.56, 0.84, -0.50), (0.56, 0.84, -0.50),
-        ],
+        [(-0.12, 0.82, -0.74), (0.24, 0.82, -0.74), (-0.12, 0.42, -0.74), (0.24, 0.42, -0.74)],
         axis="z",
     )
 
-    # Massive side shoulder mounting sponsons & protective collars
+    # Ribbed left-chest cylindrical drum (mech's left = -X side of center chest, matching reference!)
+    m.add_cylinder("ArmorMain", 0.19, 0.19, 0.36, center=(-0.26, 0.64, -0.56), axis="y", segments=14)
+    for ry in (0.52, 0.62, 0.72):
+        m.add_cylinder("ArmorFrame", 0.205, 0.205, 0.032, center=(-0.26, ry, -0.56), axis="y", segments=14)
+    m.add_chamfer_box("ArmorMain", (0.30, 0.12, 0.26), center=(-0.26, 0.42, -0.54), bevel=0.016)
+
+    # Bright "AccentOrange" upper-chest intake accents on left & right flanks (matching Tieren reference!)
     for sx in (-1.0, 1.0):
-        m.add_chamfer_box("ArmorMain", (0.24, 0.58, 0.82), center=(sx * 0.76, 0.72, 0.0), bevel=0.03)
-        m.add_cylinder("ArmorFrame", 0.21, 0.21, 0.14, center=(sx * 0.88, 0.80, 0.0), axis="x", segments=12)
+        # Armored intake shroud frame
+        m.add_chamfer_box("ArmorFrame", (0.20, 0.28, 0.22), center=(sx * 0.56, 0.70, -0.54), bevel=0.016)
+        # Prominent matte military caution orange intake housing & angled louvers
+        m.add_chamfer_box("AccentOrange", (0.16, 0.24, 0.20), center=(sx * 0.57, 0.70, -0.58), bevel=0.012, rot_deg=(-12.0, sx * -10.0, 0.0))
+        m.add_chamfer_box("ArmorFrame", (0.12, 0.04, 0.05), center=(sx * 0.57, 0.74, -0.68), bevel=0.005)
+        m.add_chamfer_box("ArmorFrame", (0.12, 0.04, 0.05), center=(sx * 0.57, 0.66, -0.68), bevel=0.005)
+
+    # Heavy blocky upper-shoulder deck armor blocks + shoulder mounting sponsons
+    for sx in (-1.0, 1.0):
+        m.add_chamfer_box("ArmorMain", (0.34, 0.18, 0.78), center=(sx * 0.56, 0.96, -0.02), bevel=0.022)
+        m.add_chamfer_box("ArmorMain", (0.24, 0.56, 0.80), center=(sx * 0.76, 0.72, 0.0), bevel=0.03)
+        m.add_cylinder("ArmorFrame", 0.22, 0.22, 0.14, center=(sx * 0.88, 0.80, 0.0), axis="x", segments=12)
         m.add_hex_bolts([(sx * 0.89, 0.90, -0.26), (sx * 0.89, 0.90, 0.26), (sx * 0.89, 0.54, -0.26), (sx * 0.89, 0.54, 0.26)], axis="x")
 
-    # Recessed neck well (Tieren head sits low between shoulders)
-    m.add_cylinder("ArmorFrame", 0.30, 0.32, 0.08, center=(0.0, 1.00, -0.06), axis="y", segments=14, smooth=False)
+    # Recessed neck well (Tieren head sits low between blocky shoulder decks)
+    m.add_cylinder("ArmorFrame", 0.30, 0.32, 0.08, center=(0.0, 0.98, -0.06), axis="y", segments=14, smooth=False)
+
+    # Tall thin rear-left whip antenna (iconic Tieren silhouette, rising high on -X rear deck!)
+    m.add_cylinder("ArmorFrame", 0.045, 0.035, 0.14, center=(-0.44, 1.08, 0.34), axis="y", segments=10)
+    m.add_cylinder("TurnPickSteel", 0.014, 0.007, 0.88, center=(-0.44, 1.56, 0.34), axis="y", segments=8)
+    m.add_cylinder("ArmorFrame", 0.022, 0.022, 0.04, center=(-0.44, 2.01, 0.34), axis="y", segments=8)
 
     # Heavy Rear Diesel/Generator Backpack + Twin Cylindrical Fuel Tanks
-    m.add_chamfer_box("ArmorFrame", (1.12, 0.74, 0.48), center=(0.0, 0.62, 0.70), bevel=0.03)
-    m.add_chamfer_box("ArmorMain", (1.00, 0.60, 0.18), center=(0.0, 0.64, 0.94), bevel=0.025)
+    m.add_chamfer_box("ArmorFrame", (1.12, 0.72, 0.46), center=(0.0, 0.62, 0.70), bevel=0.03)
+    m.add_chamfer_box("ArmorMain", (1.00, 0.58, 0.18), center=(0.0, 0.64, 0.94), bevel=0.025)
     m.add_louvers((0.0, 0.44, 1.03), width=0.64, height=0.22, slat_count=5, facing="+z")
     for sx in (-0.36, 0.36):
         m.add_cylinder("ArmorMain", 0.14, 0.14, 0.54, center=(sx, 0.64, 0.92), axis="y", segments=12)
         m.add_hollow_tube("TurnPickSteel", 0.072, 0.050, 0.22, center=(sx, 1.02, 0.80), axis="y", segments=12, rot_deg=(18.0, 0.0, 0.0))
 
-    # LogoDecal on front chest and rear generator pack
-    m.add_decal_plate((-0.46, 0.46, -0.66), normal=(0.0, 0.0, -1.0), width=0.26, height=0.22)
+    # LogoDecal on protruding central chest block and rear generator pack
+    m.add_decal_plate((0.06, 0.48, -0.742), normal=(0.0, 0.0, -1.0), width=0.24, height=0.20)
     m.add_decal_plate((0.0, 0.76, 1.03), normal=(0.0, 0.0, 1.0), width=0.26, height=0.24)
 
     root = scene.add_node("TorsoVanguard", mesh=m)
@@ -2690,69 +2996,129 @@ def build_torso_vanguard(out_dir: Path) -> dict:
 
 
 def build_head_vanguard(out_dir: Path) -> dict:
-    """黒鉄重工: 低背ドーム型モノアイ頭部"""
+    """黒鉄重工: ティエレンモチーフ・低背埋込ドーム型モノアイ頭部（上部センサーナブ付）"""
     scene = GltfSceneBuilder("head_vanguard")
     m = MeshBuilder()
 
-    # Wide armored neck ring
-    m.add_cylinder("ArmorFrame", 0.26, 0.28, 0.07, center=(0.0, 0.035, 0.0), axis="y", segments=14, smooth=False)
+    # Wide low-profile armored neck ring
+    m.add_cylinder("ArmorFrame", 0.24, 0.26, 0.06, center=(0.0, 0.03, 0.0), axis="y", segments=14, smooth=False)
 
-    # Low cylindrical / cast-steel dome turret (classic Tieren low dome head)
-    m.add_cylinder("ArmorMain", 0.34, 0.32, 0.18, center=(0.0, 0.15, 0.0), axis="y", segments=14, smooth=False)
-    m.add_cylinder("ArmorMain", 0.32, 0.22, 0.10, center=(0.0, 0.29, 0.0), axis="y", segments=14, smooth=False)
+    # Squat, recessed armored dome head sitting low in torso collar
+    m.add_cylinder("ArmorMain", 0.32, 0.30, 0.14, center=(0.0, 0.12, 0.0), axis="y", segments=14, smooth=False)
+    m.add_cylinder("ArmorMain", 0.30, 0.20, 0.09, center=(0.0, 0.235, 0.02), axis="y", segments=14, smooth=False)
+    # Rear armored dome hump
+    m.add_chamfer_box("ArmorMain", (0.34, 0.14, 0.22), center=(0.0, 0.15, 0.18), bevel=0.02)
 
-    # Recessed horizontal mono-eye visor slit + glowing mono-eye lens
-    m.add_chamfer_box("ArmorFrame", (0.50, 0.10, 0.20), center=(0.0, 0.16, -0.24), bevel=0.014)
-    m.add_chamfer_box("SensorGlass", (0.38, 0.04, 0.03), center=(0.0, 0.16, -0.33), bevel=0.004)
-    m.add_sensor_lens((0.0, 0.16, -0.35), radius=0.048, depth=0.05, axis="z", forward_sign=-1.0)
+    # Dark recessed horizontal mono-eye visor slit + glowing mono-eye lens
+    m.add_chamfer_box("ArmorFrame", (0.44, 0.08, 0.18), center=(0.0, 0.12, -0.22), bevel=0.012)
+    m.add_chamfer_box("SensorGlass", (0.32, 0.032, 0.03), center=(0.0, 0.12, -0.305), bevel=0.004)
+    m.add_sensor_lens((0.0, 0.12, -0.32), radius=0.040, depth=0.04, axis="z", forward_sign=-1.0)
 
-    # Top hatch bolts & rugged side whip antenna
-    m.add_cylinder("ArmorFrame", 0.15, 0.14, 0.04, center=(0.0, 0.35, 0.02), axis="y", segments=10, smooth=False)
-    m.add_hex_bolts([(-0.18, 0.33, -0.10), (0.18, 0.33, -0.10), (-0.18, 0.33, 0.12), (0.18, 0.33, 0.12)], axis="y")
-    m.add_cylinder("TurnPickSteel", 0.016, 0.008, 0.36, center=(0.28, 0.34, 0.12), axis="y", segments=8)
+    # Iconic Tieren small top-front sensor nub / camera barrel
+    m.add_chamfer_box("ArmorMain", (0.14, 0.09, 0.18), center=(0.0, 0.27, -0.06), bevel=0.014)
+    m.add_sensor_lens((0.0, 0.27, -0.16), radius=0.032, depth=0.04, axis="z", forward_sign=-1.0)
+    m.add_hex_bolts([(-0.14, 0.28, 0.06), (0.14, 0.28, 0.06)], axis="y")
 
-    m.add_decal_plate((0.0, 0.31, -0.16), normal=(0.0, 0.88, -0.47), width=0.14, height=0.14, up_hint=(0.0, 0.0, 1.0))
+    m.add_decal_plate((0.0, 0.275, 0.08), normal=(0.0, 0.94, 0.34), width=0.14, height=0.14, up_hint=(0.0, 0.0, -1.0))
 
     scene.add_node("HeadVanguard", mesh=m)
     return scene.export_glb(out_dir / "head_vanguard.glb")
 
 
 def build_arm_vanguard(out_dir: Path) -> dict:
-    """黒鉄重工: 矩形大型肩シールド付き重腕部（原点=右肩ジョイント, +X外側, -Z前方）"""
+    """黒鉄重工: ティエレンモチーフ・超大型L/U字ラップアラウンド肩シールド付き重腕部（原点=右肩ジョイント）"""
     scene = GltfSceneBuilder("arm_vanguard")
     m = MeshBuilder()
 
-    # Heavy shoulder drum joint
-    m.add_cylinder("ArmorFrame", 0.17, 0.17, 0.26, center=(0.05, 0.0, 0.0), axis="x", segments=12)
+    # Heavy shoulder drum joint at (0, 0, 0)
+    m.add_cylinder("ArmorFrame", 0.18, 0.18, 0.28, center=(0.06, 0.0, 0.0), axis="x", segments=14)
+    # Inner dark mechanical bracket supporting the massive wrap-around shoulder shield
+    m.add_chamfer_box("ArmorFrame", (0.34, 0.34, 0.50), center=(0.24, 0.10, 0.0), bevel=0.022)
 
-    # Heavy boxy shoulder block + Iconic Tieren-style large vertical rectangular shoulder shield!
-    m.add_chamfer_box("ArmorMain", (0.42, 0.38, 0.56), center=(0.16, 0.06, 0.0), bevel=0.025)
-    # Massive rectangular spaced shoulder shield plate hanging outboard (+X)
-    m.add_chamfer_box("ArmorMain", (0.11, 0.72, 0.68), center=(0.44, -0.06, -0.02), bevel=0.022)
-    m.add_chamfer_box("ArmorFrame", (0.06, 0.14, 0.60), center=(0.50, 0.18, -0.02), bevel=0.01)
-    m.add_chamfer_box("ArmorFrame", (0.06, 0.14, 0.60), center=(0.50, -0.30, -0.02), bevel=0.01)
+    # ICONIC TIEREN MASSIVE L/U-SHAPED WRAP-AROUND SHOULDER ARMOR BLOCK SHIELD!
+    # 1) Thick top overhang rising high above the shoulder line (y = +0.24 .. +0.46)
+    m.add_chamfer_box("ArmorMain", (0.58, 0.22, 0.78), center=(0.24, 0.35, 0.0), bevel=0.03)
+    # Ribbed inner-top overhang edge (4 thick structural ribs facing inward over shoulder)
+    for rz in (-0.27, -0.09, 0.09, 0.27):
+        m.add_chamfer_box("ArmorMain", (0.18, 0.24, 0.11), center=(-0.06, 0.35, rz), bevel=0.015)
+        m.add_chamfer_box("ArmorFrame", (0.14, 0.18, 0.05), center=(-0.05, 0.35, rz + 0.09 if rz < 0.2 else rz - 0.09), bevel=0.008)
+
+    # 2) Thick massive outer vertical armored slab (~0.24 x 0.98 x 0.78m) extending down to elbow height!
+    m.add_chamfer_box("ArmorMain", (0.24, 0.98, 0.78), center=(0.48, -0.08, 0.0), bevel=0.032)
+    # Outer vertical slab horizontal reinforcing bands & rivet panels
+    for by in (0.24, -0.10, -0.44):
+        m.add_chamfer_box("ArmorMain", (0.28, 0.14, 0.82), center=(0.49, by, 0.0), bevel=0.02)
+        m.add_chamfer_box("ArmorFrame", (0.26, 0.04, 0.74), center=(0.49, by - 0.08, 0.0), bevel=0.008)
     m.add_hex_bolts(
-        [(0.50, 0.24, -0.26), (0.50, 0.24, 0.22), (0.50, -0.36, -0.26), (0.50, -0.36, 0.22)],
+        [
+            (0.635, 0.28, -0.30), (0.635, 0.28, 0.30),
+            (0.635, -0.06, -0.30), (0.635, -0.06, 0.30),
+            (0.635, -0.40, -0.30), (0.635, -0.40, 0.30),
+        ],
         axis="x",
     )
 
-    # Thick upper arm + heavy elbow hinge + thick armored forearm
-    m.add_chamfer_box("ArmorFrame", (0.26, 0.34, 0.28), center=(0.12, -0.22, 0.0), bevel=0.02)
-    m.add_cylinder("ArmorFrame", 0.14, 0.14, 0.30, center=(0.16, -0.42, 0.0), axis="x", segments=12)
-    m.add_chamfer_box("ArmorMain", (0.30, 0.26, 0.54), center=(0.18, -0.42, -0.24), bevel=0.025)
+    # Chunky heavy industrial upper arm, elbow hinge drum, and thick blocky forearm
+    m.add_chamfer_box("ArmorFrame", (0.26, 0.36, 0.28), center=(0.14, -0.22, 0.0), bevel=0.02)
+    m.add_chamfer_box("ArmorMain", (0.30, 0.26, 0.32), center=(0.14, -0.22, 0.0), bevel=0.022)
+    m.add_cylinder("ArmorFrame", 0.15, 0.15, 0.32, center=(0.16, -0.42, 0.0), axis="x", segments=12)
+    m.add_chamfer_box("ArmorMain", (0.32, 0.28, 0.56), center=(0.18, -0.42, -0.24), bevel=0.026)
+    # Heavy outer forearm knuckle guard cuff
+    m.add_chamfer_box("ArmorMain", (0.10, 0.30, 0.44), center=(0.35, -0.42, -0.26), bevel=0.018)
 
     # Heavy industrial manipulator clamp at weapon socket
-    m.add_chamfer_box("ArmorFrame", (0.22, 0.16, 0.16), center=(0.10, -0.46, -0.52), bevel=0.015)
+    m.add_chamfer_box("ArmorFrame", (0.24, 0.18, 0.18), center=(0.10, -0.46, -0.52), bevel=0.016)
     for fx in (-0.01, 0.09):
-        m.add_chamfer_box("TurnPickSteel", (0.042, 0.05, 0.12), center=(fx, -0.42, -0.62), bevel=0.006)
-    m.add_chamfer_box("TurnPickSteel", (0.06, 0.05, 0.12), center=(0.04, -0.52, -0.62), bevel=0.006)
+        m.add_chamfer_box("TurnPickSteel", (0.045, 0.055, 0.13), center=(fx, -0.42, -0.62), bevel=0.006)
+    m.add_chamfer_box("TurnPickSteel", (0.065, 0.055, 0.13), center=(0.04, -0.52, -0.62), bevel=0.006)
 
-    # LogoDecal prominently centered on the large rectangular shoulder shield
-    m.add_decal_plate((0.505, -0.06, -0.02), normal=(1.0, 0.0, 0.0), width=0.30, height=0.28)
+    # LogoDecal prominently centered on the massive outer shoulder shield slab
+    m.add_decal_plate((0.635, -0.10, 0.0), normal=(1.0, 0.0, 0.0), width=0.34, height=0.32)
 
     root = scene.add_node("ArmVanguard", mesh=m)
     scene.add_node("Socket_Weapon", translation=(0.04, -0.48, -0.56), parent=root)
     return scene.export_glb(out_dir / "arm_vanguard.glb")
+
+
+def _build_tieren_left_leg_shield() -> MeshBuilder:
+    """
+    Builds the iconic Tieren huge asymmetric front-outer knee/shin shield (~0.56 x 1.02 x 0.13m)
+    in its own local frame: top U-notch cutout, slight lower forward curve/lip, central bolt/port
+    indentation, rear mounting bracket, and front LogoDecal.
+    """
+    sb = MeshBuilder()
+    # Main thick armored shield slab (width 0.56, height 0.70, thickness 0.13)
+    sb.add_chamfer_box("ArmorMain", (0.56, 0.70, 0.13), center=(0.0, 0.02, 0.0), bevel=0.024)
+
+    # Distinct top U-notch cutout: two sturdy vertical upper armor prongs flanking open center notch
+    for px in (-0.20, 0.20):
+        sb.add_chamfer_box("ArmorMain", (0.16, 0.20, 0.13), center=(px, 0.43, 0.0), bevel=0.02)
+    # Recessed dark trim lip inside the U-notch floor
+    sb.add_chamfer_box("ArmorFrame", (0.24, 0.05, 0.11), center=(0.0, 0.36, 0.0), bevel=0.008)
+
+    # Slight lower forward curve/lip (angled plow-like lower skirt, total height ~1.04m)
+    sb.add_chamfer_box(
+        "ArmorMain", (0.54, 0.24, 0.13),
+        center=(0.0, -0.41, -0.045), bevel=0.022, rot_deg=(24.0, 0.0, 0.0),
+    )
+    sb.add_chamfer_box(
+        "ArmorFrame", (0.48, 0.06, 0.11),
+        center=(0.0, -0.51, -0.095), bevel=0.01, rot_deg=(24.0, 0.0, 0.0),
+    )
+
+    # Side reinforcing flange ribs & central recessed bolt/port indentation
+    for sx in (-0.285, 0.285):
+        sb.add_chamfer_box("ArmorFrame", (0.03, 0.64, 0.09), center=(sx, 0.02, 0.01), bevel=0.006)
+    sb.add_cylinder("ArmorFrame", 0.044, 0.044, 0.04, center=(0.0, 0.12, -0.065), axis="z", segments=12)
+    sb.add_cylinder("TurnPickSteel", 0.022, 0.022, 0.05, center=(0.0, 0.12, -0.070), axis="z", segments=8, smooth=False)
+    sb.add_hex_bolts([(-0.20, 0.46, -0.066), (0.20, 0.46, -0.066), (-0.20, -0.28, -0.066), (0.20, -0.28, -0.066)], axis="z")
+
+    # Rear heavy mounting arm bracket (+Z side joining into left knee/shin)
+    sb.add_chamfer_box("ArmorFrame", (0.26, 0.32, 0.18), center=(0.04, 0.08, 0.14), bevel=0.018)
+
+    # Prominent LogoDecal on front face of the shield
+    sb.add_decal_plate((0.0, -0.10, -0.068), normal=(0.0, 0.0, -1.0), width=0.26, height=0.24)
+    return sb
 
 
 def _build_biped_heavy_leg_side(
@@ -2760,44 +3126,65 @@ def _build_biped_heavy_leg_side(
     side_sign: float,
     leg_name: str,
 ) -> None:
-    """Builds LeftLeg (-1) or RightLeg (+1) for leg_biped_heavy with heavy knee shields & rollers."""
+    """Builds LeftLeg (-1, with huge asymmetric front shield) or RightLeg (+1, blocky unshielded) for leg_biped_heavy."""
     leg_root = scene.add_node(leg_name, translation=(side_sign * 0.46, 1.25, 0.0))
 
     # UpperLeg: rest rotation +12 deg X (standard biped kinematics)
     thigh_m = MeshBuilder()
     thigh_m.add_cylinder("ArmorFrame", 0.15, 0.15, 0.28, center=(0.0, 0.0, 0.0), axis="x", segments=12)
-    thigh_m.add_chamfer_box("ArmorMain", (0.44, 0.52, 0.50), center=(side_sign * 0.02, -0.28, 0.0), bevel=0.03)
+    thigh_m.add_chamfer_box("ArmorFrame", (0.30, 0.54, 0.34), center=(0.0, -0.28, 0.0), bevel=0.02)
+    # Chunky blocky thigh armor + curved/beveled outer cheek plate
+    thigh_m.add_chamfer_box("ArmorMain", (0.46, 0.50, 0.52), center=(side_sign * 0.02, -0.27, 0.0), bevel=0.032)
+    thigh_m.add_chamfer_box("ArmorMain", (0.10, 0.44, 0.44), center=(side_sign * 0.27, -0.26, 0.02), bevel=0.02)
     thigh_m.add_hex_bolts(
-        [(side_sign * 0.245, -0.14, -0.14), (side_sign * 0.245, -0.14, 0.14), (side_sign * 0.245, -0.42, -0.14), (side_sign * 0.245, -0.42, 0.14)],
+        [(side_sign * 0.325, -0.14, -0.14), (side_sign * 0.325, -0.14, 0.14), (side_sign * 0.325, -0.40, -0.14), (side_sign * 0.325, -0.40, 0.14)],
         axis="x",
     )
     upper_node = scene.add_node("UpperLeg", mesh=thigh_m, rot_deg=(12.0, 0.0, 0.0), parent=leg_root)
 
     # KneePivot at (0, -0.58, 0): rest rotation -24 deg X
     knee_m = MeshBuilder()
-    knee_m.add_cylinder("ArmorFrame", 0.16, 0.16, 0.38, center=(0.0, 0.0, 0.0), axis="x", segments=12)
-    # Tieren-style massive front knee armor shield + bumper bar
-    knee_m.add_chamfer_box("ArmorMain", (0.48, 0.42, 0.24), center=(0.0, 0.04, -0.26), bevel=0.025)
-    knee_m.add_chamfer_box("TurnPickSteel", (0.34, 0.12, 0.08), center=(0.0, -0.08, -0.38), bevel=0.012)
-    knee_m.add_hex_bolts([(-0.16, 0.16, -0.38), (0.16, 0.16, -0.38)], axis="z")
+    # Chunky circular knee joint drums protruding prominently on outer & inner sides!
+    knee_m.add_cylinder("ArmorFrame", 0.175, 0.175, 0.48, center=(0.0, 0.0, 0.0), axis="x", segments=16)
+    knee_m.add_cylinder("TurnPickSteel", 0.10, 0.10, 0.52, center=(0.0, 0.0, 0.0), axis="x", segments=12)
+    if side_sign > 0.0:
+        # RightLeg: blocky unshielded rectangular knee bumper lip (matching reference)
+        knee_m.add_chamfer_box("ArmorMain", (0.44, 0.26, 0.22), center=(0.0, 0.02, -0.22), bevel=0.022)
+        knee_m.add_chamfer_box("ArmorFrame", (0.34, 0.09, 0.08), center=(0.0, -0.06, -0.34), bevel=0.01)
+    else:
+        # LeftLeg: compact inner knee cap behind the huge asymmetric front shield
+        knee_m.add_chamfer_box("ArmorMain", (0.38, 0.24, 0.18), center=(0.0, 0.02, -0.18), bevel=0.02)
     knee_node = scene.add_node("KneePivot", mesh=knee_m, translation=(0.0, -0.58, 0.0), rot_deg=(-24.0, 0.0, 0.0), parent=upper_node)
 
-    # LowerLeg: wide heavy armored shin box + rear twin hydraulic shock dampers
+    # LowerLeg: blocky armored shin + rear twin hydraulic shock dampers + ASYMMETRIC LEFT SHIELD!
     shin_m = MeshBuilder()
     shin_m.add_chamfer_box("ArmorFrame", (0.28, 0.54, 0.34), center=(0.0, -0.29, 0.0), bevel=0.02)
     shin_m.add_tapered_box(
         "ArmorMain",
-        bot_x=0.56, bot_z=0.64, top_x=0.46, top_z=0.50, height=0.52,
+        bot_x=0.54, bot_z=0.62, top_x=0.46, top_z=0.48, height=0.52,
         center=(side_sign * 0.02, -0.30, 0.01),
     )
     shin_m.add_piston((-0.10, -0.08, 0.26), (-0.10, -0.48, 0.30), r_housing=0.046, r_rod=0.026)
     shin_m.add_piston((0.10, -0.08, 0.26), (0.10, -0.48, 0.30), r_housing=0.046, r_rod=0.026)
-    shin_m.add_decal_plate(
-        (side_sign * 0.28, -0.30, 0.01),
-        normal=(side_sign * 0.995, 0.095, 0.0),
-        width=0.24,
-        height=0.24,
-    )
+
+    if side_sign < 0.0:
+        # LeftLeg ONLY: mount the iconic HUGE diagonally-angled front-outer knee/shin shield!
+        shield_b = _build_tieren_left_leg_shield()
+        shin_m.add_transformed_builder(
+            shield_b,
+            offset=(-0.08, 0.08, -0.36),
+            rot_euler_deg=(12.0, 22.0, -24.0),
+        )
+    else:
+        # RightLeg: blocky unshielded front-shin hardpoint/sensor block (matching Tieren reference)
+        shin_m.add_chamfer_box("ArmorMain", (0.20, 0.22, 0.14), center=(0.02, -0.24, -0.30), bevel=0.018)
+        shin_m.add_chamfer_box("ArmorFrame", (0.12, 0.12, 0.06), center=(0.02, -0.24, -0.38), bevel=0.01)
+        shin_m.add_decal_plate(
+            (side_sign * 0.275, -0.30, 0.01),
+            normal=(side_sign * 0.995, 0.08, 0.0),
+            width=0.22,
+            height=0.22,
+        )
     scene.add_node("LowerLeg", mesh=shin_m, parent=knee_node)
 
     # RollerFoot at (0, -0.58, 0): rest rotation +12 deg X -> world y = 0.11535m, world rot = 0 deg
@@ -2805,11 +3192,14 @@ def _build_biped_heavy_leg_side(
     foot_m = MeshBuilder()
     foot_m.add_tapered_box(
         "ArmorMain",
-        bot_x=0.60, bot_z=0.94, top_x=0.48, top_z=0.72, height=0.19,
+        bot_x=0.60, bot_z=0.92, top_x=0.48, top_z=0.70, height=0.19,
         center=(0.0, 0.0, -0.04), top_shift_z=0.04,
     )
-    foot_m.add_chamfer_box("ArmorFrame", (0.64, 0.08, 0.98), center=(0.0, -0.052, -0.04), bevel=0.014)
+    foot_m.add_chamfer_box("ArmorFrame", (0.64, 0.08, 0.96), center=(0.0, -0.052, -0.04), bevel=0.014)
+    # Heavy industrial toe bumper & cleat studs along front sole
     foot_m.add_chamfer_box("TurnPickSteel", (0.50, 0.08, 0.12), center=(0.0, -0.05, -0.54), bevel=0.012)
+    for tx in (-0.18, 0.0, 0.18):
+        foot_m.add_chamfer_box("ArmorFrame", (0.09, 0.04, 0.08), center=(tx, -0.095, -0.52), bevel=0.006)
 
     # Heavy wide rear & front steel roller wheels touching local y = -0.11535 (world 0.000m)
     foot_m.add_cylinder("ArmorFrame", 0.155, 0.155, 0.40, center=(0.0, 0.0397, 0.18), axis="x", segments=16)
@@ -2817,8 +3207,17 @@ def _build_biped_heavy_leg_side(
     foot_m.add_cylinder("TurnPickSteel", 0.158, 0.158, 0.12, center=(0.11, 0.0397, 0.18), axis="x", segments=16)
     foot_m.add_cylinder("ArmorFrame", 0.105, 0.105, 0.36, center=(0.0, -0.0103, -0.28), axis="x", segments=14)
 
-    # Heel Turn-Pick Actuator Housing
-    foot_m.add_chamfer_box("ArmorFrame", (0.28, 0.18, 0.22), center=(0.0, 0.05, 0.44), bevel=0.018)
+    # Pronounced rear industrial heel spurs (matching Tieren reference, touching local y = -0.11535)
+    for hx in (-0.18, 0.18):
+        foot_m.add_tapered_box(
+            "ArmorMain",
+            bot_x=0.14, bot_z=0.28, top_x=0.11, top_z=0.18, height=0.09,
+            center=(hx, -0.0703, 0.52), top_shift_z=-0.04,
+        )
+        foot_m.add_chamfer_box("TurnPickSteel", (0.12, 0.045, 0.08), center=(hx, -0.0928, 0.66), bevel=0.006)
+
+    # Heel Turn-Pick Actuator Housing (preserved for TurnPickComponent!)
+    foot_m.add_chamfer_box("ArmorFrame", (0.26, 0.18, 0.22), center=(0.0, 0.05, 0.44), bevel=0.018)
     foot_m.add_cylinder("ArmorFrame", 0.088, 0.088, 0.46, center=(0.0, 0.26, 0.46), axis="y", segments=12)
 
     foot_node = scene.add_node("RollerFoot", mesh=foot_m, translation=(0.0, -0.58, 0.0), rot_deg=(12.0, 0.0, 0.0), parent=knee_node)
@@ -2831,17 +3230,18 @@ def _build_biped_heavy_leg_side(
 
 
 def build_leg_biped_heavy(out_dir: Path) -> dict:
-    """黒鉄重工: ティエレンモチーフ・大型膝装甲付き重二足ローラー脚部（原点 y=0 接地）"""
+    """黒鉄重工: ティエレンモチーフ・非対称左脚前面大型シールド＆踵スパー付き重二足脚部（原点 y=0 接地）"""
     scene = GltfSceneBuilder("leg_biped_heavy")
 
     pelvis_m = MeshBuilder()
-    pelvis_m.add_chamfer_box("ArmorFrame", (1.00, 0.30, 0.80), center=(0.0, 0.0, 0.0), bevel=0.025)
-    pelvis_m.add_cylinder("ArmorFrame", 0.15, 0.15, 1.12, center=(0.0, -0.08, 0.0), axis="x", segments=12)
+    pelvis_m.add_chamfer_box("ArmorFrame", (1.02, 0.30, 0.80), center=(0.0, 0.0, 0.0), bevel=0.025)
+    pelvis_m.add_cylinder("ArmorFrame", 0.15, 0.15, 1.14, center=(0.0, -0.08, 0.0), axis="x", segments=12)
     pelvis_m.add_cylinder("ArmorFrame", 0.46, 0.48, 0.10, center=(0.0, 0.17, 0.0), axis="y", segments=16, smooth=False)
-    pelvis_m.add_tapered_box("ArmorMain", bot_x=0.38, bot_z=0.28, top_x=0.48, top_z=0.34, height=0.36, center=(0.0, -0.04, -0.36))
+    # Chunky blocky front groin armor + thick angled side hip armor skirts
+    pelvis_m.add_tapered_box("ArmorMain", bot_x=0.42, bot_z=0.30, top_x=0.54, top_z=0.36, height=0.36, center=(0.0, -0.04, -0.36))
     for sx in (-1.0, 1.0):
-        pelvis_m.add_chamfer_box("ArmorMain", (0.38, 0.28, 0.12), center=(sx * 0.36, -0.02, -0.42), bevel=0.018, rot_deg=(-10.0, sx * -6.0, 0.0))
-        pelvis_m.add_chamfer_box("ArmorMain", (0.12, 0.30, 0.72), center=(sx * 0.56, 0.02, 0.0), bevel=0.018)
+        pelvis_m.add_chamfer_box("ArmorMain", (0.40, 0.28, 0.14), center=(sx * 0.36, -0.02, -0.42), bevel=0.02, rot_deg=(-10.0, sx * -6.0, 0.0))
+        pelvis_m.add_chamfer_box("ArmorMain", (0.14, 0.34, 0.76), center=(sx * 0.58, 0.00, 0.02), bevel=0.022, rot_deg=(0.0, 0.0, sx * 8.0))
     scene.add_node("Pelvis", mesh=pelvis_m, translation=(0.0, 1.35, 0.0))
 
     _build_biped_heavy_leg_side(scene, -1.0, "LeftLeg")

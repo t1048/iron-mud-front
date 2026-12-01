@@ -61,6 +61,7 @@ const PART_TYPE_LABELS: Dictionary = {
 @export var waist_height: float = 1.52
 @export var weapon_id: String = ""
 @export var chassis_type: String = "biped"
+@export var is_armless: bool = false
 
 
 func get_manufacturer_display_name() -> String:

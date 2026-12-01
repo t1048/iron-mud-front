@@ -520,6 +520,71 @@ def gen_at_armor_darksteel(size: int = 1024):
     save_rgb(img, TEX_DIR / "at_armor_darksteel.png")
 
 
+def gen_at_muscle_striation_normal(size: int = 512):
+    """
+    Generate a seamless vertical organic bio-muscle fiber striation tangent-space
+    normal map (OpenGL +Y convention for Godot) so glossy black clearcoat catches
+    taut, interwoven carbon-nanotube muscle fiber highlights.
+    """
+    rng = np.random.default_rng(205)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    u = xx / float(size)  # [0, 1) horizontal (across fiber bundles)
+    v = yy / float(size)  # [0, 1) vertical (along muscle fiber direction)
+
+    # Seamless organic horizontal warp so vertical bundles curve & interweave gently
+    warp_noise = tileable_fbm(size, [(4, 0.55), (8, 0.30), (16, 0.15)], rng)
+    u_warp = (
+        u
+        + 0.028 * np.sin(2.0 * math.pi * v * 2.0 + 0.7)
+        + 0.014 * np.sin(2.0 * math.pi * v * 4.0 + 2.0 * math.pi * u * 2.0)
+        + (warp_noise - 0.5) * 0.045
+    )
+
+    # 1) Macro taut muscle bundles (8 rounded bundles across width)
+    macro_phase = u_warp * 8.0 * 2.0 * math.pi
+    macro_bundles = np.power(0.5 + 0.5 * np.sin(macro_phase), 0.65)
+    # Subtle longitudinal tension modulation along v
+    bundle_mod = 0.82 + 0.18 * np.sin(2.0 * math.pi * v * 2.0 + u_warp * 8.0 * math.pi)
+    macro_h = macro_bundles * bundle_mod
+
+    # 2) Medium fascicle sub-bundles (32 fibers across width)
+    med_phase = u_warp * 32.0 * 2.0 * math.pi + 0.4 * np.sin(2.0 * math.pi * v * 3.0)
+    med_h = np.power(0.5 + 0.5 * np.sin(med_phase), 0.75)
+
+    # 3) Fine taut myofibril striations (anisotropic vertical streaks)
+    fine_streaks = vertical_streaks(size, x_grid=128, y_grid=8, rng=rng)
+    micro_streaks = vertical_streaks(size, x_grid=256, y_grid=16, rng=rng)
+
+    # 4) Very subtle transverse sarcomere cross-ripples (biological sheen)
+    cross_ripple = 0.5 + 0.5 * np.sin(2.0 * math.pi * v * 48.0 + (warp_noise - 0.5) * 3.5)
+
+    height = (
+        macro_h * 0.48
+        + med_h * 0.24
+        + fine_streaks * 0.16
+        + micro_streaks * 0.08
+        + cross_ripple * 0.04
+    )
+
+    # Periodic central differences for 100% seamless tangent-space normals
+    dh_dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5
+    dh_dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5
+
+    strength_x = 18.0
+    strength_y = 10.0
+    nx = -dh_dx * strength_x
+    ny = -dh_dy * strength_y
+    nz = np.ones_like(height, dtype=np.float32)
+
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nx *= inv_len
+    ny *= inv_len
+    nz *= inv_len
+
+    normal_rgb = np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5], axis=-1)
+    save_rgb(normal_rgb, TEX_DIR / "at_muscle_striation_normal.png")
+
+
 # ---------------------------------------------------------------------------
 # Corporate Stencil Logos (512x512 RGBA Transparent PNG, 2x Supersampled)
 # ---------------------------------------------------------------------------
@@ -764,6 +829,7 @@ def main():
         ("at_armor_gunmetal.png", gen_at_armor_gunmetal),
         ("at_armor_sand.png", gen_at_armor_sand),
         ("at_armor_darksteel.png", gen_at_armor_darksteel),
+        ("at_muscle_striation_normal.png", gen_at_muscle_striation_normal),
         ("logos/logo_kurogane.png", gen_logo_kurogane),
         ("logos/logo_valkyria.png", gen_logo_valkyria),
         ("logos/logo_strider.png", gen_logo_strider),
