@@ -408,6 +408,10 @@ func open_loadout_menu(in_place_mode: bool = false) -> void:
 			_sync_loadout_respawn_countdown()
 		if not _current_part_paths.is_empty() and loadout_ui.has_method("apply_part_paths"):
 			loadout_ui.call("apply_part_paths", _current_part_paths)
+		if not _current_gadget_id.is_empty():
+			loadout_ui.select_gadget(_current_gadget_id)
+		if not _current_x_gadget_id.is_empty():
+			loadout_ui.select_x_gadget(_current_x_gadget_id)
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

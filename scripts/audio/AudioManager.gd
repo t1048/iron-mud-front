@@ -185,13 +185,13 @@ func play_gunshot(weapon_id: String = "heavy_mg", world_pos: Vector3 = Vector3.Z
 	if not _streams.has(key):
 		key = "gunshot_heavy_mg"
 
-	var vol_db := -6.0
+	var vol_db := -4.3
 	if id == "smoothbore_cannon":
-		vol_db = -4.0
+		vol_db = -3.8
 	elif id == "auto_cannon":
-		vol_db = -5.0
+		vol_db = -4.3
 	elif id == "smg":
-		vol_db = -8.0
+		vol_db = -4.5
 
 	var pitch := _rng.randf_range(0.94, 1.06)
 	var stream: AudioStreamWAV = _streams[key]
@@ -203,14 +203,14 @@ func play_shell_clink(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
 	var pitch := _rng.randf_range(0.90, 1.12)
 	var stream: AudioStreamWAV = _streams["shell_clink"]
-	_play_spatial_or_2d(stream, world_pos, -14.0, pitch)
+	_play_spatial_or_2d(stream, world_pos, -7.5, pitch)
 	_increment_count("shell_clink")
 
 
 func play_impact(world_pos: Vector3 = Vector3.ZERO, is_metal: bool = false) -> void:
 	_ensure_initialized()
 	var key := "impact_metal" if is_metal else "impact_dirt"
-	var vol_db := -7.0 if is_metal else -9.0
+	var vol_db := -5.0 if is_metal else -7.8
 	var pitch := _rng.randf_range(0.90, 1.10)
 	var stream: AudioStreamWAV = _streams[key]
 	_play_spatial_or_2d(stream, world_pos, vol_db, pitch)
@@ -222,7 +222,7 @@ func play_radio_chirp() -> void:
 	var p2d := _next_2d_player()
 	p2d.stop()
 	p2d.stream = _streams["radio_chirp"]
-	p2d.volume_db = clampf(-9.0, MIN_SAFE_DB, MAX_SAFE_DB)
+	p2d.volume_db = clampf(-7.5, MIN_SAFE_DB, MAX_SAFE_DB)
 	p2d.pitch_scale = _rng.randf_range(0.96, 1.04)
 	p2d.play()
 	_increment_count("radio_chirp")
@@ -231,13 +231,13 @@ func play_radio_chirp() -> void:
 func play_alarm(kind: String = "warning") -> void:
 	_ensure_initialized()
 	var k := kind.to_lower()
-	var vol_db := -8.0
+	var vol_db := -8.2
 	var pitch := 1.0
 	if k == "critical" or k == "core_damage":
-		vol_db = -6.5
+		vol_db = -6.7
 		pitch = 1.16
 	elif k == "part_broken" or k == "damage":
-		vol_db = -7.5
+		vol_db = -7.2
 		pitch = 0.94
 
 	var p2d := _next_2d_player()
@@ -262,7 +262,7 @@ func update_roller_audio(speed_ratio: float, is_drifting: bool, is_grounded: boo
 		return
 
 	var norm_speed := clampf(clamped_speed, 0.0, 1.0)
-	_roller_player.volume_db = clampf(lerpf(-22.0, -11.0, norm_speed), MIN_SAFE_DB, MAX_SAFE_DB)
+	_roller_player.volume_db = clampf(lerpf(-17.0, -9.0, norm_speed), MIN_SAFE_DB, MAX_SAFE_DB)
 	_roller_player.pitch_scale = clampf(lerpf(0.75, 1.35, clamped_speed / 1.5), 0.5, 2.0)
 	if not _roller_player.playing:
 		_roller_player.play()
@@ -270,7 +270,7 @@ func update_roller_audio(speed_ratio: float, is_drifting: bool, is_grounded: boo
 
 	var should_drift := is_drifting and clamped_speed >= 0.10 and _turnpick_grind_sources.is_empty()
 	if should_drift:
-		_drift_player.volume_db = clampf(lerpf(-18.0, -9.0, norm_speed), MIN_SAFE_DB, MAX_SAFE_DB)
+		_drift_player.volume_db = clampf(lerpf(-15.7, -7.7, norm_speed), MIN_SAFE_DB, MAX_SAFE_DB)
 		_drift_player.pitch_scale = clampf(lerpf(0.90, 1.25, norm_speed), 0.5, 2.0)
 		if not _drift_player.playing:
 			_drift_player.play()
@@ -282,7 +282,7 @@ func update_roller_audio(speed_ratio: float, is_drifting: bool, is_grounded: boo
 
 func start_ambience() -> void:
 	_ensure_initialized()
-	_ambience_player.volume_db = clampf(-16.0, MIN_SAFE_DB, MAX_SAFE_DB)
+	_ambience_player.volume_db = clampf(-12.0, MIN_SAFE_DB, MAX_SAFE_DB)
 	_ambience_player.pitch_scale = 1.0
 	if not _ambience_player.playing:
 		_ambience_player.play()
@@ -299,7 +299,7 @@ func play_turnpick_plant(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
 	var pitch := _rng.randf_range(0.90, 1.02)
 	var stream: AudioStreamWAV = _streams["turnpick_plant"]
-	_play_spatial_or_2d(stream, world_pos, -4.0, pitch)
+	_play_spatial_or_2d(stream, world_pos, -3.6, pitch)
 	_increment_count("turnpick_plant")
 
 
@@ -335,7 +335,7 @@ func set_turnpick_grind(active: bool, intensity: float = 1.0, source_id: int = 0
 	if _drift_player != null and _drift_player.playing:
 		_drift_player.stop()
 	var effective_gain := clampf(norm * (0.45 + 0.55 * speed_norm), 0.0, 1.0)
-	_turnpick_grind_player.volume_db = clampf(lerpf(-12.5, -4.0, effective_gain), MIN_SAFE_DB, MAX_SAFE_DB)
+	_turnpick_grind_player.volume_db = clampf(lerpf(-14.5, -6.5, effective_gain), MIN_SAFE_DB, MAX_SAFE_DB)
 	# Pitch lowers naturally as scraping slows and gets coarser
 	_turnpick_grind_player.pitch_scale = clampf(lerpf(0.72, 1.12, speed_norm), 0.5, 2.0)
 	if not _turnpick_grind_player.playing:
@@ -347,7 +347,7 @@ func play_turnpick_retract(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
 	var pitch := _rng.randf_range(0.94, 1.06)
 	var stream: AudioStreamWAV = _streams["turnpick_retract"]
-	_play_spatial_or_2d(stream, world_pos, -12.5, pitch)
+	_play_spatial_or_2d(stream, world_pos, -6.9, pitch)
 	_increment_count("turnpick_retract")
 
 
@@ -366,7 +366,7 @@ func play_javelin_launch(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
 	var pitch := _rng.randf_range(0.95, 1.05)
 	var stream: AudioStreamWAV = _streams["javelin_launch"]
-	_play_spatial_or_2d(stream, world_pos, -4.5, pitch)
+	_play_spatial_or_2d(stream, world_pos, -4.2, pitch)
 	_increment_count("javelin_launch")
 
 
@@ -375,7 +375,7 @@ func play_missile_warning() -> void:
 	var p2d := _next_2d_player()
 	p2d.stop()
 	p2d.stream = _streams["missile_warning"]
-	p2d.volume_db = clampf(-6.5, MIN_SAFE_DB, MAX_SAFE_DB)
+	p2d.volume_db = clampf(-6.2, MIN_SAFE_DB, MAX_SAFE_DB)
 	p2d.pitch_scale = 1.0
 	p2d.play()
 	_increment_count("missile_warning")
@@ -385,7 +385,7 @@ func play_flare_launch(world_pos: Vector3 = Vector3.ZERO) -> void:
 	_ensure_initialized()
 	var pitch := _rng.randf_range(0.94, 1.08)
 	var stream: AudioStreamWAV = _streams["flare_launch"]
-	_play_spatial_or_2d(stream, world_pos, -5.5, pitch)
+	_play_spatial_or_2d(stream, world_pos, -5.3, pitch)
 	_increment_count("flare_launch")
 
 
@@ -407,23 +407,23 @@ func play_pile_bunker_sfx(event_name: String, world_pos: Vector3 = Vector3.ZERO)
 	if not _streams.has(key):
 		return false
 
-	var vol_db := -4.5
+	var vol_db := -5.0
 	var pitch := 1.0
 	match ev:
 		"dash":
-			vol_db = -5.5
+			vol_db = -5.6
 			pitch = _rng.randf_range(0.95, 1.05)
 		"grab":
-			vol_db = -4.5
+			vol_db = -5.0
 			pitch = _rng.randf_range(0.94, 1.04)
 		"charge":
-			vol_db = -5.5
+			vol_db = -5.8
 			pitch = _rng.randf_range(0.97, 1.03)
 		"impact":
-			vol_db = -2.5
+			vol_db = -6.3
 			pitch = _rng.randf_range(0.94, 1.02)
 		"shatter":
-			vol_db = -2.0
+			vol_db = -5.7
 			pitch = _rng.randf_range(0.93, 1.04)
 		_:
 			return false

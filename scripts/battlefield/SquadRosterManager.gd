@@ -42,6 +42,10 @@ const AI_CONTROLLER_SCRIPT_PATH: String = "res://scripts/ai/MechAIController.gd"
 @export var ai_aim_inaccuracy_deg: float = 4.0
 @export var ai_damage_scale: float = 0.85
 @export var spawn_scatter_radius: float = 4.5
+## 計測用: true のとき、プレイヤー枠（味方5機目）も AI(vanguard) で埋める。既定 false（本番はプレイヤーが5人目）。
+@export var player_slot_as_ai: bool = false
+## 計測用: true のとき、味方(team 0)も敵側と完全に同一の役割・ガジェット・武器構成にする（マップ非対称性の検出用）。既定 false。
+@export var mirror_enemy_roster: bool = false
 
 var ai_controller_factory: Callable = Callable()
 
@@ -85,27 +89,45 @@ func reset_squads() -> void:
 		return
 
 	var slot_idx: int = 0
-	for i in range(FRIENDLY_ROLES.size()):
-		var role_id: String = FRIENDLY_ROLES[i]
-		var q_gid: String = FRIENDLY_Q_GADGETS[i] if i < FRIENDLY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
-		var x_gid: String = FRIENDLY_X_GADGETS[i] if i < FRIENDLY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
-		var w_path: String = FRIENDLY_WEAPON_OVERRIDES[i] if i < FRIENDLY_WEAPON_OVERRIDES.size() else ""
-		var callsign: String = "ALLY-%d" % (i + 2)
-		_slots.append(_make_slot(slot_idx, 0, i, role_id, callsign, q_gid, x_gid, w_path))
-		slot_idx += 1
-
-	for i in range(ENEMY_ROLES.size()):
-		var role_id: String = ENEMY_ROLES[i]
-		var q_gid: String = ENEMY_Q_GADGETS[i] if i < ENEMY_Q_GADGETS.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
-		var x_gid: String = ENEMY_X_GADGETS[i] if i < ENEMY_X_GADGETS.size() else _get_default_x_gadget_for_role(role_id)
-		var w_path: String = ENEMY_WEAPON_OVERRIDES[i] if i < ENEMY_WEAPON_OVERRIDES.size() else ""
-		var callsign: String = "ENEMY-%d" % (i + 1)
-		_slots.append(_make_slot(slot_idx, 1, i, role_id, callsign, q_gid, x_gid, w_path))
-		slot_idx += 1
+	for team_id in [0, 1]:
+		var cfg: Dictionary = _get_team_config(team_id)
+		var roles: Array = cfg["roles"]
+		var q_list: Array = cfg["q"]
+		var x_list: Array = cfg["x"]
+		var w_list: Array = cfg["w"]
+		for i in range(roles.size()):
+			var role_id: String = str(roles[i])
+			var q_gid: String = str(q_list[i]) if i < q_list.size() else GadgetLoadoutComponent.get_default_q_gadget_for_role(role_id)
+			var x_gid: String = str(x_list[i]) if i < x_list.size() else _get_default_x_gadget_for_role(role_id)
+			var w_path: String = str(w_list[i]) if i < w_list.size() else ""
+			var callsign: String = ("ALLY-%d" % (i + 2)) if team_id == 0 else ("ENEMY-%d" % (i + 1))
+			_slots.append(_make_slot(slot_idx, team_id, i, role_id, callsign, q_gid, x_gid, w_path))
+			slot_idx += 1
 
 	for i in range(_slots.size()):
 		_spawn_slot_mech(i, false)
 
+
+## 指定チームの編成（役割・Q/Xガジェット・武器上書き）を返す。既定の本番編成は定数どおり。
+func _get_team_config(team_id: int) -> Dictionary:
+	if team_id == 1 or mirror_enemy_roster:
+		return {
+			"roles": ENEMY_ROLES.duplicate(),
+			"q": ENEMY_Q_GADGETS.duplicate(),
+			"x": ENEMY_X_GADGETS.duplicate(),
+			"w": ENEMY_WEAPON_OVERRIDES.duplicate(),
+		}
+	var roles: Array = FRIENDLY_ROLES.duplicate()
+	var q_list: Array = FRIENDLY_Q_GADGETS.duplicate()
+	var x_list: Array = FRIENDLY_X_GADGETS.duplicate()
+	var w_list: Array = FRIENDLY_WEAPON_OVERRIDES.duplicate()
+	if player_slot_as_ai:
+		# 5機目は敵側5機目と同じ vanguard 構成（Q=self_repair, X=flare, 武器は既定）
+		roles.append("vanguard")
+		q_list.append("self_repair")
+		x_list.append("flare")
+		w_list.append("")
+	return {"roles": roles, "q": q_list, "x": x_list, "w": w_list}
 
 func clear_squads() -> void:
 	_despawn_all_mechs()
