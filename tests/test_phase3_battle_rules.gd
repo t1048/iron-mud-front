@@ -37,8 +37,6 @@ func test_relay_plant_capture_contest_resupply_and_spawn(check: Callable) -> voi
 	plant.plant_id = "A"
 	plant.owner_team = -1
 	plant.capture_time = 8.0
-	plant.ammo_refill_interval = 2.0
-	plant.ammo_refill_ratio = 0.25
 	container.add_child(plant)
 	plant.global_position = Vector3(10.0, 0.0, -5.0)
 
@@ -80,10 +78,10 @@ func test_relay_plant_capture_contest_resupply_and_spawn(check: Callable) -> voi
 	check.call(is_equal_approx(plant.capture_progress, 1.0), "Capture progress clamped at 1.0")
 	check.call(captured_events.size() == 1 and captured_events[0][0] == "A" and captured_events[0][1] == 0, "plant_captured emitted for ('A', 0)")
 
-	# 4. Ammo resupply only (no hull repair) for owner team
+	# 4. RelayPlant no longer performs automatic ammo resupply or repair (delegated to PlantSupplyStation)
 	plant.step_plant(2.0)
-	check.call(is_equal_approx(friendly.ammo_resupplied_total, 0.25), "Owned plant resupplies ammo_refill_ratio (got %.2f)" % friendly.ammo_resupplied_total)
-	check.call(friendly.repair_calls == 0, "RelayPlant does not call repair_all (ammo only)")
+	check.call(is_equal_approx(friendly.ammo_resupplied_total, 0.0), "Owned RelayPlant does not auto-resupply ammo directly (got %.2f)" % friendly.ammo_resupplied_total)
+	check.call(friendly.repair_calls == 0, "RelayPlant does not call repair_all")
 
 	# 5. Enemy recaptures (neutralize then capture)
 	plant.unregister_mech(friendly)

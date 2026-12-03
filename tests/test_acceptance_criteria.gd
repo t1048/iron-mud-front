@@ -475,11 +475,24 @@ func test_ac05_plant_capture_and_core_destruction(check: Callable) -> void:
 			break
 	check.call(has_forward_plant_spawn, "AC-05: Captured RelayPlant %s enables forward respawn point" % plant.plant_id)
 
-	# Verify ammo resupply on captured plant
-	plant.step_plant(plant.ammo_refill_interval + 0.1)
-	var refilled_reserve: int = player.weapon_controller.reserve_ammo if player.weapon_controller != null else 0
-	check.call(refilled_reserve > 0, "AC-05: Captured RelayPlant resupplies friendly ammo (reserve=%d)" % refilled_reserve)
+	# Verify RelayPlant itself does not auto-resupply, and linked ammo_loadout station resupplies friendly ammo
+	plant.step_plant(2.0)
+	var after_plant_reserve: int = player.weapon_controller.reserve_ammo if player.weapon_controller != null else 0
+	check.call(after_plant_reserve == 0, "AC-05: RelayPlant itself does not auto-resupply ammo (reserve=%d)" % after_plant_reserve)
 	plant.unregister_mech(player)
+
+	var linked_ammo_station: PlantSupplyStation = null
+	for st in map_node.get_plant_supply_stations():
+		if st.get_linked_plant() == plant and st.get_station_type() == PlantSupplyStation.TYPE_AMMO_LOADOUT:
+			linked_ammo_station = st
+			break
+	check.call(linked_ammo_station != null, "AC-05: Captured RelayPlant %s has linked ammo_loadout PlantSupplyStation" % plant.plant_id)
+	if linked_ammo_station != null:
+		linked_ammo_station.register_mech(player)
+		linked_ammo_station.step_station(1.0)
+		var refilled_reserve: int = player.weapon_controller.reserve_ammo if player.weapon_controller != null else 0
+		check.call(refilled_reserve > 0, "AC-05: Linked PlantSupplyStation resupplies friendly ammo (reserve=%d)" % refilled_reserve)
+		linked_ammo_station.unregister_mech(player)
 
 	# Destroy enemy BaseCore -> MatchManager.match_ended & MatchResultUI VICTORY
 	var end_info: Dictionary = {"fired": false, "winner": -1, "reason": ""}

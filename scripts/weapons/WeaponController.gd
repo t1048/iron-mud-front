@@ -202,15 +202,39 @@ func get_status() -> Dictionary:
 	var cd_rem: float = 0.0
 	var cd_max: float = 0.0
 	var pile_state: String = ""
+	var is_integrity_locked: bool = false
+	var is_ready: bool = true
 	if is_melee:
 		var pb: Node = _get_owner_pile_bunker()
-		if pb != null:
+		if pb != null and is_instance_valid(pb):
 			if pb.has_method("get_cooldown_remaining"):
 				cd_rem = float(pb.call("get_cooldown_remaining"))
 			if pb.has_method("get_cooldown_max"):
 				cd_max = float(pb.call("get_cooldown_max"))
 			if pb.has_method("get_state"):
 				pile_state = str(pb.call("get_state"))
+			if pb.has_method("is_integrity_locked"):
+				is_integrity_locked = bool(pb.call("is_integrity_locked"))
+			if pb.has_method("is_ready"):
+				is_ready = bool(pb.call("is_ready"))
+			else:
+				is_ready = (pile_state == "idle" or pile_state.is_empty()) and cd_rem <= 0.0 and not is_integrity_locked
+		else:
+			is_ready = false
+			var pdc: Node = _part_damage
+			if (pdc == null or not is_instance_valid(pdc)) and _owner_body != null and is_instance_valid(_owner_body):
+				if _owner_body.has_method("get_part_damage_component"):
+					pdc = _owner_body.call("get_part_damage_component") as Node
+				else:
+					pdc = _owner_body.get_node_or_null("PartDamageComponent")
+			if pdc != null and is_instance_valid(pdc):
+				for part_name: String in ["torso", "legs", "arms"]:
+					var ratio: float = 1.0
+					if pdc.has_method("get_part_hp_ratio"):
+						ratio = float(pdc.call("get_part_hp_ratio", part_name))
+					if ratio + 0.00001 < 0.30:
+						is_integrity_locked = true
+						break
 	return {
 		"weapon_id": weapon_id,
 		"weapon_name": weapon_name,
@@ -227,6 +251,8 @@ func get_status() -> Dictionary:
 		"cooldown_remaining": cd_rem,
 		"cooldown_max": cd_max,
 		"pile_state": pile_state,
+		"is_integrity_locked": is_integrity_locked,
+		"is_ready": is_ready,
 	}
 
 

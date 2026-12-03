@@ -79,9 +79,14 @@ var _status_timer: float = 0.0
 var _friendly_core: BaseCore = null
 var _enemy_core: BaseCore = null
 var _squad_mech_root: Node3D = null
+const LOADOUT_DENIED_MESSAGE: String = "補給ステーションまたは自軍ベースでのみ変更可能"
+
 var _relay_plants: Array = []
 var _nav_graph: Node = null
 var _player_respawn_remaining: float = 0.0
+var _loadout_in_place_mode: bool = false
+var _loadout_opened_station: Node = null
+var _loadout_denied_prompt_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -150,6 +155,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if is_loadout_menu_open():
 				return
 
+			if key_event.keycode == KEY_E or (InputMap.has_action("gadget_e") and event.is_action_pressed("gadget_e")):
+				if get_player_loadout_station() != null or is_player_in_friendly_supply_zone():
+					try_open_loadout_menu()
+					var vp_e := get_viewport()
+					if vp_e != null:
+						vp_e.set_input_as_handled()
+					return
+
 			if key_event.keycode == KEY_1:
 				if not issue_player_radio_command("ATTACK").is_empty():
 					var vp1 := get_viewport()
@@ -177,8 +190,11 @@ func _physics_process(delta: float) -> void:
 		_status_timer = maxf(0.0, _status_timer - delta)
 		if _status_timer <= 0.0:
 			_status_message = ""
+	if _loadout_denied_prompt_timer > 0.0:
+		_loadout_denied_prompt_timer = maxf(0.0, _loadout_denied_prompt_timer - delta)
 
 	step_player_respawn_countdown(delta)
+	_validate_in_place_loadout_menu()
 
 	var overlay_open: bool = is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open()
 	var match_ended: bool = is_instance_valid(match_manager) and match_manager.is_match_ended
@@ -214,6 +230,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_roller_audio(overlay_open or match_ended)
 	_update_hud()
+	_update_station_hud_prompt()
 	_update_muzzle_reticle(aim_world_point, has_aim_point and not overlay_open and not match_ended)
 	_update_tactical_hud(aim_yaw)
 
@@ -239,7 +256,8 @@ func deploy_loadout(
 	spawn_transform: Variant = null,
 	gadget_id: String = "",
 	x_gadget_id: String = "",
-	part_paths: Dictionary = {}
+	part_paths: Dictionary = {},
+	preserve_hp_ratios: Dictionary = {}
 ) -> bool:
 	var target_role: String = role_id.to_lower().strip_edges()
 	var preset: Resource = _preset_by_role.get(target_role, null) as Resource
@@ -283,7 +301,8 @@ func deploy_loadout(
 		spawn_transform,
 		resolved_gadget_id,
 		resolved_x_gadget_id,
-		resolved_part_paths
+		resolved_part_paths,
+		preserve_hp_ratios
 	)
 	if spawned:
 		_current_role_id = target_role
@@ -298,13 +317,95 @@ func deploy_loadout(
 	return spawned
 
 
-func open_loadout_menu() -> void:
+func is_player_awaiting_respawn() -> bool:
+	if _player_respawn_remaining > 0.0:
+		return true
+	if not is_instance_valid(active_mech):
+		return true
+	var pdc: PartDamageComponent = _get_active_mech_part_damage()
+	if pdc != null and pdc.is_destroyed():
+		return true
+	return false
+
+
+func is_player_in_friendly_supply_zone() -> bool:
+	if not is_instance_valid(active_mech):
+		return false
+	var player_team: int = int(active_mech.get("team_id")) if "team_id" in active_mech else 0
+	var zones: Array = _collect_all_supply_zones()
+	var mech_pos: Vector3 = active_mech.global_position if active_mech.is_inside_tree() else active_mech.position
+	for z in zones:
+		var zone: Node = z as Node
+		if zone == null or not is_instance_valid(zone):
+			continue
+		if "team_id" in zone and int(zone.get("team_id")) != player_team:
+			continue
+		if zone.has_method("is_mech_in_zone") and bool(zone.call("is_mech_in_zone", active_mech)):
+			return true
+		if zone is Node3D:
+			var z3d: Node3D = zone as Node3D
+			var z_pos: Vector3 = z3d.global_position if z3d.is_inside_tree() else z3d.position
+			var z_radius: float = float(zone.get("zone_radius")) if "zone_radius" in zone else 8.0
+			var horiz_dist: float = Vector2(mech_pos.x - z_pos.x, mech_pos.z - z_pos.z).length()
+			if horiz_dist <= z_radius and absf(mech_pos.y - z_pos.y) <= 6.0:
+				return true
+	return false
+
+
+func get_player_loadout_station() -> Node:
+	if not is_instance_valid(active_mech) or not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	for station in tree.get_nodes_in_group("plant_supply_stations"):
+		if station == null or not is_instance_valid(station):
+			continue
+		if station.has_method("can_mech_open_loadout") and bool(station.call("can_mech_open_loadout", active_mech)):
+			return station
+	return null
+
+
+func can_open_loadout_menu() -> bool:
+	return is_player_awaiting_respawn() or is_player_in_friendly_supply_zone() or get_player_loadout_station() != null
+
+
+func is_loadout_in_place_mode() -> bool:
+	return _loadout_in_place_mode
+
+
+func try_open_loadout_menu() -> bool:
+	if is_match_result_visible() or is_settings_menu_open():
+		return false
+	if is_player_awaiting_respawn():
+		_loadout_opened_station = null
+		open_loadout_menu(false)
+		return true
+	var station: Node = get_player_loadout_station()
+	if station != null:
+		_loadout_opened_station = station
+		open_loadout_menu(true)
+		return true
+	if is_player_in_friendly_supply_zone():
+		_loadout_opened_station = null
+		open_loadout_menu(true)
+		return true
+	_show_loadout_denied_feedback()
+	return false
+
+
+func open_loadout_menu(in_place_mode: bool = false) -> void:
 	if is_match_result_visible() or is_settings_menu_open():
 		return
 	if is_instance_valid(loadout_ui):
-		_refresh_loadout_spawn_points()
-		loadout_ui.open_menu(_current_role_id)
-		_sync_loadout_respawn_countdown()
+		_loadout_in_place_mode = in_place_mode
+		if not in_place_mode:
+			_refresh_loadout_spawn_points()
+		loadout_ui.open_menu(_current_role_id, in_place_mode)
+		if in_place_mode:
+			loadout_ui.set_respawn_countdown(0.0)
+		else:
+			_sync_loadout_respawn_countdown()
 		if not _current_part_paths.is_empty() and loadout_ui.has_method("apply_part_paths"):
 			loadout_ui.call("apply_part_paths", _current_part_paths)
 		if DisplayServer.get_name() != "headless":
@@ -337,11 +438,11 @@ func close_loadout_menu() -> void:
 		loadout_ui.close_menu()
 
 
-func toggle_loadout_menu() -> void:
+func toggle_loadout_menu() -> bool:
 	if is_loadout_menu_open():
 		close_loadout_menu()
-	else:
-		open_loadout_menu()
+		return false
+	return try_open_loadout_menu()
 
 
 func is_loadout_menu_open() -> bool:
@@ -906,7 +1007,8 @@ func _spawn_mech_from_path(
 	explicit_spawn_transform: Variant = null,
 	q_gadget_id: String = "",
 	x_gadget_id: String = "",
-	part_paths: Dictionary = {}
+	part_paths: Dictionary = {},
+	preserve_hp_ratios: Dictionary = {}
 ) -> bool:
 	var spawn_xform: Transform3D = _get_initial_spawn_transform()
 	if explicit_spawn_transform is Transform3D:
@@ -947,6 +1049,11 @@ func _spawn_mech_from_path(
 			active_mech.call("set_x_gadget", x_gadget_id)
 		if not part_paths.is_empty() and active_mech.has_method("apply_at_parts"):
 			active_mech.call("apply_at_parts", part_paths)
+
+	if not preserve_hp_ratios.is_empty():
+		_apply_preserved_hp_ratios(active_mech, preserve_hp_ratios)
+		if active_mech.has_method("resupply_ammo"):
+			active_mech.call("resupply_ammo", 1.0, true)
 
 	if active_mech.has_signal("weapon_fired"):
 		active_mech.connect("weapon_fired", _on_mech_weapon_fired)
@@ -1087,8 +1194,11 @@ func _update_hud() -> void:
 		"cooldown_remaining": float(weapon_status.get("cooldown_remaining", 0.0)),
 		"cooldown_max": float(weapon_status.get("cooldown_max", 0.0)),
 		"pile_state": str(weapon_status.get("pile_state", "")),
+		"pile_integrity_locked": bool(weapon_status.get("is_integrity_locked", false)),
 		"status_message": _status_message,
 	}
+	if weapon_status.has("is_ready") or bool(weapon_status.get("is_melee", false)):
+		hud_data["pile_ready"] = bool(weapon_status.get("is_ready", true))
 
 	if is_instance_valid(combat_hud) and combat_hud.has_method("update_hud"):
 		combat_hud.call("update_hud", hud_data)
@@ -1253,23 +1363,209 @@ func _on_mech_weapon_fired(recoil_strength: float) -> void:
 
 
 func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
+	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
+	var x_gadget_id: String = loadout_ui.get_selected_x_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_x_gadget_id") else ""
+	var part_paths: Dictionary = loadout_ui.get_selected_part_paths() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_part_paths") else {}
+
+	if _loadout_in_place_mode:
+		if not is_player_in_friendly_supply_zone() and get_player_loadout_station() == null:
+			_loadout_in_place_mode = false
+			_loadout_opened_station = null
+			_show_loadout_denied_feedback()
+			if DisplayServer.get_name() != "headless":
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		var old_mech: Node = active_mech
+		var saved_tf: Transform3D = active_mech.global_transform if is_instance_valid(active_mech) else _get_initial_spawn_transform()
+		var saved_ratios: Dictionary = _capture_active_mech_hp_ratios()
+		var station_ref: Node = _loadout_opened_station if is_instance_valid(_loadout_opened_station) else get_player_loadout_station()
+		_loadout_in_place_mode = false
+		_loadout_opened_station = null
+		if station_ref != null and is_instance_valid(station_ref) and old_mech != null and is_instance_valid(old_mech):
+			if station_ref.has_method("unregister_mech"):
+				station_ref.call("unregister_mech", old_mech)
+		deploy_loadout(role_id, weapon_id, false, saved_tf, gadget_id, x_gadget_id, part_paths, saved_ratios)
+		if station_ref != null and is_instance_valid(station_ref) and is_instance_valid(active_mech):
+			if station_ref.has_method("register_mech"):
+				station_ref.call("register_mech", active_mech)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+
 	if _player_respawn_remaining > 0.0:
 		if is_instance_valid(loadout_ui):
 			loadout_ui.visible = true
 			_sync_loadout_respawn_countdown()
 		return
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
-	var gadget_id: String = loadout_ui.get_selected_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_gadget_id") else ""
-	var x_gadget_id: String = loadout_ui.get_selected_x_gadget_id() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_x_gadget_id") else ""
-	var part_paths: Dictionary = loadout_ui.get_selected_part_paths() if is_instance_valid(loadout_ui) and loadout_ui.has_method("get_selected_part_paths") else {}
 	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id, part_paths)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _on_loadout_menu_closed() -> void:
+	_loadout_in_place_mode = false
+	_loadout_opened_station = null
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _collect_all_supply_zones() -> Array:
+	var zones: Array = []
+	if is_instance_valid(test_field) and test_field.has_method("get_supply_repair_zones"):
+		var map_zones: Variant = test_field.call("get_supply_repair_zones")
+		if map_zones is Array:
+			for z in map_zones:
+				if z != null and is_instance_valid(z) and not zones.has(z):
+					zones.append(z)
+	if is_inside_tree():
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			for z in tree.get_nodes_in_group("supply_repair_zones"):
+				if z != null and is_instance_valid(z) and not zones.has(z):
+					zones.append(z)
+	return zones
+
+
+func _get_active_mech_part_damage() -> PartDamageComponent:
+	if not is_instance_valid(active_mech):
+		return null
+	if active_mech.has_method("get_part_damage_component"):
+		return active_mech.call("get_part_damage_component") as PartDamageComponent
+	return active_mech.get_node_or_null("PartDamageComponent") as PartDamageComponent
+
+
+func _capture_active_mech_hp_ratios() -> Dictionary:
+	var pdc: PartDamageComponent = _get_active_mech_part_damage()
+	if pdc == null:
+		return {}
+	return {
+		PartDamageComponent.PART_TORSO: pdc.get_part_hp_ratio(PartDamageComponent.PART_TORSO),
+		PartDamageComponent.PART_LEGS: pdc.get_part_hp_ratio(PartDamageComponent.PART_LEGS),
+		PartDamageComponent.PART_ARMS: pdc.get_part_hp_ratio(PartDamageComponent.PART_ARMS),
+	}
+
+
+func _apply_preserved_hp_ratios(mech: Node, ratios: Dictionary) -> void:
+	if mech == null or not is_instance_valid(mech) or ratios.is_empty():
+		return
+	var pdc: PartDamageComponent = null
+	if mech.has_method("get_part_damage_component"):
+		pdc = mech.call("get_part_damage_component") as PartDamageComponent
+	if pdc == null:
+		pdc = mech.get_node_or_null("PartDamageComponent") as PartDamageComponent
+	if pdc == null:
+		return
+
+	for part_name: String in PartDamageComponent.ALL_PARTS:
+		if not ratios.has(part_name):
+			continue
+		var ratio: float = clampf(float(ratios[part_name]), 0.0, 1.0)
+		var max_hp: float = pdc.get_part_max_hp(part_name)
+		var target_hp: float = max_hp * ratio
+		if part_name == PartDamageComponent.PART_TORSO and ratio > 0.0:
+			target_hp = maxf(target_hp, 1.0)
+		var dmg_needed: float = maxf(0.0, max_hp - target_hp)
+		if dmg_needed > 0.001:
+			pdc.apply_damage(part_name, dmg_needed)
+
+	var vfx_node: Node = mech.get_node_or_null("DamageStatusVFX")
+	if vfx_node != null and vfx_node.has_method("sync_from_component"):
+		vfx_node.call("sync_from_component", pdc)
+
+
+func _validate_in_place_loadout_menu() -> void:
+	if not is_loadout_menu_open() or not _loadout_in_place_mode:
+		return
+	if is_player_in_friendly_supply_zone():
+		return
+	if get_player_loadout_station() != null:
+		return
+	close_loadout_menu()
+	_set_status_message("補給エリアを離れたため換装メニューを閉じました", 2.5)
+
+
+func _show_loadout_denied_feedback() -> void:
+	_loadout_denied_prompt_timer = 2.5
+	_set_status_message(LOADOUT_DENIED_MESSAGE, 2.5)
+	if is_instance_valid(combat_hud) and combat_hud.has_method("set_station_prompt"):
+		combat_hud.call("set_station_prompt", LOADOUT_DENIED_MESSAGE, Color(1.0, 0.55, 0.3))
+
+
+func _update_station_hud_prompt() -> void:
+	if not is_instance_valid(combat_hud):
+		return
+	if not combat_hud.has_method("set_station_prompt") or not combat_hud.has_method("clear_station_prompt"):
+		return
+
+	if is_instance_valid(active_mech) and is_inside_tree():
+		var pdc: PartDamageComponent = _get_active_mech_part_damage()
+		var mech_alive: bool = (pdc == null) or (not pdc.is_destroyed())
+		if mech_alive:
+			var tree: SceneTree = get_tree()
+			var inside_station: Node = null
+			if tree != null:
+				for station in tree.get_nodes_in_group("plant_supply_stations"):
+					if station == null or not is_instance_valid(station):
+						continue
+					if station.has_method("is_mech_inside") and bool(station.call("is_mech_inside", active_mech)):
+						inside_station = station
+						break
+			if inside_station != null:
+				_loadout_denied_prompt_timer = 0.0
+				var player_team: int = int(active_mech.get("team_id")) if "team_id" in active_mech else 0
+				var owner_team: int = int(inside_station.call("get_owner_team")) if inside_station.has_method("get_owner_team") else -1
+				var stype: String = str(inside_station.call("get_station_type")) if inside_station.has_method("get_station_type") else "ammo_loadout"
+				if owner_team != player_team:
+					combat_hud.call("set_station_prompt", "未制圧 / 敵エリアのため使用不可", Color(1.0, 0.42, 0.32))
+					return
+				if inside_station.has_method("is_occupied_by_other") and bool(inside_station.call("is_occupied_by_other", active_mech)):
+					combat_hud.call("set_station_prompt", "使用中 (OCCUPIED) - 1機ずつ利用可能", Color(1.0, 0.72, 0.25))
+					return
+				if inside_station.has_method("is_occupied_by") and bool(inside_station.call("is_occupied_by", active_mech)):
+					if stype == "ammo_loadout":
+						var ammo_label: String = "弾薬補給完了" if _is_player_ammo_full() else "弾薬補給中..."
+						combat_hud.call("set_station_prompt", "%s  |  [E] / [B] ロードアウト変更" % ammo_label, Color(0.45, 0.92, 1.0))
+						return
+					else:
+						var repair_label: String = "機体修理完了 (HP FULL)" if _is_player_hp_full() else "機体修理中... (REPAIRING)"
+						combat_hud.call("set_station_prompt", repair_label, Color(0.45, 0.95, 0.55))
+						return
+
+			if is_player_in_friendly_supply_zone():
+				_loadout_denied_prompt_timer = 0.0
+				combat_hud.call("set_station_prompt", "自軍ベース補給エリア  |  [E] / [B] ロードアウト変更", Color(0.55, 0.9, 1.0))
+				return
+
+	if _loadout_denied_prompt_timer > 0.0:
+		combat_hud.call("set_station_prompt", LOADOUT_DENIED_MESSAGE, Color(1.0, 0.55, 0.3))
+		return
+
+	combat_hud.call("clear_station_prompt")
+
+
+func _is_player_ammo_full() -> bool:
+	if not is_instance_valid(active_mech) or not active_mech.has_method("get_weapon_status"):
+		return true
+	var ws: Dictionary = active_mech.call("get_weapon_status")
+	if bool(ws.get("is_melee", false)):
+		return true
+	var mag_size: int = int(ws.get("mag_size", 0))
+	var max_reserve: int = int(ws.get("max_reserve_ammo", 0))
+	var cur_mag: int = int(ws.get("ammo_in_mag", 0))
+	var cur_res: int = int(ws.get("reserve_ammo", 0))
+	if mag_size > 0 and cur_mag < mag_size:
+		return false
+	if max_reserve > 0 and cur_res < max_reserve:
+		return false
+	return true
+
+
+func _is_player_hp_full() -> bool:
+	var pdc: PartDamageComponent = _get_active_mech_part_damage()
+	if pdc == null:
+		return true
+	return not pdc.has_any_damage()
 
 
 func _update_roller_audio(suppress_audio: bool) -> void:

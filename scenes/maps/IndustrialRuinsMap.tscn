@@ -8,6 +8,7 @@
 [ext_resource type="Shader" path="res://assets/shaders/battlefield_concrete.gdshader" id="6_concrete_shader"]
 [ext_resource type="PackedScene" path="res://scenes/battlefield/DefenseTurret.tscn" id="7_defense_turret"]
 [ext_resource type="Script" path="res://scripts/battlefield/DestructibleBarricade.gd" id="8_barricade_script"]
+[ext_resource type="PackedScene" path="res://scenes/battlefield/PlantSupplyStation.tscn" id="9_plant_supply_station"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_overcast"]
 sky_top_color = Color(0.24, 0.28, 0.32, 1)
@@ -438,6 +439,38 @@ plant_id = "B"
 [node name="RelayPlantC" parent="RelayPlants" instance=ExtResource("3_relay_plant")]
 transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -19.670247, 0, -73.410363)
 plant_id = "C"
+
+[node name="PlantSupplyStations" type="Node3D" parent="."]
+
+[node name="PlantA_AmmoStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -6.17267, 0, 71.333009)
+station_type = "ammo_loadout"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantA")
+
+[node name="PlantA_RepairStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -9.019679, 0, 81.958193)
+station_type = "repair"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantA")
+
+[node name="PlantB_AmmoStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.2, 0, 0)
+station_type = "ammo_loadout"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantB")
+
+[node name="PlantB_RepairStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.8, 0, 0)
+station_type = "repair"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantB")
+
+[node name="PlantC_AmmoStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -6.17267, 0, -71.333009)
+station_type = "ammo_loadout"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantC")
+
+[node name="PlantC_RepairStation" parent="PlantSupplyStations" instance=ExtResource("9_plant_supply_station")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -9.019679, 0, -81.958193)
+station_type = "repair"
+linked_plant_path = NodePath("../../RelayPlants/RelayPlantC")
 
 [node name="BaseCores" type="Node3D" parent="."]
 

@@ -21,12 +21,14 @@ const STATE_RECOVERING: String = "recovering"
 
 const SHATTER_VFX_SCRIPT_PATH: String = "res://scripts/vfx/PileBunkerExplosionVFX.gd"
 const IMPACT_VFX_SCENE_PATH: String = "res://scenes/vfx/ImpactVFX.tscn"
+const INTEGRITY_EPSILON: float = 0.00001
 
 @export var dash_duration: float = 0.35
 @export var dash_speed: float = 24.0
 @export var miss_recovery_duration: float = 0.25
-@export var miss_cooldown: float = 1.8
-@export var hit_cooldown: float = 2.5
+@export var miss_cooldown: float = 4.0
+@export var hit_cooldown: float = 6.0
+@export var min_part_integrity_ratio: float = 0.30
 @export var grab_duration: float = 0.40
 @export var charge_duration: float = 0.45
 @export var strike_duration: float = 0.25
@@ -93,7 +95,34 @@ func is_ready() -> bool:
 		return false
 	if _is_owner_destroyed() or _is_owner_grabbed():
 		return false
+	if is_integrity_locked():
+		return false
 	return true
+
+
+func get_lowest_part_integrity_ratio() -> float:
+	var pdc: Node = _get_owner_part_damage_component()
+	if pdc == null or not is_instance_valid(pdc):
+		return 1.0
+	var lowest: float = 1.0
+	for part_name: String in ["torso", "legs", "arms"]:
+		var ratio: float = 1.0
+		if pdc.has_method("get_part_hp") and pdc.has_method("get_part_max_hp"):
+			var max_hp: float = float(pdc.call("get_part_max_hp", part_name))
+			var cur_hp: float = float(pdc.call("get_part_hp", part_name))
+			ratio = clampf(cur_hp / max_hp, 0.0, 1.0) if max_hp > 0.0 else 0.0
+		elif pdc.has_method("get_part_hp_ratio"):
+			ratio = clampf(float(pdc.call("get_part_hp_ratio", part_name)), 0.0, 1.0)
+		lowest = minf(lowest, ratio)
+	return lowest
+
+
+func is_integrity_locked() -> bool:
+	if min_part_integrity_ratio <= 0.0:
+		return false
+	if _owner_mech == null or not is_instance_valid(_owner_mech):
+		return false
+	return get_lowest_part_integrity_ratio() + INTEGRITY_EPSILON < min_part_integrity_ratio
 
 
 func get_cooldown_remaining() -> float:
@@ -123,6 +152,9 @@ func get_status() -> Dictionary:
 		"state": _state,
 		"is_busy": is_busy(),
 		"is_ready": is_ready(),
+		"is_integrity_locked": is_integrity_locked(),
+		"lowest_part_integrity_ratio": get_lowest_part_integrity_ratio(),
+		"min_part_integrity_ratio": min_part_integrity_ratio,
 		"cooldown_remaining": _cooldown_remaining,
 		"cooldown_max": _cooldown_max,
 		"effective_dash_speed": get_effective_dash_speed(),
@@ -131,6 +163,8 @@ func get_status() -> Dictionary:
 
 
 func try_trigger(aim_yaw: float = 0.0, use_aim_yaw: bool = false) -> bool:
+	if is_integrity_locked():
+		return false
 	if not is_ready():
 		return false
 
@@ -179,6 +213,11 @@ func step(delta: float) -> void:
 	if _is_owner_grabbed():
 		if _state != STATE_IDLE:
 			abort_sequence("attacker_grabbed")
+		return
+
+	if is_integrity_locked() and _is_interruptible_by_integrity_loss():
+		abort_sequence("low_part_integrity")
+		_enter_cooldown(miss_cooldown)
 		return
 
 	if _state == STATE_IDLE:
@@ -803,6 +842,24 @@ func _is_owner_grabbed() -> bool:
 	if _owner_mech.has_method("is_grabbed_by_pile_bunker"):
 		return bool(_owner_mech.call("is_grabbed_by_pile_bunker"))
 	return false
+
+
+func _is_interruptible_by_integrity_loss() -> bool:
+	return (
+		_state == STATE_DASHING
+		or _state == STATE_GRABBING
+		or _state == STATE_CHARGING
+		or _state == STATE_STRIKING
+		or _state == STATE_RECOVERING
+	)
+
+
+func _get_owner_part_damage_component() -> Node:
+	if _owner_mech == null or not is_instance_valid(_owner_mech):
+		return null
+	if _owner_mech.has_method("get_part_damage_component"):
+		return _owner_mech.call("get_part_damage_component") as Node
+	return _owner_mech.get_node_or_null("PartDamageComponent")
 
 
 func _get_owner_team_id() -> int:

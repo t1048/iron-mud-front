@@ -3,7 +3,7 @@ extends Area3D
 
 signal capture_changed(plant_id: String, owner_team: int, progress: float, contested: bool)
 signal plant_captured(plant_id: String, new_owner_team: int)
-signal mech_resupplied(mech: Node, ratio: float)
+signal owner_changed(plant_id: String, new_owner_team: int)
 
 const COLOR_NEUTRAL := Color(0.55, 0.58, 0.60, 1.0)
 const COLOR_FRIENDLY := Color(0.24, 0.68, 0.88, 1.0)
@@ -13,8 +13,6 @@ const COLOR_CONTESTED := Color(0.95, 0.72, 0.15, 1.0)
 @export var plant_id: String = "A"
 @export var owner_team: int = -1
 @export var capture_time: float = 8.0
-@export var ammo_refill_interval: float = 2.0
-@export var ammo_refill_ratio: float = 0.25
 @export var zone_radius: float = 9.0
 
 var capture_progress: float = 0.0
@@ -22,7 +20,6 @@ var is_contested: bool = false
 
 var _initial_owner_team: int = -1
 var _mechs_in_zone: Array[Node] = []
-var _ammo_accum: float = 0.0
 var _ring_material: StandardMaterial3D = null
 var _beacon_material: StandardMaterial3D = null
 
@@ -52,14 +49,16 @@ func _physics_process(delta: float) -> void:
 
 
 func reset_plant(new_owner_team: int = -99) -> void:
+	var prev_owner: int = owner_team
 	if new_owner_team != -99:
 		owner_team = new_owner_team
 	else:
 		owner_team = _initial_owner_team
 	_sync_progress_from_owner()
 	is_contested = false
-	_ammo_accum = 0.0
 	_update_visuals()
+	if prev_owner != owner_team:
+		owner_changed.emit(plant_id, owner_team)
 	capture_changed.emit(plant_id, owner_team, capture_progress, is_contested)
 
 
@@ -91,7 +90,6 @@ func step_plant(delta: float) -> void:
 
 	var friendly_count: int = 0
 	var enemy_count: int = 0
-	var owner_mechs: Array[Node] = []
 
 	for mech in _mechs_in_zone:
 		if not _is_mech_alive(mech):
@@ -101,8 +99,6 @@ func step_plant(delta: float) -> void:
 			friendly_count += 1
 		elif t_id == 1:
 			enemy_count += 1
-		if owner_team >= 0 and t_id == owner_team:
-			owner_mechs.append(mech)
 
 	var prev_progress: float = capture_progress
 	var prev_owner: int = owner_team
@@ -127,6 +123,9 @@ func step_plant(delta: float) -> void:
 				owner_team = 1
 				plant_captured.emit(plant_id, 1)
 
+	if prev_owner != owner_team:
+		owner_changed.emit(plant_id, owner_team)
+
 	var state_changed: bool = (
 		not is_equal_approx(prev_progress, capture_progress)
 		or prev_owner != owner_team
@@ -135,18 +134,6 @@ func step_plant(delta: float) -> void:
 	if state_changed:
 		_update_visuals()
 		capture_changed.emit(plant_id, owner_team, capture_progress, is_contested)
-
-	# Owner-team ammo resupply (ammo only, no hull/part repair)
-	if owner_team >= 0 and not owner_mechs.is_empty():
-		if ammo_refill_interval > 0.0:
-			_ammo_accum += dt
-			if _ammo_accum >= ammo_refill_interval:
-				_ammo_accum -= ammo_refill_interval
-				_resupply_owner_mechs(owner_mechs)
-		else:
-			_resupply_owner_mechs(owner_mechs)
-	else:
-		_ammo_accum = 0.0
 
 
 func get_spawn_transform() -> Transform3D:
@@ -173,61 +160,6 @@ func _on_body_entered(body: Node3D) -> void:
 
 func _on_body_exited(body: Node3D) -> void:
 	unregister_mech(body)
-
-
-func _resupply_owner_mechs(mechs: Array[Node]) -> void:
-	if ammo_refill_ratio <= 0.0:
-		return
-	for mech in mechs:
-		if mech == null or not is_instance_valid(mech):
-			continue
-		if _apply_ammo_resupply(mech, ammo_refill_ratio):
-			mech_resupplied.emit(mech, ammo_refill_ratio)
-
-
-func _apply_ammo_resupply(mech: Node, ratio: float) -> bool:
-	if mech is MechBase:
-		return (mech as MechBase).resupply_ammo(ratio, false)
-	if mech.has_method("resupply_ammo"):
-		var raw: Variant = mech.call("resupply_ammo", ratio, false) if _method_accepts_arg_count(mech, "resupply_ammo", 2) else mech.call("resupply_ammo", ratio)
-		if raw is bool:
-			return raw
-		if raw is int or raw is float:
-			return float(raw) > 0.0
-		return true
-
-	var wc: Object = _find_weapon_controller(mech)
-	if wc != null:
-		if wc.has_method("resupply_ammo"):
-			var raw_wc: Variant = wc.call("resupply_ammo", ratio)
-			if raw_wc is bool:
-				return raw_wc
-			return true
-		if wc.has_method("resupply"):
-			var raw_wc2: Variant = wc.call("resupply", ratio)
-			if raw_wc2 is bool:
-				return raw_wc2
-			return true
-	return false
-
-
-func _method_accepts_arg_count(obj: Object, method_name: String, arg_count: int) -> bool:
-	for m in obj.get_method_list():
-		if str(m.get("name", "")) == method_name:
-			var args: Array = m.get("args", []) as Array
-			return args.size() >= arg_count
-	return false
-
-
-func _find_weapon_controller(mech: Node) -> Object:
-	if "weapon_controller" in mech:
-		var prop_wc: Variant = mech.get("weapon_controller")
-		if is_instance_valid(prop_wc) and prop_wc is Object:
-			return prop_wc as Object
-	var child_wc: Node = mech.get_node_or_null("WeaponController")
-	if child_wc != null:
-		return child_wc
-	return null
 
 
 func _is_mech_node(node: Node) -> bool:

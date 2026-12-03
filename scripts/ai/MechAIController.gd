@@ -24,6 +24,8 @@ const RECON_ENGAGE_ENEMY_RANGE: float = 38.0
 @export var engage_range: float = 55.0
 @export var decision_interval: float = 0.25
 @export var retreat_hp_ratio: float = 0.25
+@export var resupply_ammo_ratio: float = 0.20
+@export var resupply_full_ratio: float = 0.85
 
 @export_group("Role Tuning")
 @export var heavy_preferred_min_range: float = 35.0
@@ -349,13 +351,24 @@ func _evaluate_tactical_decision(bb: AIBlackboard) -> void:
 		_evaluate_radio_order(active_order, bb)
 		return
 
-	# Survival check: retreat to friendly supply/repair zone when torso HP is critical.
+	# Survival check: retreat to nearest available repair station or base supply zone
+	# when torso HP is critical or equipped Pile Bunker is integrity-locked (<30% part HP).
 	var hp_ratio: float = _get_torso_hp_ratio(_mech)
-	if hp_ratio <= retreat_hp_ratio:
-		var supply_pos: Vector3 = _resolve_supply_position(bb)
-		if supply_pos.is_finite():
+	var pb_locked: bool = _is_pile_bunker_integrity_locked()
+	if hp_ratio <= retreat_hp_ratio or pb_locked:
+		var repair_pos: Vector3 = _resolve_repair_position(bb)
+		if repair_pos.is_finite():
 			_current_goal = "RETREAT_REPAIR"
-			_set_move_target(supply_pos, bb)
+			_set_move_target(repair_pos, bb)
+			_combat_target = null if pb_locked else _find_best_combat_target(bb, engage_range, false)
+			return
+
+	# Ammo resupply check: visit nearest available friendly ammo_loadout station (or base) when low on ammo.
+	if _should_retreat_for_ammo(bb):
+		var ammo_pos: Vector3 = _resolve_ammo_resupply_position(bb)
+		if ammo_pos.is_finite():
+			_current_goal = "RETREAT_RESUPPLY"
+			_set_move_target(ammo_pos, bb)
 			_combat_target = _find_best_combat_target(bb, engage_range, false)
 			return
 
@@ -478,7 +491,7 @@ func _evaluate_radio_order(order: Dictionary, bb: AIBlackboard) -> void:
 func _evaluate_assault_role(bb: AIBlackboard) -> void:
 	_combat_target = _find_best_combat_target(bb, engage_range, false)
 
-	if _has_pile_bunker() and _combat_target != null:
+	if _has_pile_bunker() and not _is_pile_bunker_integrity_locked() and _combat_target != null:
 		var dist_to_enemy: float = _get_node_pos(_mech).distance_to(_get_node_pos(_combat_target))
 		if dist_to_enemy <= pile_bunker_chase_range:
 			_current_goal = "ENGAGE_ENEMY"
@@ -639,7 +652,7 @@ func _build_input_state(dt: float, bb: AIBlackboard, input_state: MechInputState
 	var desired_world_move: Vector3 = Vector3.ZERO
 	var should_anchor: bool = false
 
-	if using_pile_bunker and valid_combat_target != null and not actively_repairing:
+	if using_pile_bunker and not _is_pile_bunker_integrity_locked() and _current_goal != "RETREAT_REPAIR" and valid_combat_target != null and not actively_repairing:
 		var pb_target_pos: Vector3 = _get_node_pos(valid_combat_target)
 		var pb_to_target: Vector3 = pb_target_pos - my_pos
 		pb_to_target.y = 0.0
@@ -1248,6 +1261,87 @@ func _resolve_supply_position(bb: AIBlackboard) -> Vector3:
 	return Vector3.INF
 
 
+func _find_nearest_available_station(station_type: String) -> Node3D:
+	if _mech == null or not is_instance_valid(_mech) or not _mech.is_inside_tree():
+		return null
+	var tree: SceneTree = _mech.get_tree()
+	if tree == null:
+		return null
+	var my_pos: Vector3 = _get_node_pos(_mech)
+	var best_station: Node3D = null
+	var best_dist_sq: float = INF
+	for node in tree.get_nodes_in_group("plant_supply_stations"):
+		if node == null or not is_instance_valid(node) or not (node is Node3D):
+			continue
+		var stype: String = str(node.call("get_station_type")) if node.has_method("get_station_type") else str(node.get("station_type"))
+		if stype != station_type:
+			continue
+		if node.has_method("is_available_for"):
+			if not bool(node.call("is_available_for", _mech)):
+				continue
+		else:
+			continue
+		var s_pos: Vector3 = node.call("get_station_world_position") as Vector3 if node.has_method("get_station_world_position") else _get_node_pos(node as Node3D)
+		var d_sq: float = my_pos.distance_squared_to(s_pos)
+		if d_sq < best_dist_sq:
+			best_dist_sq = d_sq
+			best_station = node as Node3D
+	return best_station
+
+
+func _resolve_repair_position(bb: AIBlackboard) -> Vector3:
+	var base_pos: Vector3 = _resolve_supply_position(bb)
+	var station: Node3D = _find_nearest_available_station("repair")
+	if station == null:
+		return base_pos
+	var station_pos: Vector3 = station.call("get_station_world_position") as Vector3 if station.has_method("get_station_world_position") else _get_node_pos(station)
+	if not base_pos.is_finite():
+		return station_pos
+	var my_pos: Vector3 = _get_node_pos(_mech)
+	if my_pos.distance_squared_to(station_pos) <= my_pos.distance_squared_to(base_pos):
+		return station_pos
+	return base_pos
+
+
+func _resolve_ammo_resupply_position(bb: AIBlackboard) -> Vector3:
+	var base_pos: Vector3 = _resolve_supply_position(bb)
+	var station: Node3D = _find_nearest_available_station("ammo_loadout")
+	if station == null:
+		return base_pos
+	var station_pos: Vector3 = station.call("get_station_world_position") as Vector3 if station.has_method("get_station_world_position") else _get_node_pos(station)
+	if not base_pos.is_finite():
+		return station_pos
+	var my_pos: Vector3 = _get_node_pos(_mech)
+	if my_pos.distance_squared_to(station_pos) <= my_pos.distance_squared_to(base_pos):
+		return station_pos
+	return base_pos
+
+
+func _should_retreat_for_ammo(bb: AIBlackboard) -> bool:
+	if _mech == null or not is_instance_valid(_mech) or not _mech.has_method("get_weapon_status"):
+		return false
+	var status: Dictionary = _mech.call("get_weapon_status")
+	if bool(status.get("is_melee", false)) or str(status.get("weapon_id", "")) == "pile_bunker":
+		return false
+	var is_out: bool = bool(status.get("out_of_ammo", false))
+	if is_out:
+		return true
+	var mag_size: int = int(status.get("mag_size", 0))
+	var max_reserve: int = int(status.get("max_reserve_ammo", 0))
+	var total_cap: int = mag_size + max_reserve
+	if total_cap <= 0:
+		return false
+	var current_total: int = int(status.get("ammo_in_mag", 0)) + int(status.get("reserve_ammo", 0))
+	var ratio: float = float(current_total) / float(total_cap)
+	var threshold: float = resupply_full_ratio if _current_goal == "RETREAT_RESUPPLY" else resupply_ammo_ratio
+	if ratio > threshold:
+		return false
+	# When still holding some rounds and an enemy is right in close-quarters combat, keep fighting.
+	if _current_goal != "RETREAT_RESUPPLY" and _has_nearby_enemy(bb, _get_node_pos(_mech), 14.0):
+		return false
+	return true
+
+
 func _set_move_target(destination: Vector3, bb: AIBlackboard) -> void:
 	_target_position = destination
 	_has_target_position = true
@@ -1459,8 +1553,8 @@ func _get_goal_stop_distance(has_core_los: bool = false) -> float:
 			return 3.5
 		"SCRAMBLE_DEFENSE":
 			return 6.0
-		"RETREAT_REPAIR":
-			return 3.0
+		"RETREAT_REPAIR", "RETREAT_RESUPPLY":
+			return 2.0
 		"PUSH_CORE", "SIEGE_CORE":
 			return 7.0 if has_core_los else 3.5
 		_:
@@ -1729,10 +1823,24 @@ func _is_grabbed_by_pile_bunker() -> bool:
 	return false
 
 
+func _is_pile_bunker_integrity_locked() -> bool:
+	if not _has_pile_bunker():
+		return false
+	if _mech.has_method("get_pile_bunker_component"):
+		var pb: Variant = _mech.call("get_pile_bunker_component")
+		if pb != null and is_instance_valid(pb) and pb.has_method("is_integrity_locked"):
+			return bool(pb.call("is_integrity_locked"))
+	if _mech.has_method("get_weapon_status"):
+		var status: Dictionary = _mech.call("get_weapon_status")
+		if bool(status.get("is_integrity_locked", false)):
+			return true
+	return false
+
+
 func _is_pile_bunker_ready() -> bool:
 	if _mech == null or not is_instance_valid(_mech):
 		return false
-	if _is_pile_bunker_busy() or _is_grabbed_by_pile_bunker():
+	if _is_pile_bunker_busy() or _is_grabbed_by_pile_bunker() or _is_pile_bunker_integrity_locked():
 		return false
 	if _mech.has_method("get_weapon_status"):
 		var status: Dictionary = _mech.call("get_weapon_status")

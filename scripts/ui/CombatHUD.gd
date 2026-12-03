@@ -72,6 +72,11 @@ var _muzzle_reticle_soft_assisted: bool = false
 var _muzzle_reticle_visible: bool = false
 var _muzzle_reticle_screen_pos: Vector2 = Vector2.ZERO
 
+var _station_prompt_panel: Panel = null
+var _station_prompt_label: Label = null
+var _station_prompt_style: StyleBoxFlat = null
+var _station_prompt_text: String = ""
+
 
 func _ready() -> void:
 	_ensure_nodes()
@@ -165,43 +170,59 @@ func update_hud(data: Dictionary) -> void:
 		_weapon_name_label.text = weapon_name
 
 	if is_melee:
+		var pile_integrity_locked: bool = bool(data.get("pile_integrity_locked", data.get("is_integrity_locked", false))) or _is_bound_pile_bunker_integrity_locked()
+		var has_ready_flag: bool = data.has("pile_ready") or data.has("is_ready")
+		var data_pile_ready: bool = bool(data.get("pile_ready", data.get("is_ready", true)))
+		var pile_unusable: bool = (has_ready_flag and not data_pile_ready) or _is_bound_pile_bunker_unusable()
 		var count_text: String = "READY"
 		var count_color: Color = COLOR_GREEN
 		var state_text: String = "PILE BUNKER: READY"
 		var state_color: Color = COLOR_GREEN
 
-		match pile_state:
-			"dashing":
-				count_text = "DASHING"
-				count_color = COLOR_AMBER
-				state_text = "PILE BUNKER: DASHING"
-				state_color = COLOR_AMBER
-			"grabbing":
-				count_text = "GRAB"
-				count_color = COLOR_RED
-				state_text = "PILE BUNKER: GRABBING"
-				state_color = COLOR_RED
-			"charging":
-				count_text = "CHARGING"
-				count_color = COLOR_AMBER
-				state_text = "PILE BUNKER: CHARGING"
-				state_color = COLOR_AMBER
-			"striking":
-				count_text = "IMPACT!"
-				count_color = COLOR_RED
-				state_text = "PILE BUNKER: IMPACT!"
-				state_color = COLOR_RED
-			"recovering", "miss_recovery":
-				count_text = "RECOVER"
-				count_color = COLOR_AMBER
-				state_text = "PILE BUNKER: RECOVERING"
-				state_color = COLOR_AMBER
-			_:
-				if cooldown_remaining > 0.05:
-					count_text = "CD %.1fs" % cooldown_remaining
+		if pile_integrity_locked:
+			count_text = "LOCKED (<30%)"
+			count_color = COLOR_RED
+			state_text = "PILE BUNKER: DISABLED (DMG <30%)"
+			state_color = COLOR_RED
+		else:
+			match pile_state:
+				"dashing":
+					count_text = "DASHING"
 					count_color = COLOR_AMBER
-					state_text = "PILE BUNKER: CD %.1fs" % cooldown_remaining
+					state_text = "PILE BUNKER: DASHING"
 					state_color = COLOR_AMBER
+				"grabbing":
+					count_text = "GRAB"
+					count_color = COLOR_RED
+					state_text = "PILE BUNKER: GRABBING"
+					state_color = COLOR_RED
+				"charging":
+					count_text = "CHARGING"
+					count_color = COLOR_AMBER
+					state_text = "PILE BUNKER: CHARGING"
+					state_color = COLOR_AMBER
+				"striking":
+					count_text = "IMPACT!"
+					count_color = COLOR_RED
+					state_text = "PILE BUNKER: IMPACT!"
+					state_color = COLOR_RED
+				"recovering", "miss_recovery":
+					count_text = "RECOVER"
+					count_color = COLOR_AMBER
+					state_text = "PILE BUNKER: RECOVERING"
+					state_color = COLOR_AMBER
+				_:
+					if cooldown_remaining > 0.0:
+						var cd_display: float = maxf(cooldown_remaining, 0.1)
+						count_text = "CD %.1fs" % cd_display
+						count_color = COLOR_AMBER
+						state_text = "PILE BUNKER: CD %.1fs" % cd_display
+						state_color = COLOR_AMBER
+					elif pile_unusable:
+						count_text = "DISABLED"
+						count_color = COLOR_RED
+						state_text = "PILE BUNKER: DISABLED"
+						state_color = COLOR_RED
 
 		if _ammo_count_label != null:
 			_ammo_count_label.text = count_text
@@ -210,17 +231,17 @@ func update_hud(data: Dictionary) -> void:
 			_ammo_state_label.text = state_text
 			_ammo_state_label.add_theme_color_override("font_color", state_color)
 
-		var show_cd_bar: bool = cooldown_remaining > 0.05 and cooldown_max > 0.0
+		var show_cd_bar: bool = (not pile_integrity_locked) and cooldown_remaining > 0.0 and cooldown_max > 0.0
 		if _reload_container != null:
 			_reload_container.visible = show_cd_bar
 		if _reload_bar != null:
 			_reload_bar.value = clampf(1.0 - (cooldown_remaining / cooldown_max), 0.0, 1.0) if show_cd_bar else 1.0
 		if _reload_label != null and show_cd_bar:
-			_reload_label.text = "RECHARGING... %.1fs" % cooldown_remaining
+			_reload_label.text = "RECHARGING... %.1fs" % maxf(cooldown_remaining, 0.1)
 		if _out_of_ammo_label != null:
 			_out_of_ammo_label.visible = false
 
-		_update_crosshair(spread_deg, show_cd_bar, false)
+		_update_crosshair(spread_deg, show_cd_bar, pile_integrity_locked or pile_unusable)
 	else:
 		if _ammo_count_label != null:
 			_ammo_count_label.text = "%d / %d" % [ammo_in_mag, reserve_ammo]
@@ -847,6 +868,140 @@ func set_supply_status(text: String, active: bool) -> void:
 		_part_status_widget.set_supply_status(text, active)
 
 
+func set_station_prompt(text: String, accent_color: Color = Color(0.55, 0.9, 1.0)) -> void:
+	_ensure_nodes()
+	_ensure_station_prompt_nodes()
+	var trimmed: String = text.strip_edges()
+	if trimmed.is_empty():
+		clear_station_prompt()
+		return
+	_station_prompt_text = trimmed
+	if _station_prompt_label != null:
+		_station_prompt_label.text = trimmed
+		_station_prompt_label.add_theme_color_override("font_color", accent_color)
+	if _station_prompt_style != null:
+		_station_prompt_style.border_color = accent_color
+	if _station_prompt_panel != null:
+		_station_prompt_panel.visible = true
+
+
+func clear_station_prompt() -> void:
+	_ensure_nodes()
+	_station_prompt_text = ""
+	if _station_prompt_label != null:
+		_station_prompt_label.text = ""
+	if _station_prompt_panel != null:
+		_station_prompt_panel.visible = false
+
+
+func get_station_prompt_text() -> String:
+	return _station_prompt_text
+
+
+func is_station_prompt_visible() -> bool:
+	_ensure_nodes()
+	return _station_prompt_panel != null and _station_prompt_panel.visible
+
+
+func _is_bound_pile_bunker_integrity_locked() -> bool:
+	if _bound_part_component == null or not is_instance_valid(_bound_part_component):
+		return false
+	var owner_mech: Node = _bound_part_component.get_parent()
+	if owner_mech != null and is_instance_valid(owner_mech):
+		var pb: Node = null
+		if owner_mech.has_method("get_pile_bunker_component"):
+			pb = owner_mech.call("get_pile_bunker_component") as Node
+		else:
+			pb = owner_mech.get_node_or_null("PileBunkerComponent")
+		if pb != null and is_instance_valid(pb) and pb.has_method("is_integrity_locked"):
+			return bool(pb.call("is_integrity_locked"))
+	for part_name: String in ["torso", "legs", "arms"]:
+		var ratio: float = 1.0
+		if _bound_part_component.has_method("get_part_hp_ratio"):
+			ratio = float(_bound_part_component.call("get_part_hp_ratio", part_name))
+		elif _bound_part_component.has_method("get_part_hp") and _bound_part_component.has_method("get_part_max_hp"):
+			var max_hp: float = float(_bound_part_component.call("get_part_max_hp", part_name))
+			ratio = (float(_bound_part_component.call("get_part_hp", part_name)) / max_hp) if max_hp > 0.0 else 0.0
+		if ratio + 0.00001 < 0.30:
+			return true
+	return false
+
+
+func _is_bound_pile_bunker_unusable() -> bool:
+	if _bound_part_component == null or not is_instance_valid(_bound_part_component):
+		return false
+	if _bound_part_component.has_method("is_destroyed") and bool(_bound_part_component.call("is_destroyed")):
+		return true
+	var owner_mech: Node = _bound_part_component.get_parent()
+	if owner_mech != null and is_instance_valid(owner_mech):
+		if owner_mech.has_method("is_destroyed") and bool(owner_mech.call("is_destroyed")):
+			return true
+		if owner_mech.has_method("is_grabbed_by_pile_bunker") and bool(owner_mech.call("is_grabbed_by_pile_bunker")):
+			return true
+	return false
+
+
+func _ensure_station_prompt_nodes() -> void:
+	if _station_prompt_panel != null and is_instance_valid(_station_prompt_panel):
+		return
+	var existing_panel: Panel = get_node_or_null("StationPromptPanel") as Panel
+	if existing_panel != null:
+		_station_prompt_panel = existing_panel
+		_station_prompt_label = existing_panel.get_node_or_null("StationPromptLabel") as Label
+		var existing_sb: StyleBox = existing_panel.get_theme_stylebox("panel")
+		if existing_sb is StyleBoxFlat:
+			_station_prompt_style = existing_sb as StyleBoxFlat
+		return
+
+	var panel := Panel.new()
+	panel.name = "StationPromptPanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = false
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -270.0
+	panel.offset_right = 270.0
+	panel.offset_top = -194.0
+	panel.offset_bottom = -156.0
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.09, 0.08, 0.86)
+	style.border_width_left = 2
+	style.border_width_top = 1
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.55, 0.9, 1.0, 0.95)
+	style.corner_radius_top_left = 3
+	style.corner_radius_top_right = 3
+	style.corner_radius_bottom_right = 3
+	style.corner_radius_bottom_left = 3
+	panel.add_theme_stylebox_override("panel", style)
+
+	var label := Label.new()
+	label.name = "StationPromptLabel"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.offset_left = 10.0
+	label.offset_top = 4.0
+	label.offset_right = -10.0
+	label.offset_bottom = -4.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(0.55, 0.9, 1.0, 1.0))
+	panel.add_child(label)
+
+	add_child(panel)
+	_station_prompt_panel = panel
+	_station_prompt_label = label
+	_station_prompt_style = style
+
+
 func _unbind_part_damage_component() -> void:
 	if _bound_part_component == null or not is_instance_valid(_bound_part_component):
 		_bound_part_component = null
@@ -965,3 +1120,4 @@ func _ensure_nodes() -> void:
 		_missile_warning_panel = get_node_or_null("MissileWarningPanel") as Panel
 	if _missile_warning_label == null:
 		_missile_warning_label = get_node_or_null("MissileWarningPanel/MissileWarningLabel") as Label
+	_ensure_station_prompt_nodes()

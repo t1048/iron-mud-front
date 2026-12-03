@@ -171,19 +171,33 @@ func test_resupply_rules_relay_plant_vs_supply_zone_and_ammo_pack(check: Callabl
 	mech.gadget_loadout.javelin_launcher.current_ammo = 0
 	mech.gadget_loadout.smoke_dispenser.current_charges = 0
 
-	# 1. RelayPlant resupplies primary ammo ONLY (no Q or X gadgets)
+	# 1. RelayPlant itself does NOT auto-resupply; linked PlantSupplyStation (ammo_loadout) resupplies primary + Q/X gadgets
 	var plant_scene := ResourceLoader.load(PLANT_SCENE_PATH) as PackedScene
 	var plant := plant_scene.instantiate() as RelayPlant
 	plant.owner_team = 0
-	plant.ammo_refill_interval = 0.5
-	plant.ammo_refill_ratio = 0.5
 	container.add_child(plant)
 	plant.register_mech(mech)
-	plant.step_plant(0.6)
+	plant.step_plant(2.0)
 
-	check.call(mech.weapon_controller.reserve_ammo > 0, "RelayPlant resupplies primary weapon reserve_ammo")
+	check.call(mech.weapon_controller.reserve_ammo == 0, "RelayPlant does NOT auto-resupply primary weapon reserve_ammo")
 	check.call(mech.gadget_loadout.javelin_launcher.current_ammo == 0, "RelayPlant does NOT resupply Q-slot gadget (javelin stays 0)")
 	check.call(mech.gadget_loadout.smoke_dispenser.current_charges == 0, "RelayPlant does NOT resupply X-slot gadget (smoke stays 0)")
+	plant.unregister_mech(mech)
+
+	var station := PlantSupplyStation.new()
+	station.station_type = PlantSupplyStation.TYPE_AMMO_LOADOUT
+	station.supply_rate_per_sec = 0.5
+	container.add_child(station)
+	station.set_linked_plant(plant)
+	station.register_mech(mech)
+	for _step_i in range(6):
+		station.step_station(0.25)
+	check.call(mech.weapon_controller.reserve_ammo > 0, "PlantSupplyStation (ammo_loadout) resupplies primary weapon reserve_ammo")
+	check.call(mech.gadget_loadout.javelin_launcher.current_ammo > 0, "PlantSupplyStation (ammo_loadout) resupplies Q-slot javelin ammo")
+	check.call(mech.gadget_loadout.smoke_dispenser.current_charges > 0, "PlantSupplyStation (ammo_loadout) resupplies X-slot smoke charges")
+	station.unregister_mech(mech)
+	mech.gadget_loadout.javelin_launcher.current_ammo = 0
+	mech.gadget_loadout.smoke_dispenser.current_charges = 0
 
 	# 2. Base SupplyRepairZone resupplies primary ammo AND Q/X gadgets
 	mech.weapon_controller.reserve_ammo = 0

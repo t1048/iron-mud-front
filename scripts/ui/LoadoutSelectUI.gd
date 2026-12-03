@@ -30,7 +30,9 @@ var _explicit_x_gadget: bool = false
 var _spawn_points: Array[Dictionary] = []
 var _selected_spawn_id: String = "BASE"
 var _respawn_countdown: float = 0.0
+var _in_place_mode: bool = false
 var _deploy_button_default_text: String = "AT出撃 // DEPLOY AT [ENTER]"
+var _in_place_button_text: String = "その場換装 // APPLY LOADOUT [ENTER]"
 
 var _role_buttons_container: HBoxContainer = null
 var _weapon_buttons_container: VBoxContainer = null
@@ -124,19 +126,38 @@ func handle_hotkey(keycode: Key) -> bool:
 			return false
 
 
-func open_menu(current_role: String = "assault") -> void:
+func open_menu(current_role: String = "assault", in_place_mode: bool = false) -> void:
 	_ensure_styles()
 	_ensure_nodes()
 	if _presets.is_empty():
 		_presets = _build_default_presets()
 		_rebuild_role_buttons()
+	_in_place_mode = in_place_mode
 	visible = true
 	_explicit_x_gadget = false
 	var target_role: String = current_role.to_lower().strip_edges()
 	if _find_preset(target_role).is_empty() and not _presets.is_empty():
 		target_role = str(_presets[0].get("role_id", "assault"))
+	if _spawn_row != null:
+		_spawn_row.visible = (not _in_place_mode) and (not _spawn_points.is_empty())
 	select_role(target_role)
 	_update_deploy_button_state()
+
+
+func set_in_place_mode(enabled: bool) -> void:
+	_ensure_styles()
+	_ensure_nodes()
+	_in_place_mode = enabled
+	if _spawn_row != null:
+		_spawn_row.visible = (not _in_place_mode) and (not _spawn_points.is_empty())
+	_update_deploy_button_state()
+	var preset: Dictionary = _find_preset(_selected_role_id)
+	var chosen_weapon: Dictionary = _find_weapon_entry_for_summary(preset, _selected_weapon_id, get_selected_part_data("weapon"))
+	_update_selection_summary(preset, chosen_weapon)
+
+
+func is_in_place_mode() -> bool:
+	return _in_place_mode
 
 
 func set_respawn_countdown(remaining_sec: float) -> void:
@@ -149,7 +170,7 @@ func get_respawn_countdown() -> float:
 
 
 func is_deploy_blocked_by_countdown() -> bool:
-	return _respawn_countdown > 0.0
+	return (not _in_place_mode) and _respawn_countdown > 0.0
 
 
 func close_menu() -> void:
@@ -246,7 +267,7 @@ func select_weapon(weapon_id: String) -> void:
 
 
 func request_deploy() -> void:
-	if _respawn_countdown > 0.0:
+	if not _in_place_mode and _respawn_countdown > 0.0:
 		return
 	if _selected_role_id.is_empty() and not _presets.is_empty():
 		_selected_role_id = str(_presets[0].get("role_id", "assault"))
@@ -475,7 +496,7 @@ func set_spawn_points(points: Array) -> void:
 		_selected_spawn_id = str(_spawn_points[0].get("id", "BASE"))
 
 	if _spawn_row != null:
-		_spawn_row.visible = true
+		_spawn_row.visible = not _in_place_mode
 	_rebuild_spawn_buttons()
 	_update_spawn_button_visuals()
 
@@ -751,7 +772,8 @@ func _update_selection_summary(preset: Dictionary, weapon: Dictionary) -> void:
 		if str(entry.get("id", "")) == _selected_x_gadget_id:
 			x_gadget_name = str(entry.get("name", _selected_x_gadget_id))
 			break
-	_selection_summary_label.text = "AT出撃構成: %s  //  %s  //  [Q] %s  //  [X] %s" % [role_name, weapon_name, gadget_name, x_gadget_name]
+	var prefix: String = "ATその場換装" if _in_place_mode else "AT出撃構成"
+	_selection_summary_label.text = "%s: %s  //  %s  //  [Q] %s  //  [X] %s" % [prefix, role_name, weapon_name, gadget_name, x_gadget_name]
 
 
 func _on_role_button_pressed(role_id: String) -> void:
@@ -1056,9 +1078,12 @@ func _update_deploy_button_state() -> void:
 	if _style_deploy_disabled != null:
 		_deploy_button.add_theme_stylebox_override("disabled", _style_deploy_disabled)
 	_deploy_button.add_theme_color_override("font_disabled_color", COLOR_MUTED)
-	if _respawn_countdown > 0.0:
+	if not _in_place_mode and _respawn_countdown > 0.0:
 		_deploy_button.disabled = true
 		_deploy_button.text = "出撃待機 // DEPLOY IN %.1fs" % _respawn_countdown
+	elif _in_place_mode:
+		_deploy_button.disabled = false
+		_deploy_button.text = _in_place_button_text
 	else:
 		_deploy_button.disabled = false
 		_deploy_button.text = _deploy_button_default_text

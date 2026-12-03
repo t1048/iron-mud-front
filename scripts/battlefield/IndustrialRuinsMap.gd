@@ -116,6 +116,12 @@ func get_relay_plants() -> Array[RelayPlant]:
 	return result
 
 
+func get_plant_supply_stations() -> Array[PlantSupplyStation]:
+	var result: Array[PlantSupplyStation] = []
+	_collect_plant_supply_stations(self, result)
+	return result
+
+
 func get_base_core(team_id: int) -> BaseCore:
 	var cores: Array[BaseCore] = []
 	_collect_base_cores(self, cores)
@@ -1092,6 +1098,14 @@ func _collect_relay_plants(root: Node, out_plants: Array[RelayPlant]) -> void:
 			out_plants.append(child as RelayPlant)
 		else:
 			_collect_relay_plants(child, out_plants)
+
+
+func _collect_plant_supply_stations(root: Node, out_stations: Array[PlantSupplyStation]) -> void:
+	for child in root.get_children():
+		if child is PlantSupplyStation:
+			out_stations.append(child as PlantSupplyStation)
+		else:
+			_collect_plant_supply_stations(child, out_stations)
 
 
 func _collect_base_cores(root: Node, out_cores: Array[BaseCore]) -> void:
