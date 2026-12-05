@@ -77,6 +77,9 @@ func test_unified_q_x_loadout_and_all_four_by_four_gadgets(check: Callable) -> v
 	var tree := _get_tree()
 	var root := Node3D.new()
 	tree.root.add_child(root)
+	var audio := AudioManager.new()
+	audio.add_to_group("audio_manager")
+	root.add_child(audio)
 
 	check.call(GadgetLoadoutComponent.ALL_Q_GADGETS.size() == 4, "ALL_Q_GADGETS has 4 items")
 	check.call(GadgetLoadoutComponent.Q_GADGET_CATALOG.size() == 4, "Q_GADGET_CATALOG has 4 items")
@@ -98,12 +101,15 @@ func test_unified_q_x_loadout_and_all_four_by_four_gadgets(check: Callable) -> v
 		for req_key in ["key", "name", "ammo", "max_ammo", "cooldown_ratio", "ready", "active", "status_text"]:
 			check.call(slot.has(req_key), "HUD slot has required key: " + req_key)
 
-	# Activate roller boost and verify speed multiplier
+	# Activate roller boost and verify speed multiplier and audio trigger
+	var plant_before: int = int(audio.get_play_counts().get("turnpick_plant", 0))
 	var inp := MechInputState.new()
 	inp.use_gadget_q = true
 	assault_gl.process_input(inp, 0.05)
 	check.call(assault_gl.is_roller_boost_active(), "Pressing Q activates roller_boost")
 	check.call(assault_gl.get_move_speed_multiplier() > 1.3, "Roller boost increases move speed multiplier")
+	var plant_after: int = int(audio.get_play_counts().get("turnpick_plant", 0))
+	check.call(plant_after == plant_before + 1, "Activating roller_boost increments AudioManager turnpick_plant count")
 
 	# 2. Heavy default: Q=self_repair, X=ammo_pack (always 2 slots)
 	var heavy := _make_test_mech("heavy", 0, Vector3(10.0, 0.0, 0.0))
@@ -144,6 +150,7 @@ func test_unified_q_x_loadout_and_all_four_by_four_gadgets(check: Callable) -> v
 	support_gl.process_input(s_inp, 0.05)
 	check.call(support.ammo_pack_charges == support.max_ammo_pack_charges - 1, "Pressing X deploys ammo pack when equipped")
 
+	audio.stop_all()
 	for n in tree.get_nodes_in_group("ammo_packs"):
 		if is_instance_valid(n):
 			n.queue_free()

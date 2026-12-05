@@ -740,7 +740,7 @@ func _try_use_roller_boost() -> void:
 	roller_boost_active_timer = ROLLER_BOOST_DURATION
 	roller_boost_cooldown = ROLLER_BOOST_COOLDOWN
 	_flash_timers["Q"] = ROLLER_BOOST_DURATION
-	_play_audio("play_turnpick_strike", mech.global_position if mech.is_inside_tree() else mech.position)
+	_play_audio("play_turnpick_plant", mech.global_position if mech.is_inside_tree() else mech.position)
 	_set_feedback("ROLLER OVERDRIVE ENGAGED!")
 	gadget_activated.emit("Q", GADGET_ROLLER_BOOST)
 
