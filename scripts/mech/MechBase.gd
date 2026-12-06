@@ -40,6 +40,7 @@ var _current_input: MechInputState = null
 var _gadget_ticked_this_frame: bool = false
 var _pile_bunker_stepped_this_frame: bool = false
 var _muzzle_flash_reveal_timer: float = 0.0
+var _spawn_protection_timer: float = 0.0
 var _grabbed_by: Node = null
 var _shattered: bool = false
 var _cached_collision_rids: Array[RID] = []
@@ -226,10 +227,27 @@ func get_x_gadget() -> String:
 
 func notify_weapon_fired(reveal_duration: float = 2.0) -> void:
 	_muzzle_flash_reveal_timer = maxf(_muzzle_flash_reveal_timer, maxf(0.0, reveal_duration))
+	clear_spawn_protection()
 
 
 func is_muzzle_flash_revealed() -> bool:
 	return _muzzle_flash_reveal_timer > 0.0
+
+
+func set_spawn_protection(duration: float) -> void:
+	_spawn_protection_timer = maxf(0.0, duration)
+
+
+func clear_spawn_protection() -> void:
+	_spawn_protection_timer = 0.0
+
+
+func is_spawn_protected() -> bool:
+	return _spawn_protection_timer > 0.0
+
+
+func get_spawn_protection_remaining() -> float:
+	return _spawn_protection_timer
 
 
 func get_at_assembler() -> ATAssembler:
@@ -300,6 +318,8 @@ func _clear_support_equipment() -> void:
 func _physics_process(delta: float) -> void:
 	if _muzzle_flash_reveal_timer > 0.0:
 		_muzzle_flash_reveal_timer = maxf(0.0, _muzzle_flash_reveal_timer - maxf(0.0, delta))
+	if _spawn_protection_timer > 0.0:
+		_spawn_protection_timer = maxf(0.0, _spawn_protection_timer - maxf(0.0, delta))
 	if weathering != null and is_instance_valid(weathering):
 		weathering.step_weathering(delta, get_speed_mps(), is_on_floor(), is_drifting())
 	if _pile_bunker_stepped_this_frame:
@@ -439,6 +459,7 @@ func _get_aim_speed_multiplier() -> float:
 
 
 func _on_weapon_fired(recoil_strength: float) -> void:
+	clear_spawn_protection()
 	weapon_fired.emit(recoil_strength)
 
 
@@ -468,6 +489,8 @@ func is_grabbed_by_pile_bunker() -> bool:
 
 
 func set_grabbed_by_pile_bunker(grabber: MechBase) -> void:
+	if is_spawn_protected():
+		return
 	_grabbed_by = grabber
 	velocity = Vector3.ZERO
 	if pile_bunker != null and is_instance_valid(pile_bunker) and pile_bunker.is_busy():
@@ -479,6 +502,8 @@ func release_from_pile_bunker() -> void:
 
 
 func shatter_destroy(_attacker: Node = null) -> void:
+	if is_spawn_protected():
+		return
 	_grabbed_by = null
 	_shattered = true
 	_set_mech_visuals_visible(false)
@@ -516,12 +541,16 @@ func get_weathering_component() -> MechWeatheringComponent:
 
 
 func record_combat_impact(part_name: String, damage: float, hit_world_pos: Vector3) -> void:
+	if is_spawn_protected():
+		return
 	var comp: MechWeatheringComponent = get_weathering_component()
 	if comp != null:
 		comp.record_impact_scorch(part_name, damage, hit_world_pos)
 
 
 func apply_part_damage(part_name: String, amount: float) -> float:
+	if is_spawn_protected():
+		return 0.0
 	var comp: PartDamageComponent = get_part_damage_component()
 	if comp == null:
 		return 0.0

@@ -30,6 +30,7 @@ var _explicit_x_gadget: bool = false
 var _spawn_points: Array[Dictionary] = []
 var _selected_spawn_id: String = "BASE"
 var _respawn_countdown: float = 0.0
+var _pre_match_countdown: float = 0.0
 var _in_place_mode: bool = false
 var _deploy_button_default_text: String = "AT出撃 // DEPLOY AT [ENTER]"
 var _in_place_button_text: String = "その場換装 // APPLY LOADOUT [ENTER]"
@@ -49,6 +50,7 @@ var _role_stats_label: Label = null
 var _role_equipment_label: Label = null
 var _weapon_stats_label: Label = null
 var _selection_summary_label: Label = null
+var _pre_match_label: Label = null
 var _deploy_button: Button = null
 var _cancel_button: Button = null
 
@@ -142,6 +144,7 @@ func open_menu(current_role: String = "assault", in_place_mode: bool = false) ->
 		_spawn_row.visible = (not _in_place_mode) and (not _spawn_points.is_empty())
 	select_role(target_role)
 	_update_deploy_button_state()
+	_update_pre_match_label()
 
 
 func set_in_place_mode(enabled: bool) -> void:
@@ -167,6 +170,15 @@ func set_respawn_countdown(remaining_sec: float) -> void:
 
 func get_respawn_countdown() -> float:
 	return _respawn_countdown
+
+
+func set_pre_match_countdown(remaining_sec: float) -> void:
+	_pre_match_countdown = maxf(0.0, remaining_sec)
+	_update_pre_match_label()
+
+
+func get_pre_match_countdown() -> float:
+	return _pre_match_countdown
 
 
 func is_deploy_blocked_by_countdown() -> bool:
@@ -476,6 +488,8 @@ func set_spawn_points(points: Array) -> void:
 				"id": sid,
 				"label": label_text if not label_text.is_empty() else sid,
 				"is_base": bool(d.get("is_base", sid == "BASE")),
+				"is_safe": bool(d.get("is_safe", true)),
+				"is_contested": bool(d.get("is_contested", false)),
 				"transform": d.get("transform", Transform3D.IDENTITY),
 				"position": d.get("position", Vector3.ZERO),
 			})
@@ -487,13 +501,25 @@ func set_spawn_points(points: Array) -> void:
 		_rebuild_spawn_buttons()
 		return
 
-	var found_selected: bool = false
+	var selected_valid_and_safe: bool = false
 	for sp in _spawn_points:
-		if str(sp.get("id", "")) == _selected_spawn_id:
-			found_selected = true
+		if str(sp.get("id", "")) == _selected_spawn_id and bool(sp.get("is_safe", true)):
+			selected_valid_and_safe = true
 			break
-	if not found_selected:
-		_selected_spawn_id = str(_spawn_points[0].get("id", "BASE"))
+	if not selected_valid_and_safe:
+		var fallback_id: String = ""
+		for sp in _spawn_points:
+			if not bool(sp.get("is_base", false)) and bool(sp.get("is_safe", true)):
+				fallback_id = str(sp.get("id", ""))
+				break
+		if fallback_id.is_empty():
+			for sp in _spawn_points:
+				if bool(sp.get("is_safe", true)):
+					fallback_id = str(sp.get("id", ""))
+					break
+		if fallback_id.is_empty():
+			fallback_id = str(_spawn_points[0].get("id", "BASE"))
+		_selected_spawn_id = fallback_id
 
 	if _spawn_row != null:
 		_spawn_row.visible = not _in_place_mode
@@ -510,6 +536,8 @@ func select_spawn_point(spawn_id: String) -> void:
 		return
 	for sp in _spawn_points:
 		if str(sp.get("id", "")) == target_id:
+			if not bool(sp.get("is_safe", true)):
+				return
 			_selected_spawn_id = target_id
 			_update_spawn_button_visuals()
 			return
@@ -798,6 +826,7 @@ func _rebuild_spawn_buttons() -> void:
 	for sp in _spawn_points:
 		var sid: String = str(sp.get("id", "BASE"))
 		var slabel: String = str(sp.get("label", sid))
+		var is_safe: bool = bool(sp.get("is_safe", true))
 		var btn := Button.new()
 		btn.name = "SpawnButton_%s" % sid
 		btn.toggle_mode = true
@@ -807,19 +836,28 @@ func _rebuild_spawn_buttons() -> void:
 		btn.add_theme_color_override("font_color", COLOR_NORMAL)
 		btn.add_theme_color_override("font_hover_color", COLOR_AMBER)
 		btn.add_theme_color_override("font_pressed_color", COLOR_AMBER)
-		btn.text = slabel
+		btn.add_theme_color_override("font_disabled_color", COLOR_MUTED)
+		if _style_deploy_disabled != null:
+			btn.add_theme_stylebox_override("disabled", _style_deploy_disabled)
+		btn.disabled = not is_safe
+		btn.text = slabel if is_safe else "%s [DANGER]" % slabel
 		btn.pressed.connect(_on_spawn_button_pressed.bind(sid))
 		_spawn_buttons_container.add_child(btn)
 		_spawn_buttons[sid] = btn
 
 
 func _update_spawn_button_visuals() -> void:
+	var safe_map: Dictionary = {}
+	for sp in _spawn_points:
+		safe_map[str(sp.get("id", ""))] = bool(sp.get("is_safe", true))
 	for sid_var in _spawn_buttons.keys():
 		var sid: String = str(sid_var)
 		var btn: Button = _spawn_buttons[sid] as Button
 		if btn == null or not is_instance_valid(btn):
 			continue
-		var selected: bool = (sid == _selected_spawn_id)
+		var is_safe: bool = bool(safe_map.get(sid, true))
+		var selected: bool = is_safe and (sid == _selected_spawn_id)
+		btn.disabled = not is_safe
 		btn.button_pressed = selected
 		btn.add_theme_stylebox_override("normal", _style_weapon_selected if selected else _style_weapon_normal)
 		btn.add_theme_stylebox_override("hover", _style_weapon_selected if selected else _style_weapon_hover)
@@ -873,6 +911,21 @@ func _ensure_nodes() -> void:
 		_x_gadget_stats_label = get_node_or_null("CenterPanel/Margin/MainVBox/ContentRow/GadgetPanel/GadgetMargin/GadgetVBox/XGadgetStatsLabel") as Label
 	if _selection_summary_label == null:
 		_selection_summary_label = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/SelectionSummaryLabel") as Label
+	if _pre_match_label == null:
+		_pre_match_label = get_node_or_null("CenterPanel/Margin/MainVBox/HeaderBar/PreMatchCountdownLabel") as Label
+		if _pre_match_label == null:
+			var header_bar: HBoxContainer = get_node_or_null("CenterPanel/Margin/MainVBox/HeaderBar") as HBoxContainer
+			if header_bar != null:
+				_pre_match_label = Label.new()
+				_pre_match_label.name = "PreMatchCountdownLabel"
+				_pre_match_label.visible = false
+				_pre_match_label.add_theme_color_override("font_color", COLOR_AMBER)
+				_pre_match_label.add_theme_font_size_override("font_size", 14)
+				_pre_match_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				_pre_match_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				_pre_match_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				header_bar.add_child(_pre_match_label)
+				header_bar.move_child(_pre_match_label, mini(1, header_bar.get_child_count() - 1))
 	if _deploy_button == null:
 		_deploy_button = get_node_or_null("CenterPanel/Margin/MainVBox/FooterBar/DeployButton") as Button
 		if _deploy_button != null:
@@ -1068,6 +1121,17 @@ func _ensure_styles() -> void:
 		_style_weapon_selected = _make_box(Color(0.21, 0.18, 0.10, 0.96), COLOR_AMBER, 2, 8, 4)
 	if _style_deploy_disabled == null:
 		_style_deploy_disabled = _make_box(Color(0.11, 0.12, 0.09, 0.85), Color(0.36, 0.39, 0.30, 0.70), 2, 10, 6)
+
+
+func _update_pre_match_label() -> void:
+	if _pre_match_label == null:
+		return
+	if _pre_match_countdown > 0.0:
+		_pre_match_label.visible = true
+		_pre_match_label.text = "作戦開始まで %.1fs（選択して出撃待機できます）" % _pre_match_countdown
+	else:
+		_pre_match_label.visible = false
+		_pre_match_label.text = ""
 
 
 func _update_deploy_button_state() -> void:

@@ -813,6 +813,12 @@ func update_match_state(snapshot: Dictionary) -> void:
 		_battle_status_hud.update_match_state(snapshot)
 
 
+func set_pre_match_countdown(remaining_sec: float) -> void:
+	_ensure_nodes()
+	if _battle_status_hud != null and _battle_status_hud.has_method("set_pre_match_countdown"):
+		_battle_status_hud.call("set_pre_match_countdown", remaining_sec)
+
+
 func configure_minimap(min_xz: Vector2, max_xz: Vector2, obstacles: Array = []) -> void:
 	_ensure_nodes()
 	if _tactical_minimap != null:

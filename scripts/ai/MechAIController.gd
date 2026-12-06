@@ -93,6 +93,7 @@ var _avoidance_cached_dir: Vector3 = Vector3.ZERO
 var _avoidance_last_desired: Vector3 = Vector3.ZERO
 var _los_cache: Dictionary = {}
 var _los_ray_query: PhysicsRayQueryParameters3D = null
+var _combat_locked: bool = false
 
 
 func _physics_process(delta: float) -> void:
@@ -145,6 +146,21 @@ func set_blackboard(blackboard: AIBlackboard) -> void:
 	_blackboard = blackboard
 
 
+func set_combat_locked(locked: bool) -> void:
+	_combat_locked = locked
+	if _combat_locked:
+		_current_goal = "PRE_MATCH_WAIT"
+		_combat_target = null
+		_repair_target = null
+		_stance_active = false
+		_pile_bunker_prev_fire = false
+		_last_input_state = MechInputState.new()
+
+
+func is_combat_locked() -> bool:
+	return _combat_locked
+
+
 func apply_radio_order(order: Dictionary) -> void:
 	if order.is_empty():
 		clear_radio_order()
@@ -181,6 +197,17 @@ func step_ai(delta: float, blackboard: AIBlackboard, apply_to_mech: bool = true)
 	var pdc: PartDamageComponent = _mech.get_part_damage_component()
 	if pdc != null and pdc.is_destroyed():
 		_current_goal = "DESTROYED"
+		_combat_target = null
+		_repair_target = null
+		_stance_active = false
+		_pile_bunker_prev_fire = false
+		_last_input_state = input_state
+		if apply_to_mech and dt > 0.0:
+			_mech.apply_input(input_state, dt)
+		return input_state
+
+	if _combat_locked:
+		_current_goal = "PRE_MATCH_WAIT"
 		_combat_target = null
 		_repair_target = null
 		_stance_active = false

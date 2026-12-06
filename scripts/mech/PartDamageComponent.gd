@@ -117,6 +117,9 @@ func apply_damage(part_name: String, amount: float) -> float:
 	var key: String = part_name.to_lower()
 	if not is_valid_part(key) or amount <= 0.0 or _destroyed:
 		return 0.0
+	var owner_node: Node = get_parent()
+	if owner_node != null and owner_node.has_method("is_spawn_protected") and bool(owner_node.call("is_spawn_protected")):
+		return 0.0
 
 	var prev_hp: float = float(_current_hp[key])
 	var max_hp: float = float(_max_hp[key])

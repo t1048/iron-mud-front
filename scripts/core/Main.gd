@@ -48,6 +48,7 @@ const RADIO_SLOT_COMMANDS: Dictionary = {
 }
 
 @export var player_respawn_delay: float = 6.0
+@export var pre_match_wait_seconds: float = 20.0
 
 @onready var fallback_camera: Camera3D = get_node_or_null("Camera3D") as Camera3D
 @onready var fallback_hud: CanvasLayer = get_node_or_null("HUD") as CanvasLayer
@@ -88,6 +89,9 @@ const LOADOUT_DENIED_MESSAGE: String = "補給ステーションまたは自軍�
 var _relay_plants: Array = []
 var _nav_graph: Node = null
 var _player_respawn_remaining: float = 0.0
+var _player_awaiting_respawn_deploy: bool = false
+var _spawn_safety_refresh_timer: float = 0.0
+var _pre_match_remaining: float = 0.0
 var _loadout_in_place_mode: bool = false
 var _loadout_opened_station: Node = null
 var _loadout_denied_prompt_timer: float = 0.0
@@ -129,6 +133,7 @@ func _ready() -> void:
 
 	var sm: Node = _get_settings_manager()
 	if sm != null and sm.has_method("consume_pending_open_loadout") and bool(sm.call("consume_pending_open_loadout")):
+		start_pre_match_wait(pre_match_wait_seconds)
 		open_loadout_menu()
 
 
@@ -215,10 +220,12 @@ func _physics_process(delta: float) -> void:
 		_loadout_denied_prompt_timer = maxf(0.0, _loadout_denied_prompt_timer - delta)
 
 	step_player_respawn_countdown(delta)
+	step_pre_match_countdown(delta)
 	_validate_in_place_loadout_menu()
 
 	var overlay_open: bool = is_loadout_menu_open() or is_match_result_visible() or is_settings_menu_open()
 	var match_ended: bool = is_instance_valid(match_manager) and match_manager.is_match_ended
+	var pre_match_waiting: bool = is_pre_match_waiting()
 
 	var aim_yaw: float = 0.0
 	var aim_pitch: float = 0.0
@@ -234,7 +241,7 @@ func _physics_process(delta: float) -> void:
 			aim_world_point = camera_rig.call("get_aim_world_point", 300.0)
 			has_aim_point = true
 
-	if not overlay_open and is_instance_valid(input_provider) and is_instance_valid(active_mech):
+	if not overlay_open and not pre_match_waiting and is_instance_valid(input_provider) and is_instance_valid(active_mech):
 		var input_state: MechInputState = input_provider.build_input_state(
 			aim_yaw,
 			aim_pitch,
@@ -243,6 +250,9 @@ func _physics_process(delta: float) -> void:
 		)
 		if active_mech.has_method("apply_input"):
 			active_mech.call("apply_input", input_state, delta)
+	elif pre_match_waiting and not overlay_open and is_instance_valid(active_mech):
+		if active_mech.has_method("apply_input"):
+			active_mech.call("apply_input", MechInputState.new(), delta)
 
 	if match_ended:
 		_clear_ai_blackboards()
@@ -252,10 +262,10 @@ func _physics_process(delta: float) -> void:
 			_ai_blackboard_timer = 0.0
 			_update_ai_blackboards()
 
-	_update_roller_audio(overlay_open or match_ended)
+	_update_roller_audio(overlay_open or match_ended or pre_match_waiting)
 	_update_hud()
 	_update_station_hud_prompt()
-	_update_muzzle_reticle(aim_world_point, has_aim_point and not overlay_open and not match_ended)
+	_update_muzzle_reticle(aim_world_point, has_aim_point and not overlay_open and not match_ended and not pre_match_waiting)
 	_update_tactical_hud(aim_yaw, delta)
 
 
@@ -436,8 +446,62 @@ func open_loadout_menu(in_place_mode: bool = false) -> void:
 			loadout_ui.select_gadget(_current_gadget_id)
 		if not _current_x_gadget_id.is_empty():
 			loadout_ui.select_x_gadget(_current_x_gadget_id)
+		_sync_pre_match_ui()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func start_pre_match_wait(duration: float = -1.0) -> void:
+	var wait_sec: float = pre_match_wait_seconds if duration < 0.0 else duration
+	_pre_match_remaining = maxf(0.0, wait_sec)
+	var waiting: bool = _pre_match_remaining > 0.0
+	_apply_pre_match_lock_state(waiting)
+	_sync_pre_match_ui()
+
+
+func is_pre_match_waiting() -> bool:
+	return _pre_match_remaining > 0.0
+
+
+func get_pre_match_remaining() -> float:
+	return _pre_match_remaining
+
+
+func step_pre_match_countdown(delta: float) -> void:
+	if _pre_match_remaining <= 0.0:
+		return
+	_pre_match_remaining = maxf(0.0, _pre_match_remaining - maxf(0.0, delta))
+	_sync_pre_match_ui()
+	if _pre_match_remaining <= 0.0:
+		_finish_pre_match_wait()
+
+
+func _finish_pre_match_wait() -> void:
+	_pre_match_remaining = 0.0
+	_apply_pre_match_lock_state(false)
+	_sync_pre_match_ui()
+	if is_loadout_menu_open():
+		if is_instance_valid(loadout_ui) and loadout_ui.has_method("request_deploy"):
+			loadout_ui.call("request_deploy")
+		else:
+			close_loadout_menu()
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_status_message("作戦開始 // MATCH START", 2.5)
+
+
+func _apply_pre_match_lock_state(locked: bool) -> void:
+	if is_instance_valid(squad_roster) and squad_roster.has_method("set_ai_locked"):
+		squad_roster.call("set_ai_locked", locked)
+	if is_instance_valid(match_manager) and match_manager.has_method("set_pre_match_waiting"):
+		match_manager.call("set_pre_match_waiting", locked)
+
+
+func _sync_pre_match_ui() -> void:
+	if is_instance_valid(loadout_ui) and loadout_ui.has_method("set_pre_match_countdown"):
+		loadout_ui.call("set_pre_match_countdown", _pre_match_remaining)
+	if is_instance_valid(combat_hud) and combat_hud.has_method("set_pre_match_countdown"):
+		combat_hud.call("set_pre_match_countdown", _pre_match_remaining)
 
 
 func get_player_respawn_remaining() -> float:
@@ -448,6 +512,13 @@ func step_player_respawn_countdown(delta: float) -> void:
 	if _player_respawn_remaining > 0.0:
 		_player_respawn_remaining = maxf(0.0, _player_respawn_remaining - maxf(0.0, delta))
 		_sync_loadout_respawn_countdown()
+	if is_loadout_menu_open() and not _loadout_in_place_mode:
+		_spawn_safety_refresh_timer += maxf(0.0, delta)
+		if _spawn_safety_refresh_timer >= 0.25:
+			_spawn_safety_refresh_timer = 0.0
+			_refresh_loadout_spawn_points()
+	else:
+		_spawn_safety_refresh_timer = 0.0
 
 
 func _get_player_respawn_delay() -> float:
@@ -1046,10 +1117,21 @@ func _resolve_selected_spawn_transform() -> Transform3D:
 		var chosen_id: String = loadout_ui.get_selected_spawn_id()
 		var points: Array[Dictionary] = match_manager.get_available_spawn_points(0)
 		for sp in points:
-			if str(sp.get("id", "")) == chosen_id:
+			if str(sp.get("id", "")) == chosen_id and bool(sp.get("is_safe", true)):
 				var tf: Variant = sp.get("transform", null)
 				if tf is Transform3D:
 					return tf
+		# Chosen plant is unsafe or unavailable; fall back to another safe plant, then BASE
+		for sp in points:
+			if not bool(sp.get("is_base", false)) and bool(sp.get("is_safe", true)):
+				var safe_tf: Variant = sp.get("transform", null)
+				if safe_tf is Transform3D:
+					return safe_tf
+		for sp in points:
+			if bool(sp.get("is_base", false)):
+				var base_tf: Variant = sp.get("transform", null)
+				if base_tf is Transform3D:
+					return base_tf
 	return _get_initial_spawn_transform()
 
 
@@ -1473,7 +1555,11 @@ func _on_loadout_deploy_requested(role_id: String, weapon_id: String) -> void:
 			_sync_loadout_respawn_countdown()
 		return
 	var spawn_tf: Transform3D = _resolve_selected_spawn_transform()
-	deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id, part_paths)
+	var deployed: bool = deploy_loadout(role_id, weapon_id, false, spawn_tf, gadget_id, x_gadget_id, part_paths)
+	if deployed and _player_awaiting_respawn_deploy:
+		_player_awaiting_respawn_deploy = false
+		if is_instance_valid(active_mech) and active_mech.has_method("set_spawn_protection"):
+			active_mech.call("set_spawn_protection", 2.5)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1685,6 +1771,7 @@ func _on_player_mech_destroyed() -> void:
 		if match_manager.is_match_ended:
 			return
 	_player_respawn_remaining = _get_player_respawn_delay()
+	_player_awaiting_respawn_deploy = true
 	_set_status_message("MECH DESTROYED // SELECT REDEPLOY LOADOUT", 5.0)
 	open_loadout_menu()
 
@@ -1695,7 +1782,11 @@ func _on_match_state_updated(snapshot: Dictionary) -> void:
 
 
 func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> void:
+	_pre_match_remaining = 0.0
+	_apply_pre_match_lock_state(false)
+	_sync_pre_match_ui()
 	_player_respawn_remaining = 0.0
+	_player_awaiting_respawn_deploy = false
 	_sync_loadout_respawn_countdown()
 	if is_settings_menu_open():
 		close_settings_menu()
@@ -1708,7 +1799,11 @@ func _on_match_ended(winner_team: int, reason: String, summary: Dictionary) -> v
 
 
 func _on_rematch_requested() -> void:
+	_pre_match_remaining = 0.0
+	_apply_pre_match_lock_state(false)
+	_sync_pre_match_ui()
 	_player_respawn_remaining = 0.0
+	_player_awaiting_respawn_deploy = false
 	_sync_loadout_respawn_countdown()
 	var tree := get_tree()
 	if tree != null:

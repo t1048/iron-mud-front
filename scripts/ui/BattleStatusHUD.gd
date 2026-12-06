@@ -50,6 +50,9 @@ var _core_alert_style: StyleBoxFlat = null
 var _plant_bonus_banner: PanelContainer = null
 var _plant_bonus_label: Label = null
 var _plant_bonus_style: StyleBoxFlat = null
+var _pre_match_banner: PanelContainer = null
+var _pre_match_label: Label = null
+var _pre_match_style: StyleBoxFlat = null
 
 var _plant_panels: Dictionary = {}
 var _plant_styles: Dictionary = {}
@@ -74,6 +77,8 @@ var _core_alert_siren_cooldown: float = 0.0
 var _core_alert_siren_count: int = 0
 var _plant_bonus_timer: float = 0.0
 var _plant_bonus_text: String = ""
+var _pre_match_countdown: float = 0.0
+var _last_time_remaining: float = 480.0
 var _match_manager: Node = null
 
 
@@ -167,15 +172,12 @@ func update_match_state(snapshot: Dictionary) -> void:
 	var mins: int = int(total_sec / 60)
 	var secs: int = total_sec % 60
 	_timer_text = "%02d:%02d" % [mins, secs]
+	_last_time_remaining = time_remaining
 
-	if _timer_label != null:
-		_timer_label.text = _timer_text
-		if time_remaining <= 15.0:
-			_timer_label.add_theme_color_override("font_color", COLOR_RED)
-		elif time_remaining <= 60.0:
-			_timer_label.add_theme_color_override("font_color", COLOR_AMBER)
-		else:
-			_timer_label.add_theme_color_override("font_color", COLOR_NORMAL)
+	if _pre_match_countdown > 0.0:
+		_refresh_pre_match_display()
+	else:
+		_apply_regular_timer_display()
 
 	if _friendly_gauge_label != null:
 		_friendly_gauge_label.text = "%d" % int(round(friendly_gauge))
@@ -215,6 +217,43 @@ func update_match_state(snapshot: Dictionary) -> void:
 
 	var core_alert: bool = bool(snapshot.get("friendly_core_under_attack", false)) and not bool(snapshot.get("match_ended", false))
 	set_core_alert(core_alert)
+
+
+func set_pre_match_countdown(remaining_sec: float) -> void:
+	_ensure_nodes()
+	_pre_match_countdown = maxf(0.0, remaining_sec)
+	_refresh_pre_match_display()
+
+
+func is_pre_match_waiting() -> bool:
+	return _pre_match_countdown > 0.0
+
+
+func _apply_regular_timer_display() -> void:
+	if _timer_label == null:
+		return
+	_timer_label.text = _timer_text
+	if _last_time_remaining <= 15.0:
+		_timer_label.add_theme_color_override("font_color", COLOR_RED)
+	elif _last_time_remaining <= 60.0:
+		_timer_label.add_theme_color_override("font_color", COLOR_AMBER)
+	else:
+		_timer_label.add_theme_color_override("font_color", COLOR_NORMAL)
+
+
+func _refresh_pre_match_display() -> void:
+	if _pre_match_countdown > 0.0:
+		if _pre_match_banner != null:
+			_pre_match_banner.visible = true
+		if _pre_match_label != null:
+			_pre_match_label.text = "作戦開始まで // MATCH START IN %.1fs" % _pre_match_countdown
+		if _timer_label != null:
+			_timer_label.text = "WAIT %.1fs" % _pre_match_countdown
+			_timer_label.add_theme_color_override("font_color", COLOR_AMBER)
+	else:
+		if _pre_match_banner != null:
+			_pre_match_banner.visible = false
+		_apply_regular_timer_display()
 
 
 func bind_match_manager(mm: Node) -> void:
@@ -802,3 +841,49 @@ func _ensure_nodes() -> void:
 			p_style.content_margin_bottom = 4
 			_plant_bonus_banner.add_theme_stylebox_override("panel", p_style)
 			_plant_bonus_style = p_style
+
+	if _pre_match_banner == null:
+		_pre_match_banner = get_node_or_null("PreMatchBanner") as PanelContainer
+		if _pre_match_banner == null:
+			_pre_match_banner = PanelContainer.new()
+			_pre_match_banner.name = "PreMatchBanner"
+			_pre_match_banner.visible = false
+			_pre_match_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_pre_match_banner.anchor_left = 0.5
+			_pre_match_banner.anchor_right = 0.5
+			_pre_match_banner.offset_left = -240.0
+			_pre_match_banner.offset_top = 122.0
+			_pre_match_banner.offset_right = 240.0
+			_pre_match_banner.offset_bottom = 156.0
+			add_child(_pre_match_banner)
+			var pm_lbl := Label.new()
+			pm_lbl.name = "PreMatchLabel"
+			pm_lbl.text = ""
+			pm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pm_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			pm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pm_lbl.add_theme_font_size_override("font_size", 15)
+			pm_lbl.add_theme_color_override("font_color", COLOR_AMBER)
+			_pre_match_banner.add_child(pm_lbl)
+
+	if _pre_match_banner != null:
+		if _pre_match_label == null:
+			_pre_match_label = _pre_match_banner.get_node_or_null("PreMatchLabel") as Label
+		if _pre_match_style == null:
+			var pm_style := StyleBoxFlat.new()
+			pm_style.bg_color = COLOR_AMBER_DIM
+			pm_style.border_color = COLOR_AMBER
+			pm_style.border_width_left = 2
+			pm_style.border_width_top = 1
+			pm_style.border_width_right = 2
+			pm_style.border_width_bottom = 2
+			pm_style.corner_radius_top_left = 2
+			pm_style.corner_radius_top_right = 2
+			pm_style.corner_radius_bottom_right = 2
+			pm_style.corner_radius_bottom_left = 2
+			pm_style.content_margin_left = 14
+			pm_style.content_margin_right = 14
+			pm_style.content_margin_top = 6
+			pm_style.content_margin_bottom = 6
+			_pre_match_banner.add_theme_stylebox_override("panel", pm_style)
+			_pre_match_style = pm_style

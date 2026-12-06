@@ -167,6 +167,8 @@ func try_trigger(aim_yaw: float = 0.0, use_aim_yaw: bool = false) -> bool:
 		return false
 	if not is_ready():
 		return false
+	if _owner_mech != null and is_instance_valid(_owner_mech) and _owner_mech.has_method("clear_spawn_protection"):
+		_owner_mech.call("clear_spawn_protection")
 
 	_dash_dir = _resolve_dash_direction(aim_yaw, use_aim_yaw)
 	_state = STATE_DASHING
@@ -505,6 +507,8 @@ func _is_valid_enemy_mech(cand: Node3D, owner_team: int) -> bool:
 		if cand_team == owner_team:
 			return false
 	if cand.has_method("is_grabbed_by_pile_bunker") and bool(cand.call("is_grabbed_by_pile_bunker")):
+		return false
+	if cand.has_method("is_spawn_protected") and bool(cand.call("is_spawn_protected")):
 		return false
 	if not _is_mech_node_alive(cand):
 		return false

@@ -41,7 +41,7 @@ const AI_CONTROLLER_SCRIPT_PATH: String = "res://scripts/ai/MechAIController.gd"
 @export var player_respawn_delay: float = 6.0
 @export var ai_aim_inaccuracy_deg: float = 4.0
 @export var ai_damage_scale: float = 0.85
-@export var spawn_scatter_radius: float = 4.5
+@export var spawn_scatter_radius: float = 2.8
 ## 計測用: true のとき、プレイヤー枠（味方5機目）も AI(vanguard) で埋める。既定 false（本番はプレイヤーが5人目）。
 @export var player_slot_as_ai: bool = false
 ## 計測用: true のとき、味方(team 0)も敵側と完全に同一の役割・ガジェット・武器構成にする（マップ非対称性の検出用）。既定 false。
@@ -57,6 +57,7 @@ var _weapon_cache: Dictionary = {}
 var _slots: Array[Dictionary] = []
 var _is_setup: bool = false
 var _respawn_counter: int = 0
+var _ai_locked: bool = false
 
 
 func _ready() -> void:
@@ -70,6 +71,18 @@ func _physics_process(delta: float) -> void:
 
 func set_ai_controller_factory(factory: Callable) -> void:
 	ai_controller_factory = factory
+
+
+func set_ai_locked(locked: bool) -> void:
+	_ai_locked = locked
+	for slot in _slots:
+		var ctrl: Node = slot.get("ai_controller", null) as Node
+		if ctrl != null and is_instance_valid(ctrl) and ctrl.has_method("set_combat_locked"):
+			ctrl.call("set_combat_locked", _ai_locked)
+
+
+func is_ai_locked() -> bool:
+	return _ai_locked
 
 
 func setup_squads(mech_parent: Node3D, match_manager: Node, presets: Dictionary = {}) -> void:
@@ -136,7 +149,7 @@ func clear_squads() -> void:
 
 
 func step_respawns(delta: float) -> void:
-	if not _is_setup:
+	if not _is_setup or _ai_locked:
 		return
 	if _is_match_ended():
 		return
@@ -458,6 +471,8 @@ func _spawn_slot_mech(slot_index: int, prefer_forward_plant: bool) -> Node:
 		mech.call("set_x_gadget", x_gadget_id)
 
 	_apply_ai_damage_scale(mech)
+	if prefer_forward_plant and mech.has_method("set_spawn_protection"):
+		mech.call("set_spawn_protection", 2.5)
 
 	var ai_ctrl: Node = _attach_ai_controller(mech, team_id, role_id, callsign)
 
@@ -520,6 +535,8 @@ func _attach_ai_controller(mech: Node, team_id: int, role_id: String, callsign: 
 		ctrl.set("team_id", team_id)
 	if ctrl.has_method("bind_mech"):
 		ctrl.call("bind_mech", mech, role_id, callsign)
+	if ctrl.has_method("set_combat_locked"):
+		ctrl.call("set_combat_locked", _ai_locked)
 
 	return ctrl
 
@@ -576,9 +593,9 @@ func _select_spawn_transform(team_id: int, team_slot: int, prefer_forward_plant:
 
 			if prefer_forward_plant and not plant_points.is_empty():
 				var picked: Dictionary = _pick_forward_plant(plant_points, team_id, team_slot)
-				if picked.get("transform") is Transform3D:
+				if not picked.is_empty() and picked.get("transform") is Transform3D:
 					chosen_tf = picked["transform"] as Transform3D
-				elif picked.get("position") is Vector3:
+				elif not picked.is_empty() and picked.get("position") is Vector3:
 					chosen_tf = Transform3D(Basis.IDENTITY, picked["position"] as Vector3)
 				else:
 					chosen_tf = base_tf
@@ -591,21 +608,27 @@ func _select_spawn_transform(team_id: int, team_slot: int, prefer_forward_plant:
 				elif first_pt.get("position") is Vector3:
 					chosen_tf = Transform3D(Basis.IDENTITY, first_pt["position"] as Vector3)
 
-	var scatter: Vector3 = _compute_scatter_offset(team_slot, prefer_forward_plant)
+	var scatter: Vector3 = _compute_scatter_offset(team_slot, prefer_forward_plant, chosen_tf.basis)
 	if prefer_forward_plant:
 		_respawn_counter += 1
-	chosen_tf.origin += scatter
+	chosen_tf.origin = _resolve_clear_scatter_origin(chosen_tf.origin, scatter)
 	return chosen_tf
 
 
 func _pick_forward_plant(plant_points: Array[Dictionary], team_id: int, team_slot: int) -> Dictionary:
-	if plant_points.size() == 1:
-		return plant_points[0]
+	var safe_points: Array[Dictionary] = []
+	for pt in plant_points:
+		if bool(pt.get("is_safe", true)) and not bool(pt.get("is_contested", false)):
+			safe_points.append(pt)
+	if safe_points.is_empty():
+		return {}
+	if safe_points.size() == 1:
+		return safe_points[0]
 
 	# Sort by forward-most Z (team 0 advances toward -Z; team 1 advances toward +Z)
 	var best_z: float = INF if team_id == 0 else -INF
 	var z_values: Array[float] = []
-	for pt in plant_points:
+	for pt in safe_points:
 		var pos: Vector3 = _extract_point_position(pt)
 		z_values.append(pos.z)
 		if team_id == 0:
@@ -613,27 +636,59 @@ func _pick_forward_plant(plant_points: Array[Dictionary], team_id: int, team_slo
 		else:
 			best_z = maxf(best_z, pos.z)
 
-	# Collect plants within 8m of the forward-most line so squadmates spread across lanes
+	# Collect safe plants within 8m of the forward-most line so squadmates spread across lanes
 	var front_candidates: Array[Dictionary] = []
-	for i in range(plant_points.size()):
+	for i in range(safe_points.size()):
 		if absf(z_values[i] - best_z) <= 8.0:
-			front_candidates.append(plant_points[i])
+			front_candidates.append(safe_points[i])
 
 	if front_candidates.is_empty():
-		return plant_points[0]
+		return safe_points[0]
 
 	var pick_idx: int = (team_slot + _respawn_counter) % front_candidates.size()
 	return front_candidates[pick_idx]
 
 
-func _compute_scatter_offset(team_slot: int, is_respawn: bool = false) -> Vector3:
+func _compute_scatter_offset(team_slot: int, is_respawn: bool = false, spawn_basis: Basis = Basis.IDENTITY) -> Vector3:
 	var radius: float = clampf(spawn_scatter_radius, 0.0, 20.0)
 	if radius <= 0.001:
 		return Vector3.ZERO
+	if is_respawn:
+		var lateral_radius: float = minf(radius, 3.0)
+		var slot_sign: float = -1.0 if ((team_slot + _respawn_counter) % 2 == 0) else 1.0
+		var lateral_mag: float = lateral_radius * (0.45 + 0.15 * float(team_slot % 4))
+		var back_mag: float = minf(radius * 0.5, 1.5) * float((team_slot + _respawn_counter) % 3) * 0.5
+		var right_dir := Vector3(spawn_basis.x.x, 0.0, spawn_basis.x.z)
+		right_dir = right_dir.normalized() if right_dir.length_squared() > 0.0001 else Vector3.RIGHT
+		var back_dir := Vector3(spawn_basis.z.x, 0.0, spawn_basis.z.z)
+		back_dir = back_dir.normalized() if back_dir.length_squared() > 0.0001 else Vector3.BACK
+		return right_dir * (slot_sign * lateral_mag) + back_dir * back_mag
 	var base_angle: float = (TAU / 5.0) * float(team_slot)
-	var respawn_shift: float = float(_respawn_counter) * 0.6 if is_respawn else 0.0
-	var angle: float = base_angle + respawn_shift
-	return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+	return Vector3(cos(base_angle) * radius, 0.0, sin(base_angle) * radius)
+
+
+func _resolve_clear_scatter_origin(base_origin: Vector3, scatter: Vector3) -> Vector3:
+	if scatter.length_squared() <= 0.0001:
+		return base_origin
+	if _mech_parent == null or not is_instance_valid(_mech_parent) or not _mech_parent.is_inside_tree():
+		return base_origin + scatter
+	var world: World3D = _mech_parent.get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return base_origin + scatter
+	var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
+	var ray_query := PhysicsRayQueryParameters3D.new()
+	ray_query.collide_with_bodies = true
+	ray_query.collide_with_areas = false
+	for candidate_offset in [scatter, -scatter, scatter * 0.5, Vector3.ZERO]:
+		var cand: Vector3 = base_origin + candidate_offset
+		if candidate_offset.length_squared() <= 0.0001:
+			return cand
+		ray_query.from = base_origin + Vector3(0.0, 1.5, 0.0)
+		ray_query.to = cand + Vector3(0.0, 1.5, 0.0)
+		var hit: Dictionary = space_state.intersect_ray(ray_query)
+		if hit.is_empty():
+			return cand
+	return base_origin
 
 
 func _despawn_all_mechs() -> void:

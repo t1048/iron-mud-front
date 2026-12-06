@@ -17,6 +17,7 @@ const REASON_TIME_UP := "TIME_UP"
 @export var plant_capture_gauge_penalty: float = 25.0
 @export var core_alert_duration: float = 8.0
 @export var core_alert_radio_cooldown: float = 6.0
+@export var plant_spawn_danger_radius: float = 26.0
 
 var time_remaining: float = 480.0
 var friendly_gauge: float = 1000.0
@@ -35,6 +36,7 @@ var _radio_system: Node = null
 var _core_alert_state: Dictionary = {}
 var _plant_last_owner: Dictionary = {}
 var _is_resetting_match: bool = false
+var _pre_match_waiting: bool = false
 
 
 func _ready() -> void:
@@ -47,6 +49,16 @@ func _ready() -> void:
 
 func set_radio_system(radio: Node) -> void:
 	_radio_system = radio
+
+
+func set_pre_match_waiting(waiting: bool) -> void:
+	_pre_match_waiting = waiting
+	if _is_setup:
+		match_state_updated.emit(get_snapshot())
+
+
+func is_pre_match_waiting() -> bool:
+	return _pre_match_waiting
 
 
 func _physics_process(delta: float) -> void:
@@ -77,6 +89,11 @@ func setup_match(
 	_enemy_core = enemy_core
 	_friendly_base_spawn = friendly_base_spawn
 	_enemy_base_spawn = enemy_base_spawn
+
+	for plant in _plants:
+		if plant != null and is_instance_valid(plant) and plant.has_method("set_team_base_position"):
+			plant.call("set_team_base_position", 0, _friendly_base_spawn.origin)
+			plant.call("set_team_base_position", 1, _enemy_base_spawn.origin)
 
 	if _friendly_core != null and is_instance_valid(_friendly_core):
 		if not _friendly_core.core_damaged.is_connected(_on_core_damaged):
@@ -127,7 +144,7 @@ func reset_match() -> void:
 
 
 func step_match(delta: float) -> void:
-	if is_match_ended:
+	if is_match_ended or _pre_match_waiting:
 		return
 
 	var dt: float = maxf(0.0, delta)
@@ -181,6 +198,8 @@ func get_available_spawn_points(team_id: int) -> Array[Dictionary]:
 		"id": "BASE",
 		"label": "BASE",
 		"is_base": true,
+		"is_safe": true,
+		"is_contested": false,
 		"transform": base_tf,
 		"position": base_tf.origin,
 	})
@@ -189,15 +208,74 @@ func get_available_spawn_points(team_id: int) -> Array[Dictionary]:
 		if plant == null or not is_instance_valid(plant):
 			continue
 		if plant.owner_team == team_id:
-			var spawn_tf: Transform3D = plant.get_spawn_transform()
+			var spawn_tf: Transform3D = plant.get_spawn_transform(team_id)
+			var safe: bool = is_plant_spawn_safe(plant, team_id)
 			points.append({
 				"id": plant.plant_id,
 				"label": "PLANT %s" % plant.plant_id,
 				"is_base": false,
+				"is_safe": safe,
+				"is_contested": plant.is_contested,
 				"transform": spawn_tf,
 				"position": spawn_tf.origin,
 			})
 	return points
+
+
+func is_plant_spawn_safe(plant: Node, team_id: int) -> bool:
+	if plant == null or not is_instance_valid(plant):
+		return false
+	if "is_contested" in plant and bool(plant.get("is_contested")):
+		return false
+	if not is_inside_tree():
+		return true
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+
+	var plant_pos: Vector3 = Vector3.ZERO
+	if plant is Node3D:
+		var p3d: Node3D = plant as Node3D
+		plant_pos = p3d.global_position if p3d.is_inside_tree() else p3d.position
+	var spawn_pos: Vector3 = plant_pos
+	if plant.has_method("get_spawn_transform"):
+		spawn_pos = (plant.call("get_spawn_transform", team_id) as Transform3D).origin
+
+	var danger_r: float = maxf(plant_spawn_danger_radius, 0.0)
+	for node in tree.get_nodes_in_group("mechs"):
+		if node == null or not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if not ("team_id" in node):
+			continue
+		var mech_team: int = int(node.get("team_id"))
+		if mech_team == team_id or (mech_team != 0 and mech_team != 1):
+			continue
+		if not _is_mech_node_alive(node):
+			continue
+		var m3d: Node3D = node as Node3D
+		var mech_pos: Vector3 = m3d.global_position if m3d.is_inside_tree() else m3d.position
+		if plant_pos.distance_to(mech_pos) <= danger_r or spawn_pos.distance_to(mech_pos) <= danger_r:
+			return false
+	return true
+
+
+func _is_mech_node_alive(mech: Node) -> bool:
+	if mech == null or not is_instance_valid(mech):
+		return false
+	if mech.has_method("is_destroyed") and bool(mech.call("is_destroyed")):
+		return false
+	if "is_destroyed" in mech and bool(mech.get("is_destroyed")):
+		return false
+	if mech.has_method("get_part_damage_component"):
+		var pdc: Variant = mech.call("get_part_damage_component")
+		if is_instance_valid(pdc) and pdc is Object and (pdc as Object).has_method("is_destroyed"):
+			if bool((pdc as Object).call("is_destroyed")):
+				return false
+	var child_pdc: Node = mech.get_node_or_null("PartDamageComponent")
+	if child_pdc != null and child_pdc.has_method("is_destroyed"):
+		if bool(child_pdc.call("is_destroyed")):
+			return false
+	return true
 
 
 func get_core_damage_multiplier(target_team_id: int) -> float:
@@ -253,6 +331,7 @@ func get_snapshot() -> Dictionary:
 		"friendly_core_alert_remaining": float(_get_alert_entry(0).get("remaining_time", 0.0)),
 		"enemy_core_alert_remaining": float(_get_alert_entry(1).get("remaining_time", 0.0)),
 		"plants": plant_states,
+		"pre_match_waiting": _pre_match_waiting,
 		"match_ended": is_match_ended,
 		"winner_team": winner_team,
 		"win_reason": win_reason,

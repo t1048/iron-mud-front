@@ -265,7 +265,7 @@ func test_squad_death_match_notification_and_forward_plant_respawn(check: Callab
 
 	var respawned_mech: Node3D = respawn_events[0][0] as Node3D
 	check.call(respawned_mech != null and respawned_mech != victim, "Respawn creates a fresh mech instance")
-	var dist_to_plant_a: float = respawned_mech.global_position.distance_to(plant_a.get_spawn_transform().origin)
+	var dist_to_plant_a: float = respawned_mech.global_position.distance_to(plant_a.get_spawn_transform(1).origin)
 	check.call(dist_to_plant_a <= 5.0, "Respawned enemy spawns at forward owned Plant A (dist=%.2fm)" % dist_to_plant_a)
 
 	container.queue_free()

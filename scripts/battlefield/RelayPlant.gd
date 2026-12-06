@@ -14,12 +14,14 @@ const COLOR_CONTESTED := Color(0.95, 0.72, 0.15, 1.0)
 @export var owner_team: int = -1
 @export var capture_time: float = 8.0
 @export var zone_radius: float = 9.0
+@export var spawn_back_distance: float = 20.0
 
 var capture_progress: float = 0.0
 var is_contested: bool = false
 
 var _initial_owner_team: int = -1
 var _mechs_in_zone: Array[Node] = []
+var _team_base_positions: Dictionary = {}
 var _ring_material: StandardMaterial3D = null
 var _beacon_material: StandardMaterial3D = null
 var _exiting_tree: bool = false
@@ -146,12 +148,96 @@ func step_plant(delta: float) -> void:
 		capture_changed.emit(plant_id, owner_team, capture_progress, is_contested)
 
 
-func get_spawn_transform() -> Transform3D:
-	if _spawn_point != null and is_instance_valid(_spawn_point):
-		return _spawn_point.global_transform if _spawn_point.is_inside_tree() else _spawn_point.transform
-	var base_tf: Transform3D = global_transform if is_inside_tree() else transform
-	base_tf.origin += Vector3(0.0, 0.2, 4.5)
-	return base_tf
+func set_team_base_position(team_id: int, base_pos: Vector3) -> void:
+	_team_base_positions[team_id] = base_pos
+
+
+func get_spawn_transform(team_id: int = 0) -> Transform3D:
+	var plant_pos: Vector3 = global_position if is_inside_tree() else position
+	var back_dir: Vector3 = Vector3.ZERO
+	if _team_base_positions.has(team_id):
+		var base_pos: Vector3 = _team_base_positions[team_id] as Vector3
+		var to_base := Vector3(base_pos.x - plant_pos.x, 0.0, base_pos.z - plant_pos.z)
+		if to_base.length_squared() > 0.01:
+			back_dir = to_base.normalized()
+	if back_dir == Vector3.ZERO:
+		back_dir = Vector3(0.0, 0.0, 1.0) if team_id == 0 else Vector3(0.0, 0.0, -1.0)
+
+	var forward_dir: Vector3 = -back_dir
+	var facing_basis: Basis = Basis.looking_at(forward_dir, Vector3.UP)
+	var right_dir: Vector3 = back_dir.cross(Vector3.UP)
+	if right_dir.length_squared() > 0.0001:
+		right_dir = right_dir.normalized()
+	else:
+		right_dir = Vector3.RIGHT
+
+	var spawn_origin: Vector3 = _resolve_safe_spawn_origin(plant_pos, back_dir, right_dir)
+	return Transform3D(facing_basis, spawn_origin)
+
+
+func _resolve_safe_spawn_origin(plant_pos: Vector3, back_dir: Vector3, right_dir: Vector3) -> Vector3:
+	var back_dist: float = maxf(spawn_back_distance, 0.0)
+	var fallback_origin: Vector3 = plant_pos + back_dir * back_dist + Vector3(0.0, 0.2, 0.0)
+	if not is_inside_tree():
+		return fallback_origin
+	var world: World3D = get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return fallback_origin
+
+	var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
+	var ray_query := PhysicsRayQueryParameters3D.new()
+	ray_query.collide_with_bodies = true
+	ray_query.collide_with_areas = false
+
+	var clearance_shape := SphereShape3D.new()
+	clearance_shape.radius = 1.4
+	var shape_query := PhysicsShapeQueryParameters3D.new()
+	shape_query.shape = clearance_shape
+	shape_query.collide_with_bodies = true
+	shape_query.collide_with_areas = false
+	var excluded_rids: Array[RID] = []
+	var tree_ref: SceneTree = get_tree()
+	if tree_ref != null:
+		for mech_node in tree_ref.get_nodes_in_group("mechs"):
+			var col_obj := mech_node as CollisionObject3D
+			if col_obj != null and is_instance_valid(col_obj):
+				excluded_rids.append(col_obj.get_rid())
+	if not excluded_rids.is_empty():
+		shape_query.exclude = excluded_rids
+
+	var candidates: Array = [
+		[1.0, 0.0],
+		[1.0, 4.0],
+		[1.0, -4.0],
+		[0.8, 0.0],
+		[0.8, 5.0],
+		[0.8, -5.0],
+		[1.2, 0.0],
+		[0.65, 0.0],
+	]
+	for cand_var in candidates:
+		var cand: Array = cand_var as Array
+		var dist_mult: float = float(cand[0])
+		var lateral: float = float(cand[1])
+		var cand_xz: Vector3 = plant_pos + back_dir * (back_dist * dist_mult) + right_dir * lateral
+
+		ray_query.from = Vector3(cand_xz.x, plant_pos.y + 4.0, cand_xz.z)
+		ray_query.to = Vector3(cand_xz.x, plant_pos.y - 6.0, cand_xz.z)
+		var hit: Dictionary = space_state.intersect_ray(ray_query)
+		var ground_y: float = plant_pos.y
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"] as Vector3
+			var hit_normal: Vector3 = hit.get("normal", Vector3.UP) as Vector3
+			if hit_pos.y > plant_pos.y + 1.5 or hit_normal.y < 0.6:
+				continue
+			ground_y = hit_pos.y
+
+		shape_query.transform = Transform3D(Basis.IDENTITY, Vector3(cand_xz.x, ground_y + 1.8, cand_xz.z))
+		var hits: Array[Dictionary] = space_state.intersect_shape(shape_query, 1)
+		if hits.is_empty():
+			return Vector3(cand_xz.x, ground_y + 0.2, cand_xz.z)
+
+	return fallback_origin
 
 
 func get_state_dict() -> Dictionary:
