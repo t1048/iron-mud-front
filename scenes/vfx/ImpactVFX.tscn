@@ -10,6 +10,19 @@ roughness = 0.96
 material = SubResource("StandardMaterial3D_dust")
 size = Vector3(0.32, 0.32, 0.32)
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_dust"]
+direction = Vector3(0, 1, 0)
+spread = 58.0
+initial_velocity_min = 3.0
+initial_velocity_max = 7.5
+angular_velocity_min = -180.0
+angular_velocity_max = 180.0
+gravity = Vector3(0, -8.5, 0)
+damping_min = 2.2
+damping_max = 4.0
+scale_min = 0.35
+scale_max = 1.15
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_plume"]
 transparency = 1
 vertex_color_use_as_albedo = true
@@ -24,6 +37,23 @@ size = Vector3(0.46, 0.46, 0.46)
 offsets = PackedFloat32Array(0, 0.35, 1)
 colors = PackedColorArray(0.42, 0.35, 0.27, 0.85, 0.32, 0.28, 0.23, 0.5, 0.22, 0.2, 0.18, 0)
 
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_dirt_plume"]
+gradient = SubResource("Gradient_dirt_plume")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_plume"]
+direction = Vector3(0, 1, 0)
+spread = 36.0
+initial_velocity_min = 2.0
+initial_velocity_max = 5.4
+angular_velocity_min = -80.0
+angular_velocity_max = 80.0
+gravity = Vector3(0, 0.6, 0)
+damping_min = 3.2
+damping_max = 5.2
+scale_min = 0.55
+scale_max = 1.65
+color_ramp = SubResource("GradientTexture1D_dirt_plume")
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
 shading_mode = 0
 albedo_color = Color(1, 0.82, 0.3, 1)
@@ -34,6 +64,15 @@ emission_energy_multiplier = 4.4
 [sub_resource type="BoxMesh" id="BoxMesh_spark"]
 material = SubResource("StandardMaterial3D_spark")
 size = Vector3(0.08, 0.08, 0.28)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_spark"]
+direction = Vector3(0, 1, 0)
+spread = 52.0
+initial_velocity_min = 7.0
+initial_velocity_max = 16.5
+gravity = Vector3(0, -15.5, 0)
+scale_min = 0.45
+scale_max = 1.1
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
 shading_mode = 0
@@ -51,59 +90,35 @@ script = ExtResource("1_impact_vfx")
 lifetime = 0.85
 flash_duration = 0.075
 
-[node name="DustParticles" type="CPUParticles3D" parent="."]
+[node name="DustParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 16
 lifetime = 0.7
 one_shot = true
 explosiveness = 0.92
-mesh = SubResource("BoxMesh_dust")
-direction = Vector3(0, 1, 0)
-spread = 58.0
-gravity = Vector3(0, -8.5, 0)
-initial_velocity_min = 3.0
-initial_velocity_max = 7.5
-angular_velocity_min = -180.0
-angular_velocity_max = 180.0
-damping_min = 2.2
-damping_max = 4.0
-scale_amount_min = 0.35
-scale_amount_max = 1.15
+process_material = SubResource("ParticleProcessMaterial_dust")
+draw_pass_1 = SubResource("BoxMesh_dust")
 
-[node name="DirtPlumeParticles" type="CPUParticles3D" parent="."]
+[node name="DirtPlumeParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 14
 lifetime = 0.82
 one_shot = true
 explosiveness = 0.86
-mesh = SubResource("BoxMesh_plume")
-direction = Vector3(0, 1, 0)
-spread = 36.0
-gravity = Vector3(0, 0.6, 0)
-initial_velocity_min = 2.0
-initial_velocity_max = 5.4
-angular_velocity_min = -80.0
-angular_velocity_max = 80.0
-damping_min = 3.2
-damping_max = 5.2
-scale_amount_min = 0.55
-scale_amount_max = 1.65
-color_ramp = SubResource("Gradient_dirt_plume")
+process_material = SubResource("ParticleProcessMaterial_plume")
+draw_pass_1 = SubResource("BoxMesh_plume")
 
-[node name="SparkParticles" type="CPUParticles3D" parent="."]
+[node name="SparkParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 18
 lifetime = 0.42
 one_shot = true
 explosiveness = 0.96
-mesh = SubResource("BoxMesh_spark")
-direction = Vector3(0, 1, 0)
-spread = 52.0
-gravity = Vector3(0, -15.5, 0)
-initial_velocity_min = 7.0
-initial_velocity_max = 16.5
-scale_amount_min = 0.45
-scale_amount_max = 1.1
+process_material = SubResource("ParticleProcessMaterial_spark")
+draw_pass_1 = SubResource("BoxMesh_spark")
 
 [node name="FlashMesh" type="MeshInstance3D" parent="."]
 cast_shadow = 0

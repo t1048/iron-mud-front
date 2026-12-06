@@ -22,12 +22,22 @@ var _initial_owner_team: int = -1
 var _mechs_in_zone: Array[Node] = []
 var _ring_material: StandardMaterial3D = null
 var _beacon_material: StandardMaterial3D = null
+var _exiting_tree: bool = false
 
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
 @onready var _status_ring: MeshInstance3D = get_node_or_null("StatusRing") as MeshInstance3D
 @onready var _status_beacon: MeshInstance3D = get_node_or_null("StatusBeacon") as MeshInstance3D
 @onready var _status_light: OmniLight3D = get_node_or_null("StatusLight") as OmniLight3D
 @onready var _spawn_point: Marker3D = get_node_or_null("SpawnPoint") as Marker3D
+
+
+func _enter_tree() -> void:
+	_exiting_tree = false
+
+
+func _exit_tree() -> void:
+	_exiting_tree = true
+	_mechs_in_zone.clear()
 
 
 func _ready() -> void:
@@ -154,11 +164,27 @@ func get_state_dict() -> Dictionary:
 	}
 
 
+func _is_tearing_down() -> bool:
+	if _exiting_tree or is_queued_for_deletion() or not is_inside_tree():
+		return true
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var root_scene: Node = tree.current_scene
+	if root_scene != null and root_scene.is_queued_for_deletion():
+		return true
+	return false
+
+
 func _on_body_entered(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	register_mech(body)
 
 
 func _on_body_exited(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	unregister_mech(body)
 
 

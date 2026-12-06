@@ -98,7 +98,7 @@ func test_shell_casing_vfx_trigger_and_auto_cleanup(check: Callable) -> void:
 	vfx.trigger(Vector3(1.0, 0.25, 0.0))
 
 	check.call(vfx.is_triggered, "ShellCasingVFX marks is_triggered after trigger()")
-	var particles := vfx.get_node_or_null("CasingParticles") as CPUParticles3D
+	var particles := vfx.get_node_or_null("CasingParticles") as GPUParticles3D
 	check.call(particles != null, "ShellCasingVFX has CasingParticles child")
 	if particles != null:
 		check.call(particles.emitting, "ShellCasingVFX emits casings after trigger()")
@@ -138,7 +138,7 @@ func test_gunsmoke_vfx_trigger_fade_and_auto_cleanup(check: Callable) -> void:
 
 	check.call(vfx.is_triggered, "GunsmokeVFX marks is_triggered after trigger()")
 	check.call(vfx.get_fade_alpha() > 0.0, "GunsmokeVFX fade alpha is positive right after trigger()")
-	var core_smoke := vfx.get_node_or_null("CoreSmokeParticles") as CPUParticles3D
+	var core_smoke := vfx.get_node_or_null("CoreSmokeParticles") as GPUParticles3D
 	check.call(core_smoke != null and core_smoke.emitting, "GunsmokeVFX emits CoreSmokeParticles after trigger()")
 
 	await tree.create_timer(0.14).timeout
@@ -181,12 +181,12 @@ func test_muzzle_flash_and_impact_vfx_enhanced_and_compatible(check: Callable) -
 	impact.trigger(Vector3(0.0, 1.0, 0.0))
 
 	check.call(muzzle.get_node_or_null("FlashLight") is OmniLight3D, "MuzzleFlashVFX includes FlashLight")
-	check.call(impact.get_node_or_null("DirtPlumeParticles") is CPUParticles3D, "ImpactVFX includes DirtPlumeParticles")
-	check.call(impact.get_node_or_null("SparkParticles") is CPUParticles3D, "ImpactVFX includes SparkParticles")
+	check.call(impact.get_node_or_null("DirtPlumeParticles") is GPUParticles3D, "ImpactVFX includes DirtPlumeParticles")
+	check.call(impact.get_node_or_null("SparkParticles") is GPUParticles3D, "ImpactVFX includes SparkParticles")
 	check.call(impact.get_node_or_null("FlashLight") is OmniLight3D, "ImpactVFX includes FlashLight")
 
-	var smoke := muzzle.get_node_or_null("SmokeParticles") as CPUParticles3D
-	var plume := impact.get_node_or_null("DirtPlumeParticles") as CPUParticles3D
+	var smoke := muzzle.get_node_or_null("SmokeParticles") as GPUParticles3D
+	var plume := impact.get_node_or_null("DirtPlumeParticles") as GPUParticles3D
 	check.call(smoke != null and smoke.emitting, "MuzzleFlashVFX SmokeParticles emitting")
 	check.call(plume != null and plume.emitting, "ImpactVFX DirtPlumeParticles emitting")
 

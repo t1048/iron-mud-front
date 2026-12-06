@@ -17,6 +17,7 @@ const SMOKE_CQB_VISIBLE_RANGE: float = 12.0
 const SMOKE_DUPLICATE_GUARD_RADIUS: float = 12.0
 const AMMO_PACK_ALLY_RANGE: float = 12.0
 const RECON_ENGAGE_ENEMY_RANGE: float = 38.0
+const RAYCAST_THROTTLE_INTERVAL: int = 4
 
 @export_group("Balance Parameters")
 @export var aim_inaccuracy_deg: float = 3.5
@@ -85,6 +86,13 @@ var _unstuck_dir: Vector3 = Vector3.ZERO
 var _unstuck_side: float = 1.0
 var _blocking_barricade: Node3D = null
 var _pile_bunker_prev_fire: bool = false
+var _raycast_frame_counter: int = 0
+var _raycast_phase: int = 0
+var _avoidance_cache_valid: bool = false
+var _avoidance_cached_dir: Vector3 = Vector3.ZERO
+var _avoidance_last_desired: Vector3 = Vector3.ZERO
+var _los_cache: Dictionary = {}
+var _los_ray_query: PhysicsRayQueryParameters3D = null
 
 
 func _physics_process(delta: float) -> void:
@@ -121,6 +129,12 @@ func bind_mech(mech: MechBase, role_id: String = "", callsign: String = "") -> v
 	_unstuck_dir = Vector3.ZERO
 	_blocking_barricade = null
 	_pile_bunker_prev_fire = false
+	_raycast_phase = absi(get_instance_id()) % RAYCAST_THROTTLE_INTERVAL
+	_raycast_frame_counter = 0
+	_avoidance_cache_valid = false
+	_avoidance_cached_dir = Vector3.ZERO
+	_avoidance_last_desired = Vector3.ZERO
+	_los_cache.clear()
 
 
 func get_bound_mech() -> MechBase:
@@ -161,6 +175,9 @@ func step_ai(delta: float, blackboard: AIBlackboard, apply_to_mech: bool = true)
 		return input_state
 
 	var dt: float = maxf(0.0, delta)
+	_raycast_frame_counter += 1
+	if _los_cache.size() > 16:
+		_los_cache.clear()
 	var pdc: PartDamageComponent = _mech.get_part_damage_component()
 	if pdc != null and pdc.is_destroyed():
 		_current_goal = "DESTROYED"
@@ -1392,6 +1409,9 @@ func _compute_nav_direction(my_pos: Vector3, fallback_dest: Vector3) -> Vector3:
 func _apply_obstacle_avoidance(my_pos: Vector3, desired_dir: Vector3) -> Vector3:
 	if _mech == null or not _mech.is_inside_tree():
 		return desired_dir
+	var is_my_tick: bool = ((_raycast_frame_counter + _raycast_phase) % RAYCAST_THROTTLE_INTERVAL) == 0
+	if _avoidance_cache_valid and not is_my_tick and desired_dir.dot(_avoidance_last_desired) > 0.85:
+		return _avoidance_cached_dir
 	var world_3d: World3D = _mech.get_world_3d()
 	if world_3d == null:
 		return desired_dir
@@ -1401,16 +1421,20 @@ func _apply_obstacle_avoidance(my_pos: Vector3, desired_dir: Vector3) -> Vector3
 	var avoider: RefCounted = _get_obstacle_avoider()
 	if avoider == null or not avoider.has_method("compute_avoidance_dir"):
 		return desired_dir
-	var exclude: Array = [_mech.get_rid()]
+	var exclude: Array = _mech.get_collision_rids() if _mech.has_method("get_collision_rids") else [_mech.get_rid()]
 	# Pass ground-level my_pos directly; ObstacleAvoider applies its own ray_height_offset (0.95m)
 	# so low barricades (1.8m) and overpass parapets (1.1m) are reliably detected.
 	var steered: Variant = avoider.call("compute_avoidance_dir", space_state, my_pos, desired_dir, exclude, 5.0)
+	var result_dir: Vector3 = desired_dir
 	if steered is Vector3 and (steered as Vector3).length_squared() > 0.001:
 		var v: Vector3 = steered as Vector3
 		v.y = 0.0
 		if v.length_squared() > 0.001:
-			return v.normalized()
-	return desired_dir
+			result_dir = v.normalized()
+	_avoidance_cached_dir = result_dir
+	_avoidance_last_desired = desired_dir
+	_avoidance_cache_valid = true
+	return result_dir
 
 
 func _update_stuck_recovery(dt: float, my_pos: Vector3, desired_dir: Vector3) -> Vector3:
@@ -1496,6 +1520,14 @@ func _is_barricade_intact(node: Node) -> bool:
 func _has_line_of_sight(from_pos: Vector3, target: Node3D, bb: AIBlackboard = null) -> bool:
 	if _mech == null or not _mech.is_inside_tree() or target == null or not is_instance_valid(target):
 		return true
+	var target_id: int = target.get_instance_id()
+	var is_my_tick: bool = ((_raycast_frame_counter + _raycast_phase) % RAYCAST_THROTTLE_INTERVAL) == 0
+	if _los_cache.has(target_id):
+		var cached_entry: Dictionary = _los_cache[target_id] as Dictionary
+		var age: int = _raycast_frame_counter - int(cached_entry.get("tick", -999))
+		if age > 0 and age < RAYCAST_THROTTLE_INTERVAL and not is_my_tick:
+			return bool(cached_entry.get("result", true))
+
 	var world_3d: World3D = _mech.get_world_3d()
 	if world_3d == null:
 		return true
@@ -1507,24 +1539,33 @@ func _has_line_of_sight(from_pos: Vector3, target: Node3D, bb: AIBlackboard = nu
 	var target_y_offset: float = 2.75 if _is_base_core(target, resolved_bb) else 1.5
 	var end: Vector3 = _get_node_pos(target) + Vector3(0.0, target_y_offset, 0.0)
 	if start.distance_squared_to(end) < 0.25:
+		_los_cache[target_id] = {"result": true, "tick": _raycast_frame_counter}
 		return true
-	var query := PhysicsRayQueryParameters3D.create(start, end, 1, [_mech.get_rid()])
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	var hit: Dictionary = space_state.intersect_ray(query)
+	if _los_ray_query == null:
+		_los_ray_query = PhysicsRayQueryParameters3D.new()
+		_los_ray_query.collision_mask = 1
+		_los_ray_query.collide_with_areas = false
+		_los_ray_query.collide_with_bodies = true
+	_los_ray_query.from = start
+	_los_ray_query.to = end
+	_los_ray_query.exclude = [_mech.get_rid()]
+	var hit: Dictionary = space_state.intersect_ray(_los_ray_query)
+	var has_los: bool = false
 	if hit.is_empty():
-		return true
-	var collider: Object = hit.get("collider", null)
-	if collider == target:
-		return true
-	if collider is Node:
-		var col_node := collider as Node
-		if target.is_ancestor_of(col_node) or col_node.is_ancestor_of(target):
-			return true
-		# Allow shooting through/breaking destructible barricades and past other mechs
-		if col_node.is_in_group("destructible_barricades") or col_node is MechBase:
-			return true
-	return false
+		has_los = true
+	else:
+		var collider: Object = hit.get("collider", null)
+		if collider == target:
+			has_los = true
+		elif collider is Node:
+			var col_node := collider as Node
+			if target.is_ancestor_of(col_node) or col_node.is_ancestor_of(target):
+				has_los = true
+			# Allow shooting through/breaking destructible barricades and past other mechs
+			elif col_node.is_in_group("destructible_barricades") or col_node is MechBase:
+				has_los = true
+	_los_cache[target_id] = {"result": has_los, "tick": _raycast_frame_counter}
+	return has_los
 
 
 func _get_obstacle_avoider() -> RefCounted:

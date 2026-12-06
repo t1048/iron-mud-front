@@ -25,46 +25,33 @@ uniform float metallic_value : hint_range(0.0, 1.0) = 0.0;
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 
-float hash31(vec3 p) {
-	vec3 p3 = fract(p * 0.1031);
+float hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
 }
 
-float value_noise3(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	vec3 u = f * f * (3.0 - 2.0 * f);
+float value_noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
 
-	float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
-	float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
-	float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
-	float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
-	float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
-	float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
-	float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
-	float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+	float n00 = hash21(i);
+	float n10 = hash21(i + vec2(1.0, 0.0));
+	float n01 = hash21(i + vec2(0.0, 1.0));
+	float n11 = hash21(i + vec2(1.0, 1.0));
 
-	float nx00 = mix(n000, n100, u.x);
-	float nx10 = mix(n010, n110, u.x);
-	float nx01 = mix(n001, n101, u.x);
-	float nx11 = mix(n011, n111, u.x);
-
-	float nxy0 = mix(nx00, nx10, u.y);
-	float nxy1 = mix(nx01, nx11, u.y);
-	return mix(nxy0, nxy1, u.z);
+	return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
 }
 
-float fbm3(vec3 p) {
-	float value = 0.0;
-	float amplitude = 0.55;
-	vec3 pos = p;
-	for (int i = 0; i < 3; i++) {
-		value += amplitude * value_noise3(pos);
-		pos = pos * 2.13 + vec3(9.4, 3.8, 11.2);
-		amplitude *= 0.5;
-	}
-	return value;
+float fbm2(vec2 p) {
+	float v0 = value_noise2(p);
+	float v1 = value_noise2(p * 2.13 + vec2(9.4, 3.8));
+	return v0 * 0.65 + v1 * 0.35;
+}
+
+vec2 project32(vec3 p) {
+	return p.xz + vec2(p.y * 0.73, p.y * 0.41);
 }
 
 void vertex() {
@@ -74,25 +61,43 @@ void vertex() {
 
 void fragment() {
 	vec3 wp = v_world_pos * world_scale;
+	vec2 wp2 = project32(wp);
+	float cam_dist = length(VERTEX);
+	float detail_fade = 1.0 - smoothstep(35.0, 85.0, cam_dist);
 
-	// Broad world-space weathered concrete grime and fine grit.
-	float broad_grime = fbm3(wp);
-	float fine_grit = value_noise3(wp * 8.5);
-	float grime_mask = clamp(broad_grime * grime_strength + (fine_grit - 0.5) * 0.14, 0.0, 0.9);
+	// Broad world-space weathered concrete grime and fine grit (2D lattice noise + distance LOD).
+	float grime_mask = 0.0;
+	if (grime_strength > 0.001) {
+		float broad_grime = fbm2(wp2);
+		float fine_grit = 0.5;
+		if (detail_fade > 0.01) {
+			fine_grit = value_noise2(wp2 * 8.5 + vec2(4.7, 1.9));
+		}
+		grime_mask = clamp(broad_grime * grime_strength + (fine_grit - 0.5) * 0.14 * detail_fade, 0.0, 0.9);
+	}
 
-	// Procedural crack lines using ridged noise contours.
-	float crack_field_a = abs(fbm3(wp * 2.4 + vec3(5.1, 2.3, 1.7)) - 0.5);
-	float crack_field_b = abs(fbm3(wp * 4.8 + vec3(12.7, 6.4, 3.9)) - 0.5);
-	float crack_line_a = 1.0 - smoothstep(0.01, 0.055, crack_field_a);
-	float crack_line_b = 1.0 - smoothstep(0.01, 0.045, crack_field_b);
-	float crack_mask = clamp(max(crack_line_a, crack_line_b * 0.65) * crack_strength, 0.0, 1.0);
+	// Procedural crack lines using lightweight 2D ridged noise contours.
+	float crack_mask = 0.0;
+	if (crack_strength > 0.001) {
+		float crack_field_a = abs(fbm2(wp2 * 2.4 + vec2(5.1, 2.3)) - 0.5);
+		float crack_line_a = 1.0 - smoothstep(0.01, 0.055, crack_field_a);
+		float crack_line_b = 0.0;
+		if (detail_fade > 0.01) {
+			float crack_field_b = abs(value_noise2(wp2 * 4.8 + vec2(12.7, 6.4)) - 0.5);
+			crack_line_b = (1.0 - smoothstep(0.01, 0.045, crack_field_b)) * detail_fade;
+		}
+		crack_mask = clamp(max(crack_line_a, crack_line_b * 0.65) * crack_strength, 0.0, 1.0);
+	}
 
-	// Mud edge tint near ground level and damp lower edges.
-	float mud_noise = fbm3(v_world_pos * 1.35 + vec3(3.2, 0.0, 7.8));
-	float mud_edge_h = v_world_pos.y + (mud_noise - 0.5) * mud_blend;
-	float low_mask = 1.0 - smoothstep(mud_height - mud_blend, mud_height + mud_blend * 0.4, mud_edge_h);
-	float wall_damp = mix(1.0, 0.72, clamp(abs(v_world_normal.y), 0.0, 1.0));
-	float mud_mask = clamp(low_mask * wall_damp * mud_strength, 0.0, 1.0);
+	// Mud edge tint near ground level and damp lower edges (skip noise above mud band).
+	float mud_mask = 0.0;
+	if (mud_strength > 0.001 && v_world_pos.y < mud_height + mud_blend * 1.5) {
+		float mud_noise = value_noise2(project32(v_world_pos * 1.35) + vec2(3.2, 7.8));
+		float mud_edge_h = v_world_pos.y + (mud_noise - 0.5) * mud_blend;
+		float low_mask = 1.0 - smoothstep(mud_height - mud_blend, mud_height + mud_blend * 0.4, mud_edge_h);
+		float wall_damp = mix(1.0, 0.72, clamp(abs(v_world_normal.y), 0.0, 1.0));
+		mud_mask = clamp(low_mask * wall_damp * mud_strength, 0.0, 1.0);
+	}
 
 	vec3 col = concrete_color.rgb;
 	if (use_albedo_tex) {

@@ -16,6 +16,23 @@ size = Vector3(0.29, 0.29, 0.29)
 offsets = PackedFloat32Array(0, 0.32, 1)
 colors = PackedColorArray(0.36, 0.33, 0.29, 0.76, 0.22, 0.21, 0.19, 0.4, 0.14, 0.14, 0.13, 0)
 
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_muzzle_smoke"]
+gradient = SubResource("Gradient_muzzle_smoke")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_smoke"]
+direction = Vector3(0, 0.18, -1)
+spread = 32.0
+initial_velocity_min = 3.2
+initial_velocity_max = 8.0
+angular_velocity_min = -110.0
+angular_velocity_max = 110.0
+gravity = Vector3(0, 1.4, 0)
+damping_min = 4.2
+damping_max = 7.0
+scale_min = 0.55
+scale_max = 1.55
+color_ramp = SubResource("GradientTexture1D_muzzle_smoke")
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_spark"]
 shading_mode = 0
 albedo_color = Color(1, 0.84, 0.36, 1)
@@ -26,6 +43,15 @@ emission_energy_multiplier = 4.2
 [sub_resource type="BoxMesh" id="BoxMesh_spark"]
 material = SubResource("StandardMaterial3D_spark")
 size = Vector3(0.06, 0.06, 0.28)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_spark"]
+direction = Vector3(0, 0.04, -1)
+spread = 24.0
+initial_velocity_min = 9.0
+initial_velocity_max = 18.0
+gravity = Vector3(0, -8.5, 0)
+scale_min = 0.45
+scale_max = 1.1
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_flash"]
 shading_mode = 0
@@ -47,40 +73,25 @@ script = ExtResource("1_impact_vfx")
 lifetime = 0.65
 flash_duration = 0.065
 
-[node name="SmokeParticles" type="CPUParticles3D" parent="."]
+[node name="SmokeParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 13
 lifetime = 0.55
 one_shot = true
 explosiveness = 0.88
-mesh = SubResource("BoxMesh_smoke")
-direction = Vector3(0, 0.18, -1)
-spread = 32.0
-gravity = Vector3(0, 1.4, 0)
-initial_velocity_min = 3.2
-initial_velocity_max = 8.0
-angular_velocity_min = -110.0
-angular_velocity_max = 110.0
-damping_min = 4.2
-damping_max = 7.0
-scale_amount_min = 0.55
-scale_amount_max = 1.55
-color_ramp = SubResource("Gradient_muzzle_smoke")
+process_material = SubResource("ParticleProcessMaterial_smoke")
+draw_pass_1 = SubResource("BoxMesh_smoke")
 
-[node name="SparkParticles" type="CPUParticles3D" parent="."]
+[node name="SparkParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 10
 lifetime = 0.24
 one_shot = true
 explosiveness = 1.0
-mesh = SubResource("BoxMesh_spark")
-direction = Vector3(0, 0.04, -1)
-spread = 24.0
-gravity = Vector3(0, -8.5, 0)
-initial_velocity_min = 9.0
-initial_velocity_max = 18.0
-scale_amount_min = 0.45
-scale_amount_max = 1.1
+process_material = SubResource("ParticleProcessMaterial_spark")
+draw_pass_1 = SubResource("BoxMesh_spark")
 
 [node name="FlashMesh" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.3)

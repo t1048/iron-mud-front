@@ -4,6 +4,10 @@ extends Node3D
 signal impacted(hit_pos: Vector3, hit_normal: Vector3, collider: Object)
 
 const IMPACT_VFX_SCENE: PackedScene = preload("res://scenes/vfx/ImpactVFX.tscn")
+const VFX_POOL_MANAGER_PATH: String = "res://scripts/vfx/VfxPoolManager.gd"
+
+static var _vfx_pool_script_checked: bool = false
+static var _vfx_pool_script: Script = null
 
 @export var velocity: Vector3 = Vector3.ZERO
 @export var gravity: float = 9.8
@@ -22,10 +26,54 @@ var _age: float = 0.0
 var _has_impacted: bool = false
 var _exclude_rids: Array[RID] = []
 var _exclude_rids_dirty: bool = true
+var _is_pooled: bool = false
+var _body_ray_query: PhysicsRayQueryParameters3D = null
+var _hitbox_ray_query: PhysicsRayQueryParameters3D = null
+var _hitbox_exclude_scratch: Array[RID] = []
+var _audio_manager_cache: Node = null
 
 
 func _ready() -> void:
+	_ensure_ray_queries()
 	orient_to_velocity()
+
+
+func set_pooled(pooled_flag: bool) -> void:
+	_is_pooled = pooled_flag
+
+
+func is_pooled() -> bool:
+	return _is_pooled
+
+
+func reset_for_pool() -> void:
+	_age = 0.0
+	_has_impacted = false
+	velocity = Vector3.ZERO
+	gravity = 9.8
+	damage = 15.0
+	max_lifetime = 4.0
+	team_id = -1
+	owner_body = null
+	_exclude_rids = []
+	_exclude_rids_dirty = true
+	_hitbox_exclude_scratch.clear()
+	for conn: Dictionary in impacted.get_connections():
+		var cb: Variant = conn.get("callable", Callable())
+		if cb is Callable and impacted.is_connected(cb as Callable):
+			impacted.disconnect(cb as Callable)
+
+
+func _ensure_ray_queries() -> void:
+	if _body_ray_query == null:
+		_body_ray_query = PhysicsRayQueryParameters3D.new()
+		_body_ray_query.collide_with_areas = false
+		_body_ray_query.collide_with_bodies = true
+	if _hitbox_ray_query == null:
+		_hitbox_ray_query = PhysicsRayQueryParameters3D.new()
+		_hitbox_ray_query.collide_with_areas = true
+		_hitbox_ray_query.collide_with_bodies = false
+		_hitbox_ray_query.hit_from_inside = true
 
 
 func orient_to_velocity() -> void:
@@ -48,7 +96,7 @@ func _physics_process(delta: float) -> void:
 
 	_age += delta
 	if _age >= max_lifetime:
-		queue_free()
+		_finish_projectile()
 		return
 
 	velocity.y -= gravity * delta
@@ -79,17 +127,29 @@ func _physics_process(delta: float) -> void:
 
 
 func _rebuild_exclude_rids() -> void:
-	_exclude_rids.clear()
 	_exclude_rids_dirty = false
 	if owner_body == null or not is_instance_valid(owner_body):
+		_exclude_rids = []
 		return
+	if owner_body is MechBase:
+		_exclude_rids = (owner_body as MechBase).get_collision_rids()
+		return
+	if owner_body.has_method("get_collision_rids"):
+		var cached_val: Variant = owner_body.call("get_collision_rids")
+		if cached_val is Array:
+			var typed_rids: Array[RID] = []
+			typed_rids.assign(cached_val)
+			_exclude_rids = typed_rids
+			return
+	var rids: Array[RID] = []
 	if owner_body is CollisionObject3D:
-		_exclude_rids.append((owner_body as CollisionObject3D).get_rid())
+		rids.append((owner_body as CollisionObject3D).get_rid())
 	for child: Node in owner_body.find_children("", "CollisionObject3D", true, false):
 		if child is CollisionObject3D:
 			var rid: RID = (child as CollisionObject3D).get_rid()
-			if not _exclude_rids.has(rid):
-				_exclude_rids.append(rid)
+			if not rids.has(rid):
+				rids.append(rid)
+	_exclude_rids = rids
 
 
 func _raycast_impact(
@@ -97,14 +157,13 @@ func _raycast_impact(
 	from_pos: Vector3,
 	to_pos: Vector3
 ) -> Dictionary:
+	_ensure_ray_queries()
 	var hitbox_result: Dictionary = _raycast_part_hitbox(space_state, from_pos, to_pos)
 
-	var body_query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
-	body_query.collide_with_areas = false
-	body_query.collide_with_bodies = true
-	if not _exclude_rids.is_empty():
-		body_query.exclude = _exclude_rids
-	var body_result: Dictionary = space_state.intersect_ray(body_query)
+	_body_ray_query.from = from_pos
+	_body_ray_query.to = to_pos
+	_body_ray_query.exclude = _exclude_rids
+	var body_result: Dictionary = space_state.intersect_ray(_body_ray_query)
 
 	if hitbox_result.is_empty():
 		return body_result
@@ -124,16 +183,13 @@ func _raycast_part_hitbox(
 	from_pos: Vector3,
 	to_pos: Vector3
 ) -> Dictionary:
-	var excluded: Array[RID] = _exclude_rids.duplicate()
+	_hitbox_ray_query.from = from_pos
+	_hitbox_ray_query.to = to_pos
+	var using_scratch: bool = false
 	for _attempt in range(8):
-		var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos)
-		query.collide_with_areas = true
-		query.collide_with_bodies = false
-		query.hit_from_inside = true
-		if not excluded.is_empty():
-			query.exclude = excluded
+		_hitbox_ray_query.exclude = _hitbox_exclude_scratch if using_scratch else _exclude_rids
 
-		var result: Dictionary = space_state.intersect_ray(query)
+		var result: Dictionary = space_state.intersect_ray(_hitbox_ray_query)
 		if result.is_empty():
 			return {}
 
@@ -149,8 +205,12 @@ func _raycast_part_hitbox(
 
 		if collider is CollisionObject3D:
 			var rid: RID = (collider as CollisionObject3D).get_rid()
-			if not excluded.has(rid):
-				excluded.append(rid)
+			if not using_scratch:
+				_hitbox_exclude_scratch.clear()
+				_hitbox_exclude_scratch.append_array(_exclude_rids)
+				using_scratch = true
+			if not _hitbox_exclude_scratch.has(rid):
+				_hitbox_exclude_scratch.append(rid)
 				continue
 		break
 	return {}
@@ -217,19 +277,64 @@ func _handle_impact(hit_pos: Vector3, hit_normal: Vector3, collider: Object) -> 
 	_spawn_impact_vfx(hit_pos, hit_normal)
 	_notify_audio_impact(hit_pos, collider)
 	impacted.emit(hit_pos, hit_normal, collider)
+	_finish_projectile()
+
+
+func _finish_projectile() -> void:
+	if _is_pooled:
+		var pool: Node = _get_vfx_pool()
+		if pool != null and pool.has_method("release_projectile"):
+			reset_for_pool()
+			pool.call("release_projectile", self)
+			return
 	queue_free()
 
 
-func _notify_audio_impact(hit_pos: Vector3, collider: Object) -> void:
+func _get_vfx_pool() -> Node:
+	if not _vfx_pool_script_checked:
+		_vfx_pool_script_checked = true
+		if ResourceLoader.exists(VFX_POOL_MANAGER_PATH):
+			var res: Resource = ResourceLoader.load(VFX_POOL_MANAGER_PATH)
+			if res is Script:
+				_vfx_pool_script = res as Script
+	if _vfx_pool_script != null:
+		var inst: Variant = _vfx_pool_script.get("instance")
+		if inst is Node and is_instance_valid(inst):
+			return inst as Node
+	if is_inside_tree():
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			var found: Node = tree.get_first_node_in_group("vfx_pool_manager")
+			if found != null and is_instance_valid(found):
+				return found
+	return null
+
+
+func _get_audio_manager() -> Node:
+	if AudioManager.instance != null and is_instance_valid(AudioManager.instance):
+		_audio_manager_cache = AudioManager.instance
+		return _audio_manager_cache
+	if _audio_manager_cache != null and is_instance_valid(_audio_manager_cache):
+		return _audio_manager_cache
 	if not is_inside_tree():
-		return
+		return null
 	var tree: SceneTree = get_tree()
 	if tree == null:
+		return null
+	var found: Node = tree.get_first_node_in_group("audio_manager")
+	if found != null and is_instance_valid(found):
+		_audio_manager_cache = found
+		return _audio_manager_cache
+	return null
+
+
+func _notify_audio_impact(hit_pos: Vector3, collider: Object) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr == null:
 		return
 	var is_metal: bool = _is_metal_collider(collider)
-	for node: Node in tree.get_nodes_in_group("audio_manager"):
-		if node.has_method("play_impact"):
-			node.call("play_impact", hit_pos, is_metal)
+	if audio_mgr.has_method("play_impact"):
+		audio_mgr.call("play_impact", hit_pos, is_metal)
 
 
 func _is_metal_collider(collider: Object) -> bool:
@@ -249,6 +354,11 @@ func _is_metal_collider(collider: Object) -> bool:
 
 
 func _spawn_impact_vfx(hit_pos: Vector3, hit_normal: Vector3) -> void:
+	var pool: Node = _get_vfx_pool()
+	if pool != null and pool.has_method("spawn_vfx"):
+		var pooled: Variant = pool.call("spawn_vfx", &"impact", hit_pos, Basis.IDENTITY, {"normal": hit_normal, "surface_normal": hit_normal})
+		if pooled != null:
+			return
 	if IMPACT_VFX_SCENE == null:
 		return
 	var parent_node: Node = _get_spawn_parent()

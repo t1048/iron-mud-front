@@ -65,6 +65,7 @@ var _dust_particles: CPUParticles3D = null
 var _impact_ring_particles: CPUParticles3D = null
 var _gouge_material: StandardMaterial3D = null
 var _gouge_mesh: BoxMesh = null
+var _audio_manager_cache: Node = null
 
 
 func _ready() -> void:
@@ -72,7 +73,13 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_set_audio_grind(false, 0.0, 0.0)
+	if _grind_audio_active:
+		_grind_audio_active = false
+		var audio_mgr: Node = _get_audio_manager(false)
+		if audio_mgr != null and audio_mgr.has_method("set_turnpick_grind"):
+			var src_id: int = _mech.get_instance_id() if (_mech != null and is_instance_valid(_mech)) else get_instance_id()
+			audio_mgr.call("set_turnpick_grind", false, 0.0, src_id, 0.0)
+	_audio_manager_cache = null
 	_clear_all_skid_gouges()
 	_clear_leg_bracing()
 
@@ -892,41 +899,45 @@ func _get_spike_world_position() -> Vector3:
 	return Vector3.ZERO
 
 
-func _notify_audio_plant(world_pos: Vector3) -> void:
-	if not is_inside_tree():
-		return
+func _get_audio_manager(allow_tree_lookup: bool = true) -> Node:
+	if AudioManager.instance != null and is_instance_valid(AudioManager.instance):
+		_audio_manager_cache = AudioManager.instance
+		return _audio_manager_cache
+	if _audio_manager_cache != null and is_instance_valid(_audio_manager_cache):
+		return _audio_manager_cache
+	if not allow_tree_lookup or not is_inside_tree():
+		return null
 	var tree: SceneTree = get_tree()
 	if tree == null:
-		return
-	for node: Node in tree.get_nodes_in_group("audio_manager"):
-		if node.has_method("play_turnpick_plant"):
-			node.call("play_turnpick_plant", world_pos)
+		return null
+	var found: Node = tree.get_first_node_in_group("audio_manager")
+	if found != null and is_instance_valid(found):
+		_audio_manager_cache = found
+		return _audio_manager_cache
+	return null
+
+
+func _notify_audio_plant(world_pos: Vector3) -> void:
+	var audio_mgr: Node = _get_audio_manager(true)
+	if audio_mgr != null and audio_mgr.has_method("play_turnpick_plant"):
+		audio_mgr.call("play_turnpick_plant", world_pos)
 
 
 func _set_audio_grind(active: bool, intensity: float, speed_ratio: float = 1.0) -> void:
 	if not active and not _grind_audio_active:
 		return
 	_grind_audio_active = active
-	if not is_inside_tree():
-		return
-	var tree: SceneTree = get_tree()
-	if tree == null:
+	var audio_mgr: Node = _get_audio_manager(true)
+	if audio_mgr == null or not audio_mgr.has_method("set_turnpick_grind"):
 		return
 	var src_id: int = _mech.get_instance_id() if (_mech != null and is_instance_valid(_mech)) else get_instance_id()
-	for node: Node in tree.get_nodes_in_group("audio_manager"):
-		if node.has_method("set_turnpick_grind"):
-			node.call("set_turnpick_grind", active, intensity, src_id, speed_ratio)
+	audio_mgr.call("set_turnpick_grind", active, intensity, src_id, speed_ratio)
 
 
 func _notify_audio_retract(world_pos: Vector3) -> void:
-	if not is_inside_tree():
-		return
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return
-	for node: Node in tree.get_nodes_in_group("audio_manager"):
-		if node.has_method("play_turnpick_retract"):
-			node.call("play_turnpick_retract", world_pos)
+	var audio_mgr: Node = _get_audio_manager(true)
+	if audio_mgr != null and audio_mgr.has_method("play_turnpick_retract"):
+		audio_mgr.call("play_turnpick_retract", world_pos)
 
 
 func _get_active_camera_rig() -> Node:

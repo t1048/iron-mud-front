@@ -7,6 +7,8 @@ const POOL_3D_SIZE := 14
 const MIN_SAFE_DB := -36.0
 const MAX_SAFE_DB := -2.0
 
+static var instance: AudioManager = null
+
 var _initialized: bool = false
 var _streams: Dictionary = {}
 var _pool_2d: Array[AudioStreamPlayer] = []
@@ -22,6 +24,23 @@ var _turnpick_grind_sources: Dictionary = {}
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _play_counts: Dictionary = {}
+
+
+func _enter_tree() -> void:
+	instance = self
+
+
+func _exit_tree() -> void:
+	stop_all()
+	if instance == self:
+		instance = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		stop_all()
+		if instance == self:
+			instance = null
 
 
 func _ready() -> void:
@@ -436,21 +455,22 @@ func play_pile_bunker_sfx(event_name: String, world_pos: Vector3 = Vector3.ZERO)
 
 
 func stop_all() -> void:
-	_ensure_initialized()
-	for p2d in _pool_2d:
-		if p2d.playing:
-			p2d.stop()
-	for p3d in _pool_3d:
-		if p3d.playing:
-			p3d.stop()
-	if _roller_player != null and _roller_player.playing:
-		_roller_player.stop()
-	if _drift_player != null and _drift_player.playing:
-		_drift_player.stop()
-	if _ambience_player != null and _ambience_player.playing:
-		_ambience_player.stop()
 	_turnpick_grind_sources.clear()
-	if _turnpick_grind_player != null and _turnpick_grind_player.playing:
+	if not _initialized:
+		return
+	for p2d: AudioStreamPlayer in _pool_2d:
+		if p2d != null and is_instance_valid(p2d) and p2d.playing:
+			p2d.stop()
+	for p3d: AudioStreamPlayer3D in _pool_3d:
+		if p3d != null and is_instance_valid(p3d) and p3d.playing:
+			p3d.stop()
+	if _roller_player != null and is_instance_valid(_roller_player) and _roller_player.playing:
+		_roller_player.stop()
+	if _drift_player != null and is_instance_valid(_drift_player) and _drift_player.playing:
+		_drift_player.stop()
+	if _ambience_player != null and is_instance_valid(_ambience_player) and _ambience_player.playing:
+		_ambience_player.stop()
+	if _turnpick_grind_player != null and is_instance_valid(_turnpick_grind_player) and _turnpick_grind_player.playing:
 		_turnpick_grind_player.stop()
 
 

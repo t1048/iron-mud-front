@@ -10,6 +10,7 @@ var whisker_angle_deg: float = DEFAULT_WHISKER_ANGLE_DEG
 var ray_height_offset: float = DEFAULT_RAY_HEIGHT_OFFSET
 var collision_mask: int = DEFAULT_COLLISION_MASK
 var walkable_slope_normal_y: float = DEFAULT_WALKABLE_SLOPE_NORMAL_Y
+var _ray_query: PhysicsRayQueryParameters3D = null
 
 
 func compute_avoidance_dir(
@@ -111,10 +112,15 @@ func _cast_ray(
 	distance: float,
 	exclude_rids: Array[RID]
 ) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir * distance, collision_mask, exclude_rids)
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	var hit: Dictionary = space_state.intersect_ray(query)
+	if _ray_query == null:
+		_ray_query = PhysicsRayQueryParameters3D.new()
+		_ray_query.collide_with_areas = false
+		_ray_query.collide_with_bodies = true
+	_ray_query.from = from
+	_ray_query.to = from + dir * distance
+	_ray_query.collision_mask = collision_mask
+	_ray_query.exclude = exclude_rids
+	var hit: Dictionary = space_state.intersect_ray(_ray_query)
 	if not hit.is_empty() and hit.has("normal"):
 		var normal: Vector3 = hit["normal"]
 		if normal.y >= walkable_slope_normal_y:

@@ -13,6 +13,7 @@ const COLOR_ENEMY := Color(0.92, 0.28, 0.16, 1.0)
 const COLOR_REBUILDING := Color(0.95, 0.64, 0.12, 1.0)
 const COLOR_OFFLINE := Color(0.18, 0.16, 0.15, 1.0)
 const SMOKE_CQB_VISIBLE_RANGE: float = 12.0
+const TARGET_SCAN_INTERVAL: float = 0.1
 
 @export var team_id: int = 0
 @export_enum("autocannon", "heavy_mg", "heavy_cannon") var turret_tier: String = "autocannon"
@@ -34,6 +35,9 @@ var _current_target: Node3D = null
 var _status_material: StandardMaterial3D = null
 var _tier_applied: bool = false
 var _last_shot_smoke_muzzle_flash: bool = false
+var _scan_timer: float = 0.0
+var _has_scanned_once: bool = false
+var _los_ray_query: PhysicsRayQueryParameters3D = null
 
 @onready var _turret_head: Node3D = get_node_or_null("TurretHead") as Node3D
 @onready var _gun_pitch_pivot: Node3D = get_node_or_null("TurretHead/GunPitchPivot") as Node3D
@@ -50,6 +54,8 @@ func _ready() -> void:
 	_destroyed = false
 	_rebuild_timer = 0.0
 	_fire_cooldown = 0.0
+	_scan_timer = fmod(float(absi(get_instance_id() % 10)) * (TARGET_SCAN_INTERVAL * 0.1), TARGET_SCAN_INTERVAL)
+	_has_scanned_once = false
 	_setup_visual_materials()
 	_update_visuals()
 
@@ -116,6 +122,7 @@ func force_rebuild() -> void:
 	_rebuild_timer = 0.0
 	current_hp = maxf(max_hp, 1.0)
 	_fire_cooldown = 0.0
+	_has_scanned_once = false
 	if _gun_pitch_pivot != null:
 		_gun_pitch_pivot.rotation.x = 0.0
 	_update_visuals()
@@ -129,7 +136,6 @@ func step_turret(delta: float) -> void:
 
 	if _destroyed:
 		_rebuild_timer = maxf(0.0, _rebuild_timer - dt)
-		_update_visuals()
 		if _rebuild_timer <= 0.0:
 			force_rebuild()
 		return
@@ -137,7 +143,15 @@ func step_turret(delta: float) -> void:
 	if _fire_cooldown > 0.0:
 		_fire_cooldown = maxf(0.0, _fire_cooldown - dt)
 
-	_current_target = find_best_target()
+	if _current_target != null and (not is_instance_valid(_current_target) or not _is_hostile_alive_target(_current_target)):
+		_current_target = null
+
+	_scan_timer += dt
+	if not _has_scanned_once or _scan_timer >= TARGET_SCAN_INTERVAL:
+		_scan_timer = fmod(_scan_timer, TARGET_SCAN_INTERVAL)
+		_has_scanned_once = true
+		_current_target = find_best_target()
+
 	if _current_target == null:
 		return
 
@@ -421,11 +435,14 @@ func _has_line_of_sight(origin: Vector3, target_pos: Vector3, target_node: Node3
 	if space == null:
 		return true
 
-	var query := PhysicsRayQueryParameters3D.create(origin, target_pos)
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	query.exclude = [get_rid()]
-	var hit: Dictionary = space.intersect_ray(query)
+	if _los_ray_query == null:
+		_los_ray_query = PhysicsRayQueryParameters3D.new()
+		_los_ray_query.collide_with_areas = false
+		_los_ray_query.collide_with_bodies = true
+		_los_ray_query.exclude = [get_rid()]
+	_los_ray_query.from = origin
+	_los_ray_query.to = target_pos
+	var hit: Dictionary = space.intersect_ray(_los_ray_query)
 	if hit.is_empty():
 		return true
 	var collider: Object = hit.get("collider", null)

@@ -8,6 +8,9 @@ const LOADOUT_UI_PATH: String = "res://scenes/ui/LoadoutSelectUI.tscn"
 const MATCH_RESULT_UI_PATH: String = "res://scenes/ui/MatchResultUI.tscn"
 const SETTINGS_UI_PATH: String = "res://scenes/ui/SettingsUI.tscn"
 const TITLE_SCREEN_PATH: String = "res://scenes/TitleScreen.tscn"
+const VFX_POOL_MANAGER_PATH: String = "res://scripts/vfx/VfxPoolManager.gd"
+const AI_BLACKBOARD_UPDATE_INTERVAL: float = 0.1
+const MINIMAP_UPDATE_INTERVAL: float = 0.08
 const MECH_PATHS: Array[String] = [
 	"res://scenes/mechs/BipedRollerMech.tscn",
 	"res://scenes/mechs/QuadTankMech.tscn",
@@ -60,6 +63,7 @@ var match_manager: MatchManager = null
 var squad_roster: SquadRosterManager = null
 var radio_system: RadioCommandSystem = null
 var audio_manager: AudioManager = null
+var vfx_pool_manager: Node = null
 var input_provider: PlayerInputProvider = null
 var active_mech: CharacterBody3D = null
 
@@ -87,11 +91,19 @@ var _player_respawn_remaining: float = 0.0
 var _loadout_in_place_mode: bool = false
 var _loadout_opened_station: Node = null
 var _loadout_denied_prompt_timer: float = 0.0
+var _ai_blackboard_timer: float = 0.0
+var _ai_blackboards_initialized: bool = false
+var _bb_friendly: AIBlackboard = null
+var _bb_enemy: AIBlackboard = null
+var _minimap_update_timer: float = 0.0
+var _minimap_initialized: bool = false
+var _muzzle_reticle_ray_query: PhysicsRayQueryParameters3D = null
 
 
 func _ready() -> void:
 	_load_presets_and_weapons()
 	_setup_audio_manager()
+	_setup_vfx_pool_manager()
 	_setup_test_field()
 	_setup_input_provider()
 	_setup_camera_rig()
@@ -113,11 +125,20 @@ func _ready() -> void:
 		_spawn_mech(_current_mech_index, false)
 
 	_update_ai_blackboards()
-	_update_tactical_hud(0.0)
+	_update_tactical_hud(0.0, 0.0, true)
 
 	var sm: Node = _get_settings_manager()
 	if sm != null and sm.has_method("consume_pending_open_loadout") and bool(sm.call("consume_pending_open_loadout")):
 		open_loadout_menu()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_prepare_shutdown()
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			tree.paused = false
+			tree.quit()
 
 
 func _exit_tree() -> void:
@@ -226,13 +247,16 @@ func _physics_process(delta: float) -> void:
 	if match_ended:
 		_clear_ai_blackboards()
 	else:
-		_update_ai_blackboards()
+		_ai_blackboard_timer += delta
+		if not _ai_blackboards_initialized or _ai_blackboard_timer >= AI_BLACKBOARD_UPDATE_INTERVAL:
+			_ai_blackboard_timer = 0.0
+			_update_ai_blackboards()
 
 	_update_roller_audio(overlay_open or match_ended)
 	_update_hud()
 	_update_station_hud_prompt()
 	_update_muzzle_reticle(aim_world_point, has_aim_point and not overlay_open and not match_ended)
-	_update_tactical_hud(aim_yaw)
+	_update_tactical_hud(aim_yaw, delta)
 
 
 func switch_mech() -> void:
@@ -501,6 +525,7 @@ func get_settings_ui() -> Control:
 
 
 func return_to_title() -> void:
+	_prepare_shutdown()
 	var tree := get_tree()
 	if tree != null:
 		tree.paused = false
@@ -508,6 +533,16 @@ func return_to_title() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if tree != null:
 		tree.change_scene_to_file(TITLE_SCREEN_PATH)
+
+
+func _prepare_shutdown() -> void:
+	set_physics_process(false)
+	set_process(false)
+	if is_instance_valid(audio_manager):
+		if audio_manager.has_method("stop_all"):
+			audio_manager.call("stop_all")
+		else:
+			audio_manager.update_roller_audio(0.0, false, false)
 
 
 func is_match_result_visible() -> bool:
@@ -585,6 +620,7 @@ func issue_player_radio_command(command_id: String) -> Dictionary:
 
 	var label: String = radio_system.get_command_label(cmd)
 	_set_status_message("RADIO [%s]: %s" % [cmd, label], 3.0)
+	_ai_blackboard_timer = AI_BLACKBOARD_UPDATE_INTERVAL
 	return order
 
 
@@ -866,6 +902,7 @@ func _on_settings_menu_closed() -> void:
 
 
 func _on_quit_game_requested() -> void:
+	_prepare_shutdown()
 	var tree := get_tree()
 	if tree != null:
 		tree.paused = false
@@ -920,6 +957,25 @@ func _setup_audio_manager() -> void:
 	if not audio_manager.is_in_group("audio_manager"):
 		audio_manager.add_to_group("audio_manager")
 	audio_manager.start_ambience()
+
+
+func _setup_vfx_pool_manager() -> void:
+	vfx_pool_manager = get_node_or_null("VfxPoolManager")
+	if vfx_pool_manager == null and ResourceLoader.exists(VFX_POOL_MANAGER_PATH):
+		var pool_res: Resource = ResourceLoader.load(VFX_POOL_MANAGER_PATH)
+		if pool_res is Script and (pool_res as Script).can_instantiate():
+			var inst: Variant = (pool_res as Script).new()
+			if inst is Node:
+				vfx_pool_manager = inst as Node
+				vfx_pool_manager.name = "VfxPoolManager"
+				add_child(vfx_pool_manager)
+			elif inst is Object and not (inst is RefCounted):
+				(inst as Object).free()
+	if is_instance_valid(vfx_pool_manager):
+		if not vfx_pool_manager.is_in_group("vfx_pool_manager"):
+			vfx_pool_manager.add_to_group("vfx_pool_manager")
+		if vfx_pool_manager.has_method("warmup"):
+			vfx_pool_manager.call("warmup")
 
 
 func _setup_radio_system() -> void:
@@ -1237,19 +1293,29 @@ func _update_muzzle_reticle(aim_world_point: Vector3, enabled: bool) -> void:
 	var world: World3D = get_world_3d()
 	if world != null and world.direct_space_state != null:
 		var excluded: Array[RID] = []
-		if active_mech is CollisionObject3D:
-			excluded.append((active_mech as CollisionObject3D).get_rid())
-		for child in active_mech.find_children("", "CollisionObject3D", true, false):
-			if child is CollisionObject3D:
-				var rid: RID = (child as CollisionObject3D).get_rid()
-				if not excluded.has(rid):
-					excluded.append(rid)
+		if active_mech is MechBase:
+			excluded = (active_mech as MechBase).get_collision_rids()
+		elif active_mech.has_method("get_collision_rids"):
+			var cached_rids: Variant = active_mech.call("get_collision_rids")
+			if cached_rids is Array:
+				excluded.assign(cached_rids)
+		else:
+			if active_mech is CollisionObject3D:
+				excluded.append((active_mech as CollisionObject3D).get_rid())
+			for child in active_mech.find_children("", "CollisionObject3D", true, false):
+				if child is CollisionObject3D:
+					var rid: RID = (child as CollisionObject3D).get_rid()
+					if not excluded.has(rid):
+						excluded.append(rid)
 
-		var query := PhysicsRayQueryParameters3D.create(muzzle_pos, aim_world_point)
-		query.collide_with_bodies = true
-		query.collide_with_areas = false
-		query.exclude = excluded
-		var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+		if _muzzle_reticle_ray_query == null:
+			_muzzle_reticle_ray_query = PhysicsRayQueryParameters3D.new()
+			_muzzle_reticle_ray_query.collide_with_bodies = true
+			_muzzle_reticle_ray_query.collide_with_areas = false
+		_muzzle_reticle_ray_query.from = muzzle_pos
+		_muzzle_reticle_ray_query.to = aim_world_point
+		_muzzle_reticle_ray_query.exclude = excluded
+		var hit: Dictionary = world.direct_space_state.intersect_ray(_muzzle_reticle_ray_query)
 		if not hit.is_empty() and hit.has("position"):
 			var hit_pos: Vector3 = hit["position"] as Vector3
 			var hit_dist: float = muzzle_pos.distance_to(hit_pos)
@@ -1264,7 +1330,7 @@ func _update_muzzle_reticle(aim_world_point: Vector3, enabled: bool) -> void:
 	combat_hud.call("update_muzzle_reticle", impact_pos, true, is_blocked, is_soft_assisted)
 
 
-func _update_tactical_hud(aim_yaw: float) -> void:
+func _update_tactical_hud(aim_yaw: float, delta: float = 0.0, force_minimap: bool = false) -> void:
 	if not is_instance_valid(combat_hud):
 		return
 
@@ -1275,6 +1341,11 @@ func _update_tactical_hud(aim_yaw: float) -> void:
 			combat_hud.call("update_match_state", snapshot)
 
 	if combat_hud.has_method("update_minimap"):
+		_minimap_update_timer += maxf(0.0, delta)
+		if not force_minimap and _minimap_initialized and _minimap_update_timer < MINIMAP_UPDATE_INTERVAL:
+			return
+		_minimap_update_timer = 0.0
+		_minimap_initialized = true
 		var player_pos: Vector3 = active_mech.global_position if is_instance_valid(active_mech) else Vector3.ZERO
 		var player_yaw: float = aim_yaw
 		if not is_instance_valid(camera_rig) and is_instance_valid(active_mech):
@@ -1658,8 +1729,12 @@ func _on_rematch_requested() -> void:
 		squad_roster.reset_squads()
 	_refresh_loadout_spawn_points()
 	deploy_loadout(_current_role_id, _current_weapon_id, false, _get_initial_spawn_transform(), _current_gadget_id, _current_x_gadget_id, _current_part_paths)
+	_ai_blackboard_timer = 0.0
+	_ai_blackboards_initialized = false
+	_minimap_update_timer = 0.0
+	_minimap_initialized = false
 	_update_ai_blackboards()
-	_update_tactical_hud(0.0)
+	_update_tactical_hud(0.0, 0.0, true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1694,7 +1769,7 @@ func _update_ai_blackboards() -> void:
 			team0_radio = _normalize_radio_order_for_ai(raw_order)
 			team0_clock = maxf(0.0, float(raw_order.get("expires_at", 0.0)) - float(raw_order.get("remaining_time", 0.0)))
 
-	var bb_friendly: AIBlackboard = _build_team_blackboard(
+	_bb_friendly = _build_team_blackboard(
 		0,
 		friendly_mechs,
 		enemy_mechs,
@@ -1703,9 +1778,10 @@ func _update_ai_blackboards() -> void:
 		smoke_clouds,
 		team0_radio,
 		team0_clock,
-		recon_sensors
+		recon_sensors,
+		_bb_friendly
 	)
-	var bb_enemy: AIBlackboard = _build_team_blackboard(
+	_bb_enemy = _build_team_blackboard(
 		1,
 		enemy_mechs,
 		friendly_mechs,
@@ -1714,18 +1790,21 @@ func _update_ai_blackboards() -> void:
 		smoke_clouds,
 		{},
 		0.0,
-		recon_sensors
+		recon_sensors,
+		_bb_enemy
 	)
+	_ai_blackboards_initialized = true
 
 	for ctrl in squad_roster.get_all_ai_controllers(0):
 		if ctrl != null and is_instance_valid(ctrl) and ctrl.has_method("set_blackboard"):
-			ctrl.call("set_blackboard", bb_friendly)
+			ctrl.call("set_blackboard", _bb_friendly)
 	for ctrl in squad_roster.get_all_ai_controllers(1):
 		if ctrl != null and is_instance_valid(ctrl) and ctrl.has_method("set_blackboard"):
-			ctrl.call("set_blackboard", bb_enemy)
+			ctrl.call("set_blackboard", _bb_enemy)
 
 
 func _clear_ai_blackboards() -> void:
+	_ai_blackboards_initialized = false
 	if not is_instance_valid(squad_roster):
 		return
 	for ctrl in squad_roster.get_all_ai_controllers(-1):
@@ -1742,9 +1821,10 @@ func _build_team_blackboard(
 	smoke_clouds: Array,
 	active_order: Dictionary,
 	clock_time: float,
-	recon_sensors: Array = []
+	recon_sensors: Array = [],
+	reuse_bb: AIBlackboard = null
 ) -> AIBlackboard:
-	var bb := AIBlackboard.new()
+	var bb: AIBlackboard = reuse_bb if reuse_bb != null else AIBlackboard.new()
 	bb.team_id = team_id
 	bb.plants = _relay_plants
 	bb.friendly_core = friendly_core
@@ -1757,6 +1837,12 @@ func _build_team_blackboard(
 	bb.active_radio_order = active_order
 	bb.nav_graph = _nav_graph
 	bb.current_time = clock_time
+	bb.defense_turrets = []
+	bb.scramble_defense_active = false
+	bb.scramble_target_node = null
+	bb.scramble_target_pos = Vector3.ZERO
+	bb.scramble_assigned_mechs.clear()
+	bb._world_synced = false
 
 	if is_instance_valid(test_field) and test_field.has_method("get_primary_supply_zone"):
 		var zone: Variant = test_field.call("get_primary_supply_zone", team_id)

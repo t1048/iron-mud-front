@@ -8,6 +8,10 @@ const PROJECTILE_SCENE: PackedScene = preload("res://scenes/weapons/BallisticPro
 const MUZZLE_FLASH_SCENE: PackedScene = preload("res://scenes/vfx/MuzzleFlashVFX.tscn")
 const SHELL_CASING_SCENE: PackedScene = preload("res://scenes/vfx/ShellCasingVFX.tscn")
 const GUNSMOKE_SCENE: PackedScene = preload("res://scenes/vfx/GunsmokeVFX.tscn")
+const VFX_POOL_MANAGER_PATH: String = "res://scripts/vfx/VfxPoolManager.gd"
+
+static var _vfx_pool_script_checked: bool = false
+static var _vfx_pool_script: Script = null
 
 @export var weapon_id: String = ""
 @export var weapon_name: String = "30mm Heavy MG"
@@ -43,6 +47,7 @@ var _last_anchored: bool = false
 var _muzzle_node: Node3D = null
 var _owner_body: Node = null
 var _part_damage: PartDamageComponent = null
+var _audio_manager_cache: Node = null
 
 
 func _ready() -> void:
@@ -313,37 +318,103 @@ func _fire_shot(aim_target: Vector3, has_aim_target: bool, is_anchored: bool) ->
 		start_reload()
 
 
+func _get_vfx_pool() -> Node:
+	if not _vfx_pool_script_checked:
+		_vfx_pool_script_checked = true
+		if ResourceLoader.exists(VFX_POOL_MANAGER_PATH):
+			var res: Resource = ResourceLoader.load(VFX_POOL_MANAGER_PATH)
+			if res is Script:
+				_vfx_pool_script = res as Script
+	if _vfx_pool_script != null:
+		var inst: Variant = _vfx_pool_script.get("instance")
+		if inst is Node and is_instance_valid(inst):
+			return inst as Node
+	if is_inside_tree():
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			var found: Node = tree.get_first_node_in_group("vfx_pool_manager")
+			if found != null and is_instance_valid(found):
+				return found
+	return null
+
+
+func _get_audio_manager() -> Node:
+	if AudioManager.instance != null and is_instance_valid(AudioManager.instance):
+		_audio_manager_cache = AudioManager.instance
+		return _audio_manager_cache
+	if _audio_manager_cache != null and is_instance_valid(_audio_manager_cache):
+		return _audio_manager_cache
+	if not is_inside_tree():
+		return null
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	var found: Node = tree.get_first_node_in_group("audio_manager")
+	if found != null and is_instance_valid(found):
+		_audio_manager_cache = found
+		return _audio_manager_cache
+	return null
+
+
 func _spawn_projectile(spawn_parent: Node, muzzle_pos: Vector3, shot_dir: Vector3) -> void:
-	if PROJECTILE_SCENE == null:
-		return
-	var proj_node: Node = PROJECTILE_SCENE.instantiate()
+	var proj_node: Node = null
+	var from_pool: bool = false
+	var pool: Node = _get_vfx_pool()
+	if pool != null and pool.has_method("acquire_projectile"):
+		var acquired: Variant = pool.call("acquire_projectile")
+		if acquired is Node and is_instance_valid(acquired):
+			proj_node = acquired as Node
+			from_pool = true
+
+	if proj_node == null:
+		if PROJECTILE_SCENE == null:
+			return
+		proj_node = PROJECTILE_SCENE.instantiate()
+
 	if proj_node is BallisticProjectile:
 		var proj: BallisticProjectile = proj_node as BallisticProjectile
+		if from_pool:
+			if proj.has_method("reset_for_pool"):
+				proj.call("reset_for_pool")
+			if proj.has_method("set_pooled"):
+				proj.call("set_pooled", true)
 		proj.velocity = shot_dir * muzzle_velocity
 		proj.gravity = projectile_gravity
 		proj.damage = damage
 		if _owner_body != null and "team_id" in _owner_body:
 			proj.team_id = int(_owner_body.get("team_id"))
+		else:
+			proj.team_id = -1
 		proj.owner_body = _owner_body
-		proj.impacted.connect(_on_projectile_impacted)
-		spawn_parent.add_child(proj)
+		if not proj.impacted.is_connected(_on_projectile_impacted):
+			proj.impacted.connect(_on_projectile_impacted)
+		if proj.get_parent() == null:
+			spawn_parent.add_child(proj)
 		if proj.is_inside_tree():
 			proj.global_position = muzzle_pos
 		else:
 			proj.position = muzzle_pos
+		proj.visible = true
+		proj.set_physics_process(true)
 		proj.orient_to_velocity()
 	else:
-		proj_node.free()
+		if not from_pool:
+			proj_node.free()
 
 
 func _spawn_muzzle_flash(spawn_parent: Node, muzzle_pos: Vector3, shot_dir: Vector3) -> void:
+	var flash_basis: Basis = _basis_from_forward(shot_dir)
+	var pool: Node = _get_vfx_pool()
+	if pool != null and pool.has_method("spawn_vfx"):
+		var pooled: Variant = pool.call("spawn_vfx", &"muzzle_flash", muzzle_pos, flash_basis, {})
+		if pooled != null:
+			return
 	if MUZZLE_FLASH_SCENE == null:
 		return
 	var flash_node: Node = MUZZLE_FLASH_SCENE.instantiate()
 	if flash_node is Node3D:
 		var flash_3d: Node3D = flash_node as Node3D
 		spawn_parent.add_child(flash_3d)
-		var flash_basis: Basis = _basis_from_forward(shot_dir)
 		if flash_3d.is_inside_tree():
 			flash_3d.global_position = muzzle_pos
 			flash_3d.global_basis = flash_basis
@@ -355,6 +426,11 @@ func _spawn_muzzle_flash(spawn_parent: Node, muzzle_pos: Vector3, shot_dir: Vect
 
 
 func _spawn_gunsmoke(spawn_parent: Node, muzzle_pos: Vector3, shot_dir: Vector3) -> void:
+	var pool: Node = _get_vfx_pool()
+	if pool != null and pool.has_method("spawn_vfx"):
+		var pooled: Variant = pool.call("spawn_vfx", &"gunsmoke", muzzle_pos, Basis.IDENTITY, {"forward_dir": shot_dir, "direction": shot_dir})
+		if pooled != null:
+			return
 	if GUNSMOKE_SCENE == null:
 		return
 	var smoke_node: Node = GUNSMOKE_SCENE.instantiate()
@@ -372,16 +448,22 @@ func _spawn_gunsmoke(spawn_parent: Node, muzzle_pos: Vector3, shot_dir: Vector3)
 
 
 func _spawn_shell_casing(spawn_parent: Node, muzzle_pos: Vector3, muzzle_basis: Basis, shot_dir: Vector3) -> void:
+	var eject_dir: Vector3 = muzzle_basis.x
+	if eject_dir.length_squared() < 0.0001:
+		eject_dir = _basis_from_forward(shot_dir).x
+	eject_dir = eject_dir.normalized()
+	var eject_pos: Vector3 = muzzle_pos - shot_dir.normalized() * 0.45 + eject_dir * 0.12
+
+	var pool: Node = _get_vfx_pool()
+	if pool != null and pool.has_method("spawn_vfx"):
+		var pooled: Variant = pool.call("spawn_vfx", &"shell_casing", eject_pos, Basis.IDENTITY, {"eject_dir": eject_dir, "direction": eject_dir})
+		if pooled != null:
+			return
 	if SHELL_CASING_SCENE == null:
 		return
 	var casing_node: Node = SHELL_CASING_SCENE.instantiate()
 	if casing_node is Node3D:
 		var casing_3d: Node3D = casing_node as Node3D
-		var eject_dir: Vector3 = muzzle_basis.x
-		if eject_dir.length_squared() < 0.0001:
-			eject_dir = _basis_from_forward(shot_dir).x
-		eject_dir = eject_dir.normalized()
-		var eject_pos: Vector3 = muzzle_pos - shot_dir.normalized() * 0.45 + eject_dir * 0.12
 		spawn_parent.add_child(casing_3d)
 		if casing_3d.is_inside_tree():
 			casing_3d.global_position = eject_pos
@@ -394,17 +476,14 @@ func _spawn_shell_casing(spawn_parent: Node, muzzle_pos: Vector3, muzzle_basis: 
 
 
 func _notify_audio_fire(muzzle_pos: Vector3) -> void:
-	if not is_inside_tree():
-		return
-	var tree: SceneTree = get_tree()
-	if tree == null:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr == null:
 		return
 	var sound_weapon_id: String = weapon_id if not weapon_id.is_empty() else _infer_audio_weapon_id()
-	for node: Node in tree.get_nodes_in_group("audio_manager"):
-		if node.has_method("play_gunshot"):
-			node.call("play_gunshot", sound_weapon_id, muzzle_pos)
-		if node.has_method("play_shell_clink"):
-			node.call("play_shell_clink", muzzle_pos)
+	if audio_mgr.has_method("play_gunshot"):
+		audio_mgr.call("play_gunshot", sound_weapon_id, muzzle_pos)
+	if audio_mgr.has_method("play_shell_clink"):
+		audio_mgr.call("play_shell_clink", muzzle_pos)
 
 
 func _infer_audio_weapon_id() -> String:

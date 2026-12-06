@@ -16,6 +16,23 @@ size = Vector3(0.38, 0.38, 0.38)
 offsets = PackedFloat32Array(0, 0.28, 1)
 colors = PackedColorArray(0.42, 0.39, 0.34, 0.76, 0.24, 0.23, 0.21, 0.47, 0.16, 0.16, 0.15, 0)
 
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_cordite_fade"]
+gradient = SubResource("Gradient_cordite_fade")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_core_smoke"]
+direction = Vector3(0, 0.22, -1)
+spread = 34.0
+initial_velocity_min = 1.8
+initial_velocity_max = 5.2
+angular_velocity_min = -95.0
+angular_velocity_max = 95.0
+gravity = Vector3(0, 0.95, 0)
+damping_min = 3.2
+damping_max = 5.6
+scale_min = 0.65
+scale_max = 1.75
+color_ramp = SubResource("GradientTexture1D_cordite_fade")
+
 [sub_resource type="BoxMesh" id="BoxMesh_cordite_wisp"]
 material = SubResource("StandardMaterial3D_cordite")
 size = Vector3(0.25, 0.25, 0.25)
@@ -24,48 +41,45 @@ size = Vector3(0.25, 0.25, 0.25)
 offsets = PackedFloat32Array(0, 0.4, 1)
 colors = PackedColorArray(0.28, 0.26, 0.24, 0.65, 0.18, 0.17, 0.16, 0.32, 0.12, 0.12, 0.12, 0)
 
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_wisp_fade"]
+gradient = SubResource("Gradient_wisp_fade")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wisp"]
+direction = Vector3(0, 0.35, -1)
+spread = 48.0
+initial_velocity_min = 0.9
+initial_velocity_max = 2.6
+angular_velocity_min = -60.0
+angular_velocity_max = 60.0
+gravity = Vector3(0, 1.35, 0)
+damping_min = 2.0
+damping_max = 3.8
+scale_min = 0.55
+scale_max = 1.45
+color_ramp = SubResource("GradientTexture1D_wisp_fade")
+
 [node name="GunsmokeVFX" type="Node3D"]
 script = ExtResource("1_gunsmoke_vfx")
 lifetime = 1.15
 forward_speed_min = 1.8
 forward_speed_max = 5.2
 
-[node name="CoreSmokeParticles" type="CPUParticles3D" parent="."]
+[node name="CoreSmokeParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 13
 lifetime = 1.05
 one_shot = true
 explosiveness = 0.85
-mesh = SubResource("BoxMesh_cordite_puff")
-direction = Vector3(0, 0.22, -1)
-spread = 34.0
-gravity = Vector3(0, 0.95, 0)
-initial_velocity_min = 1.8
-initial_velocity_max = 5.2
-angular_velocity_min = -95.0
-angular_velocity_max = 95.0
-damping_min = 3.2
-damping_max = 5.6
-scale_amount_min = 0.65
-scale_amount_max = 1.75
-color_ramp = SubResource("Gradient_cordite_fade")
+process_material = SubResource("ParticleProcessMaterial_core_smoke")
+draw_pass_1 = SubResource("BoxMesh_cordite_puff")
 
-[node name="LingeringWispParticles" type="CPUParticles3D" parent="."]
+[node name="LingeringWispParticles" type="GPUParticles3D" parent="."]
+cast_shadow = 0
 emitting = false
 amount = 7
 lifetime = 1.15
 one_shot = true
 explosiveness = 0.65
-mesh = SubResource("BoxMesh_cordite_wisp")
-direction = Vector3(0, 0.35, -1)
-spread = 48.0
-gravity = Vector3(0, 1.35, 0)
-initial_velocity_min = 0.9
-initial_velocity_max = 2.6
-angular_velocity_min = -60.0
-angular_velocity_max = 60.0
-damping_min = 2.0
-damping_max = 3.8
-scale_amount_min = 0.55
-scale_amount_max = 1.45
-color_ramp = SubResource("Gradient_wisp_fade")
+process_material = SubResource("ParticleProcessMaterial_wisp")
+draw_pass_1 = SubResource("BoxMesh_cordite_wisp")

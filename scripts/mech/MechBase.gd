@@ -42,6 +42,8 @@ var _pile_bunker_stepped_this_frame: bool = false
 var _muzzle_flash_reveal_timer: float = 0.0
 var _grabbed_by: Node = null
 var _shattered: bool = false
+var _cached_collision_rids: Array[RID] = []
+var _collision_rids_valid: bool = false
 
 var has_ammo_pack_dispenser: bool = false
 var ammo_pack_charges: int = 0
@@ -132,6 +134,7 @@ func _ensure_part_damage_setup() -> void:
 	for node: Node in find_children("", "PartHitbox", true, false):
 		if node is PartHitbox:
 			(node as PartHitbox).set_damage_component(part_damage)
+	invalidate_collision_rids_cache()
 
 
 func apply_preset(
@@ -192,6 +195,7 @@ func apply_preset(
 		set_q_gadget(q_gadget_id)
 	if not x_gadget_id.is_empty():
 		set_x_gadget(x_gadget_id)
+	invalidate_collision_rids_cache()
 
 
 func set_q_gadget(gadget_id: String) -> void:
@@ -239,7 +243,27 @@ func apply_at_parts(part_paths: Dictionary) -> Dictionary:
 	if assembler == null:
 		return {}
 	assembler.set_team_id(team_id)
-	return assembler.assemble_from_paths(part_paths)
+	var result: Dictionary = assembler.assemble_from_paths(part_paths)
+	invalidate_collision_rids_cache()
+	return result
+
+
+func get_collision_rids() -> Array[RID]:
+	if not _collision_rids_valid:
+		_cached_collision_rids.clear()
+		_cached_collision_rids.append(get_rid())
+		for child: Node in find_children("", "CollisionObject3D", true, false):
+			if child is CollisionObject3D:
+				var rid: RID = (child as CollisionObject3D).get_rid()
+				if not _cached_collision_rids.has(rid):
+					_cached_collision_rids.append(rid)
+		_collision_rids_valid = true
+	return _cached_collision_rids
+
+
+func invalidate_collision_rids_cache() -> void:
+	_collision_rids_valid = false
+	_cached_collision_rids.clear()
 
 
 func _apply_mobility_preset(_move_speed: float, _turn_speed: float) -> void:

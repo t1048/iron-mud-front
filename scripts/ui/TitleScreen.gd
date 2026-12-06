@@ -50,6 +50,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+	if AudioManager.instance != null and is_instance_valid(AudioManager.instance):
+		AudioManager.instance.stop_all()
+
 	_configure_backdrop_map()
 	_configure_showcase_mechs()
 	_setup_hangar_ambient_audio()
@@ -61,10 +64,9 @@ func _ready() -> void:
 	if _quit_confirm_overlay != null:
 		_quit_confirm_overlay.visible = false
 
+	_apply_settings_to_title_scene()
 	var settings_mgr: Node = _get_settings_manager()
 	if settings_mgr != null:
-		if settings_mgr.has_method("apply_graphics_quality"):
-			settings_mgr.call("apply_graphics_quality", self)
 		if settings_mgr.has_signal("settings_changed") and not settings_mgr.is_connected("settings_changed", _on_settings_manager_changed):
 			settings_mgr.connect("settings_changed", _on_settings_manager_changed)
 
@@ -74,11 +76,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _hangar_ambient_player != null and is_instance_valid(_hangar_ambient_player) and _hangar_ambient_player.playing:
-		_hangar_ambient_player.stop()
+	_stop_title_audio()
 	var settings_mgr: Node = _get_settings_manager()
 	if settings_mgr != null and settings_mgr.has_signal("settings_changed") and settings_mgr.is_connected("settings_changed", _on_settings_manager_changed):
 		settings_mgr.disconnect("settings_changed", _on_settings_manager_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_cleanup_before_quit()
 
 
 func _process(delta: float) -> void:
@@ -182,9 +188,30 @@ func is_quit_confirm_open() -> bool:
 
 
 func confirm_quit() -> void:
+	_cleanup_before_quit()
 	var tree := get_tree()
 	if tree != null:
 		tree.quit()
+
+
+func _stop_title_audio() -> void:
+	if _hangar_ambient_player != null and is_instance_valid(_hangar_ambient_player) and _hangar_ambient_player.playing:
+		_hangar_ambient_player.stop()
+	for arm: MaintenanceRobotArm in get_robot_arms():
+		if arm != null and is_instance_valid(arm):
+			arm.stop_audio()
+
+
+func _cleanup_before_quit() -> void:
+	set_process(false)
+	set_physics_process(false)
+	_stop_title_audio()
+	for arm: MaintenanceRobotArm in get_robot_arms():
+		if arm != null and is_instance_valid(arm):
+			arm.set_process(false)
+			arm.set_physics_process(false)
+	if AudioManager.instance != null and is_instance_valid(AudioManager.instance):
+		AudioManager.instance.stop_all()
 
 
 func get_robot_arms() -> Array[MaintenanceRobotArm]:
@@ -357,9 +384,17 @@ func _on_settings_quit_requested() -> void:
 
 
 func _on_settings_manager_changed(_snapshot: Dictionary) -> void:
+	_apply_settings_to_title_scene()
+
+
+func _apply_settings_to_title_scene() -> void:
 	var settings_mgr: Node = _get_settings_manager()
-	if settings_mgr != null and settings_mgr.has_method("apply_graphics_quality"):
+	if settings_mgr == null:
+		return
+	if settings_mgr.has_method("apply_graphics_quality"):
 		settings_mgr.call("apply_graphics_quality", self)
+		if _backdrop_map != null and is_instance_valid(_backdrop_map) and not is_ancestor_of(_backdrop_map):
+			settings_mgr.call("apply_graphics_quality", _backdrop_map)
 
 
 func _get_settings_manager() -> Node:

@@ -25,6 +25,7 @@ const COLOR_FRONTLINE_SPINE := Color(0.55, 0.62, 0.46, 0.42)
 
 const HEADER_HEIGHT: float = 20.0
 const PADDING: float = 6.0
+const REDRAW_INTERVAL: float = 0.075
 
 var _min_xz: Vector2 = Vector2(-92.0, -184.0)
 var _max_xz: Vector2 = Vector2(50.0, 184.0)
@@ -38,6 +39,9 @@ var _recon_sensors: Array[Dictionary] = []
 var _friendly_core_alert: bool = false
 var _enemy_core_alert: bool = false
 var _alert_pulse_time: float = 0.0
+var _redraw_timer: float = 0.0
+var _redraw_dirty: bool = false
+var _has_drawn_update: bool = false
 
 
 func _ready() -> void:
@@ -48,8 +52,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var dt: float = maxf(delta, 0.0)
+	_redraw_timer += dt
 	if _friendly_core_alert or _enemy_core_alert:
-		_alert_pulse_time += delta
+		_alert_pulse_time += dt
+		_redraw_dirty = true
+	if _redraw_dirty and _redraw_timer >= REDRAW_INTERVAL:
+		_redraw_timer = 0.0
+		_redraw_dirty = false
 		queue_redraw()
 
 
@@ -80,9 +90,9 @@ func update_minimap(
 ) -> void:
 	_player_pos = player_pos
 	_player_yaw = player_yaw
-	_plants = plants.duplicate(true)
-	_cores = cores.duplicate(true)
-	_units = units.duplicate(true)
+	_plants = plants.duplicate(false)
+	_cores = cores.duplicate(false)
+	_units = units.duplicate(false)
 	_recon_sensors = _normalize_recon_sensors(recon_sensors)
 
 	var f_alert: bool = false
@@ -101,7 +111,14 @@ func update_minimap(
 				e_alert = true
 	_friendly_core_alert = f_alert
 	_enemy_core_alert = e_alert
-	queue_redraw()
+
+	if not _has_drawn_update or _redraw_timer >= REDRAW_INTERVAL:
+		_redraw_timer = 0.0
+		_redraw_dirty = false
+		_has_drawn_update = true
+		queue_redraw()
+	else:
+		_redraw_dirty = true
 
 
 func set_core_alert(team_id: int, active: bool) -> void:

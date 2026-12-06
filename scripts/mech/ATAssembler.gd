@@ -138,11 +138,15 @@ const LEG_SUBJOINT_BASES: Array[String] = [
 @export var weapon_part_path: String = "res://data/parts/weapon_heavy_mg.tres"
 @export var team_id: int = 0
 
+static var _resource_cache: Dictionary = {}
+static var _texture_cache: Dictionary = {}
+static var _static_material_cache: Dictionary = {}
+
 var current_parts: Dictionary = {}
 var last_assembly_summary: Dictionary = {}
 
 var _armor_shader: Shader = null
-var _texture_cache: Dictionary = {}
+var _instance_armor_materials: Dictionary = {}
 var _slot_containers: Dictionary = {}
 var _promoted_leg_nodes: Array[Node] = []
 var _team_marking_node: Node3D = null
@@ -154,6 +158,25 @@ var _default_muzzle_pos: Vector3 = Vector3(0.0, 0.0, -2.0)
 var _default_muzzle_recorded: bool = false
 var _default_weapon_mount_pos: Vector3 = Vector3(0.96, 0.42, -0.2)
 var _default_weapon_mount_recorded: bool = false
+
+
+static func clear_caches() -> void:
+	_resource_cache.clear()
+	_texture_cache.clear()
+	_static_material_cache.clear()
+
+
+static func _load_resource_cached(path: String) -> Resource:
+	if path.is_empty():
+		return null
+	if _resource_cache.has(path):
+		return _resource_cache[path] as Resource
+	if not ResourceLoader.exists(path):
+		_resource_cache[path] = null
+		return null
+	var res: Resource = ResourceLoader.load(path)
+	_resource_cache[path] = res
+	return res
 
 
 static func get_part_catalog() -> Dictionary:
@@ -194,7 +217,7 @@ static func slot_name_for_part_type(part_type: ATPartData.PartType) -> String:
 
 
 func _ready() -> void:
-	_armor_shader = ResourceLoader.load(ARMOR_SHADER_PATH) as Shader
+	_armor_shader = _load_resource_cached(ARMOR_SHADER_PATH) as Shader
 	var parent_node: Node = get_parent()
 	if parent_node != null and "team_id" in parent_node:
 		team_id = int(parent_node.get("team_id"))
@@ -216,7 +239,7 @@ func assemble_default() -> Dictionary:
 func assemble_from_paths(part_paths: Dictionary) -> Dictionary:
 	_cache_legacy_meshes()
 	if _armor_shader == null:
-		_armor_shader = ResourceLoader.load(ARMOR_SHADER_PATH) as Shader
+		_armor_shader = _load_resource_cached(ARMOR_SHADER_PATH) as Shader
 
 	var loaded_parts: Dictionary = {}
 	for slot_name: String in ["leg", "torso", "head", "arm", "weapon"]:
@@ -234,7 +257,8 @@ func assemble_from_paths(part_paths: Dictionary) -> Dictionary:
 func assemble_from_parts(parts: Dictionary) -> Dictionary:
 	_cache_legacy_meshes()
 	if _armor_shader == null:
-		_armor_shader = ResourceLoader.load(ARMOR_SHADER_PATH) as Shader
+		_armor_shader = _load_resource_cached(ARMOR_SHADER_PATH) as Shader
+	_instance_armor_materials.clear()
 
 	for slot_name: String in ["leg", "torso", "head", "arm", "weapon"]:
 		if parts.has(slot_name) and parts[slot_name] is ATPartData:
@@ -445,7 +469,7 @@ func _rebuild_slot(slot_name: String, part: ATPartData, torso_part: ATPartData, 
 		right_holder.add_child(right_inst)
 		container.add_child(right_holder)
 
-		_apply_materials_recursive(container, part, summary)
+		_apply_materials_recursive(container, part, summary, slot_name)
 		parent_node.add_child(container)
 		_slot_containers[slot_name] = container
 		(summary["assembled_slots"] as Array).append(slot_name)
@@ -480,7 +504,7 @@ func _rebuild_slot(slot_name: String, part: ATPartData, torso_part: ATPartData, 
 	container.name = container_name
 	container.position = target_pos
 	container.add_child(model_inst)
-	_apply_materials_recursive(container, part, summary)
+	_apply_materials_recursive(container, part, summary, slot_name)
 	target_parent.add_child(container)
 	_slot_containers[slot_name] = container
 
@@ -569,9 +593,7 @@ func _clear_material_overrides_recursive(root: Node) -> void:
 func _instantiate_part_model(part: ATPartData) -> Node3D:
 	if part == null or part.model_path.is_empty():
 		return null
-	if not ResourceLoader.exists(part.model_path):
-		return null
-	var packed: Resource = ResourceLoader.load(part.model_path)
+	var packed: Resource = _load_resource_cached(part.model_path)
 	if not (packed is PackedScene):
 		return null
 	var inst: Node = (packed as PackedScene).instantiate()
@@ -582,7 +604,7 @@ func _instantiate_part_model(part: ATPartData) -> Node3D:
 	return null
 
 
-func _apply_materials_recursive(root: Node, part: ATPartData, summary: Dictionary) -> void:
+func _apply_materials_recursive(root: Node, part: ATPartData, summary: Dictionary, slot_name: String = "") -> void:
 	if root is MeshInstance3D:
 		var mi: MeshInstance3D = root as MeshInstance3D
 		summary["total_meshes"] = int(summary["total_meshes"]) + 1
@@ -599,92 +621,126 @@ func _apply_materials_recursive(root: Node, part: ATPartData, summary: Dictionar
 				if mat_name.is_empty():
 					mat_name = mi.name
 
-				var new_mat: Material = _build_material_for_surface(mat_name, part, summary)
+				var new_mat: Material = _build_material_for_surface(mat_name, part, summary, slot_name)
 				if new_mat != null:
 					mi.set_surface_override_material(s, new_mat)
 
 	for child: Node in root.get_children():
-		_apply_materials_recursive(child, part, summary)
+		_apply_materials_recursive(child, part, summary, slot_name)
 
 
-func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Dictionary) -> Material:
+func _weathering_group_for_slot(slot_name: String) -> String:
+	match slot_name:
+		"leg":
+			return "leg"
+		"arm":
+			return "arm"
+		"weapon":
+			return "weapon"
+		_:
+			return "upper"
+
+
+func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Dictionary, slot_name: String = "") -> Material:
 	var lower: String = mat_name.to_lower()
 
 	if lower.contains("logodecal") or lower.contains("logo"):
-		var logo_mat := StandardMaterial3D.new()
-		logo_mat.resource_name = "LogoDecal_%s" % part.manufacturer_id
-		logo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		logo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		logo_mat.roughness = 0.52
-		logo_mat.metallic = 0.08
-		logo_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.94)
-		var logo_tex: Texture2D = _load_texture_cached(part.get_resolved_logo_path())
-		if logo_tex != null:
-			logo_mat.albedo_texture = logo_tex
-		else:
-			logo_mat.albedo_color = Color(0.92, 0.72, 0.22, 0.85)
-		logo_mat.set_meta("manufacturer_id", part.manufacturer_id)
-		logo_mat.set_meta("is_logo_decal", true)
+		var logo_path: String = part.get_resolved_logo_path()
+		var logo_key: String = "logo|%s|%s" % [part.manufacturer_id, logo_path]
+		var logo_mat: StandardMaterial3D = _static_material_cache.get(logo_key, null) as StandardMaterial3D
+		if logo_mat == null:
+			logo_mat = StandardMaterial3D.new()
+			logo_mat.resource_name = "LogoDecal_%s" % part.manufacturer_id
+			logo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			logo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			logo_mat.roughness = 0.52
+			logo_mat.metallic = 0.08
+			logo_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.94)
+			var logo_tex: Texture2D = _load_texture_cached(logo_path)
+			if logo_tex != null:
+				logo_mat.albedo_texture = logo_tex
+			else:
+				logo_mat.albedo_color = Color(0.92, 0.72, 0.22, 0.85)
+			logo_mat.set_meta("manufacturer_id", part.manufacturer_id)
+			logo_mat.set_meta("is_logo_decal", true)
+			_static_material_cache[logo_key] = logo_mat
 		summary["logo_materials_applied"] = int(summary["logo_materials_applied"]) + 1
 		return logo_mat
 
 	if lower.contains("sensorglass") or lower.contains("sensor") or lower.contains("visor") or lower.contains("lens"):
-		var sensor_mat := StandardMaterial3D.new()
-		sensor_mat.resource_name = "SensorGlass_%s" % part.part_id
-		sensor_mat.albedo_color = part.sensor_color
-		sensor_mat.emission_enabled = true
-		sensor_mat.emission = part.sensor_color
-		sensor_mat.emission_energy_multiplier = 2.2
-		sensor_mat.roughness = 0.16
-		sensor_mat.metallic = 0.22
+		var sensor_key: String = "sensor|%s|%s" % [part.part_id, part.sensor_color.to_html()]
+		var sensor_mat: StandardMaterial3D = _static_material_cache.get(sensor_key, null) as StandardMaterial3D
+		if sensor_mat == null:
+			sensor_mat = StandardMaterial3D.new()
+			sensor_mat.resource_name = "SensorGlass_%s" % part.part_id
+			sensor_mat.albedo_color = part.sensor_color
+			sensor_mat.emission_enabled = true
+			sensor_mat.emission = part.sensor_color
+			sensor_mat.emission_energy_multiplier = 2.2
+			sensor_mat.roughness = 0.16
+			sensor_mat.metallic = 0.22
+			_static_material_cache[sensor_key] = sensor_mat
 		return sensor_mat
 
 	if lower.contains("turnpick") or lower.contains("spike") or lower.contains("steel"):
-		var steel_mat := StandardMaterial3D.new()
-		steel_mat.resource_name = "TurnPickSteel"
-		steel_mat.albedo_color = Color(0.46, 0.48, 0.52, 1.0)
-		steel_mat.metallic = 0.88
-		steel_mat.roughness = 0.34
+		var steel_mat: StandardMaterial3D = _static_material_cache.get("turnpick_steel", null) as StandardMaterial3D
+		if steel_mat == null:
+			steel_mat = StandardMaterial3D.new()
+			steel_mat.resource_name = "TurnPickSteel"
+			steel_mat.albedo_color = Color(0.46, 0.48, 0.52, 1.0)
+			steel_mat.metallic = 0.88
+			steel_mat.roughness = 0.34
+			_static_material_cache["turnpick_steel"] = steel_mat
 		return steel_mat
 
 	if lower.contains("muscletendon") or lower.contains("tendon"):
-		var tendon_mat := StandardMaterial3D.new()
-		tendon_mat.resource_name = "MuscleTendon"
-		tendon_mat.albedo_color = Color(0.46, 0.46, 0.41, 1.0)
-		tendon_mat.metallic = 0.08
-		tendon_mat.roughness = 0.32
-		tendon_mat.clearcoat_enabled = true
-		tendon_mat.clearcoat = 0.45
-		tendon_mat.clearcoat_roughness = 0.22
+		var tendon_mat: StandardMaterial3D = _static_material_cache.get("muscle_tendon", null) as StandardMaterial3D
+		if tendon_mat == null:
+			tendon_mat = StandardMaterial3D.new()
+			tendon_mat.resource_name = "MuscleTendon"
+			tendon_mat.albedo_color = Color(0.46, 0.46, 0.41, 1.0)
+			tendon_mat.metallic = 0.08
+			tendon_mat.roughness = 0.32
+			tendon_mat.clearcoat_enabled = true
+			tendon_mat.clearcoat = 0.45
+			tendon_mat.clearcoat_roughness = 0.22
+			_static_material_cache["muscle_tendon"] = tendon_mat
 		return tendon_mat
 
 	if lower.contains("musclefiber") or lower.contains("muscle"):
-		var muscle_mat := StandardMaterial3D.new()
-		muscle_mat.resource_name = "MuscleFiber"
-		muscle_mat.albedo_color = Color(0.025, 0.028, 0.035, 1.0)
-		muscle_mat.metallic = 0.06
-		muscle_mat.roughness = 0.14
-		muscle_mat.clearcoat_enabled = true
-		muscle_mat.clearcoat = 0.96
-		muscle_mat.clearcoat_roughness = 0.09
-		muscle_mat.rim_enabled = true
-		muscle_mat.rim = 0.32
-		muscle_mat.rim_tint = 0.25
-		if ResourceLoader.exists(MUSCLE_NORMAL_PATH):
+		var muscle_mat: StandardMaterial3D = _static_material_cache.get("muscle_fiber", null) as StandardMaterial3D
+		if muscle_mat == null:
+			muscle_mat = StandardMaterial3D.new()
+			muscle_mat.resource_name = "MuscleFiber"
+			muscle_mat.albedo_color = Color(0.025, 0.028, 0.035, 1.0)
+			muscle_mat.metallic = 0.06
+			muscle_mat.roughness = 0.14
+			muscle_mat.clearcoat_enabled = true
+			muscle_mat.clearcoat = 0.96
+			muscle_mat.clearcoat_roughness = 0.09
+			muscle_mat.rim_enabled = true
+			muscle_mat.rim = 0.32
+			muscle_mat.rim_tint = 0.25
 			var normal_tex: Texture2D = _load_texture_cached(MUSCLE_NORMAL_PATH)
 			if normal_tex != null:
 				muscle_mat.normal_enabled = true
 				muscle_mat.normal_texture = normal_tex
 				muscle_mat.normal_scale = 1.25
+			_static_material_cache["muscle_fiber"] = muscle_mat
 		return muscle_mat
 
 	if lower.contains("accentorange") or lower.contains("orange"):
-		var orange_mat := StandardMaterial3D.new()
-		orange_mat.resource_name = "AccentOrange"
-		orange_mat.albedo_color = Color(0.84, 0.36, 0.09, 1.0)
-		orange_mat.metallic = 0.15
-		orange_mat.roughness = 0.55
+		var orange_mat: StandardMaterial3D = _static_material_cache.get("accent_orange", null) as StandardMaterial3D
+		if orange_mat == null:
+			orange_mat = StandardMaterial3D.new()
+			orange_mat.resource_name = "AccentOrange"
+			orange_mat.albedo_color = Color(0.84, 0.36, 0.09, 1.0)
+			orange_mat.metallic = 0.15
+			orange_mat.roughness = 0.55
+			_static_material_cache["accent_orange"] = orange_mat
 		return orange_mat
+
+	var weathering_group: String = _weathering_group_for_slot(slot_name)
 
 	if lower.contains("armorframe") or lower.contains("frame") or lower.contains("joint") or lower.contains("barrel"):
 		var frame_mat: Material = _make_armor_shader_material(
@@ -693,7 +749,8 @@ func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Di
 			0.64,
 			0.56,
 			0.22,
-			0.0
+			0.0,
+			weathering_group
 		)
 		summary["armor_materials_applied"] = int(summary["armor_materials_applied"]) + 1
 		return frame_mat
@@ -705,7 +762,8 @@ func _build_material_for_surface(mat_name: String, part: ATPartData, summary: Di
 		0.80,
 		0.26,
 		0.28,
-		0.07
+		0.07,
+		weathering_group
 	)
 	summary["armor_materials_applied"] = int(summary["armor_materials_applied"]) + 1
 	return main_mat
@@ -717,9 +775,14 @@ func _make_armor_shader_material(
 	roughness_val: float,
 	metallic_val: float,
 	rust_val: float,
-	team_strength: float
+	team_strength: float,
+	weathering_group: String = "upper"
 ) -> Material:
 	if _armor_shader == null:
+		var fallback_key: String = "armor_fallback|%s|%s|%.3f|%.3f" % [albedo.to_html(), tex_path, roughness_val, metallic_val]
+		var cached_std: StandardMaterial3D = _static_material_cache.get(fallback_key, null) as StandardMaterial3D
+		if cached_std != null:
+			return cached_std
 		var std := StandardMaterial3D.new()
 		std.albedo_color = albedo
 		std.roughness = roughness_val
@@ -727,7 +790,23 @@ func _make_armor_shader_material(
 		var fallback_tex: Texture2D = _load_texture_cached(tex_path)
 		if fallback_tex != null:
 			std.albedo_texture = fallback_tex
+		_static_material_cache[fallback_key] = std
 		return std
+
+	# Share ShaderMaterial across meshes within the same mech and weathering group
+	# while keeping separate instances across different mechs and weathering groups.
+	var inst_key: String = "%s|%s|%s|%.3f|%.3f|%.3f|%.3f|%d" % [
+		weathering_group,
+		albedo.to_html(),
+		tex_path,
+		roughness_val,
+		metallic_val,
+		rust_val,
+		team_strength,
+		team_id,
+	]
+	if _instance_armor_materials.has(inst_key):
+		return _instance_armor_materials[inst_key] as ShaderMaterial
 
 	var mat := ShaderMaterial.new()
 	mat.shader = _armor_shader
@@ -747,6 +826,8 @@ func _make_armor_shader_material(
 		mat.set_shader_parameter("uv_scale", Vector2(1.0, 1.0))
 	else:
 		mat.set_shader_parameter("use_albedo_texture", false)
+
+	_instance_armor_materials[inst_key] = mat
 	return mat
 
 
@@ -770,14 +851,18 @@ func _rebuild_team_marking(torso_part: ATPartData) -> void:
 	upper_body.add_child(marking_root)
 	_team_marking_node = marking_root
 
-	var team_mat := StandardMaterial3D.new()
-	team_mat.resource_name = "TeamMarking_T%d" % team_id
 	var tc: Color = get_team_color()
-	team_mat.albedo_color = tc
-	team_mat.emission_enabled = true
-	team_mat.emission = tc
-	team_mat.emission_energy_multiplier = 0.85
-	team_mat.roughness = 0.45
+	var team_mat_key: String = "team_marking|%d|%s" % [team_id, tc.to_html()]
+	var team_mat: StandardMaterial3D = _static_material_cache.get(team_mat_key, null) as StandardMaterial3D
+	if team_mat == null:
+		team_mat = StandardMaterial3D.new()
+		team_mat.resource_name = "TeamMarking_T%d" % team_id
+		team_mat.albedo_color = tc
+		team_mat.emission_enabled = true
+		team_mat.emission = tc
+		team_mat.emission_energy_multiplier = 0.85
+		team_mat.roughness = 0.45
+		_static_material_cache[team_mat_key] = team_mat
 
 	var arm_part: ATPartData = current_parts.get("arm", null) as ATPartData
 	var is_armless_build: bool = (arm_part != null and arm_part.is_armless)
@@ -998,11 +1083,7 @@ func _set_legacy_meshes_visible(list: Array[MeshInstance3D], is_visible: bool) -
 
 
 func _load_part_data(path: String) -> ATPartData:
-	if path.is_empty():
-		return null
-	if not ResourceLoader.exists(path):
-		return null
-	return ResourceLoader.load(path) as ATPartData
+	return _load_resource_cached(path) as ATPartData
 
 
 func _load_texture_cached(path: String) -> Texture2D:
@@ -1011,9 +1092,7 @@ func _load_texture_cached(path: String) -> Texture2D:
 	if _texture_cache.has(path):
 		return _texture_cache[path] as Texture2D
 
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
-		tex = ResourceLoader.load(path) as Texture2D
+	var tex: Texture2D = _load_resource_cached(path) as Texture2D
 
 	if tex == null:
 		var abs_path: String = ProjectSettings.globalize_path(path)

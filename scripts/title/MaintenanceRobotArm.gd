@@ -77,6 +77,15 @@ func _ready() -> void:
 	_apply_vfx_and_audio_state(0.0)
 
 
+func _exit_tree() -> void:
+	stop_audio()
+
+
+func stop_audio() -> void:
+	if _arc_audio != null and is_instance_valid(_arc_audio) and _arc_audio.playing:
+		_arc_audio.stop()
+
+
 func _process(delta: float) -> void:
 	if _resolved_targets.is_empty():
 		return

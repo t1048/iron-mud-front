@@ -202,6 +202,28 @@ func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
 				"callsign": "ALLY-1",
 			})
 
+	var active_smoke_clouds: Array[Node] = []
+	var active_recon_sensors: Array[Node] = []
+	if is_inside_tree():
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			for cloud: Node in tree.get_nodes_in_group("smoke_clouds"):
+				if not is_instance_valid(cloud):
+					continue
+				if "is_expired" in cloud and bool(cloud.get("is_expired")):
+					continue
+				active_smoke_clouds.append(cloud)
+			for sensor: Node in tree.get_nodes_in_group("recon_sensors"):
+				if not is_instance_valid(sensor):
+					continue
+				if "is_expired" in sensor and bool(sensor.get("is_expired")):
+					continue
+				if sensor.has_method("is_alive") and not bool(sensor.call("is_alive")):
+					continue
+				if "team_id" in sensor and int(sensor.get("team_id")) != observer_team:
+					continue
+				active_recon_sensors.append(sensor)
+
 	for slot in _slots:
 		var mech: Node = slot["mech"] as Node
 		if mech == null or not is_instance_valid(mech):
@@ -216,11 +238,38 @@ func get_minimap_units(player_mech: Node = null) -> Array[Dictionary]:
 			"role_id": str(slot["role_id"]),
 			"is_player": false,
 			"alive": true,
-			"concealed": _is_unit_concealed_on_minimap(mech, m_pos, unit_team, observer_team),
+			"concealed": _is_unit_concealed_on_minimap_cached(mech, m_pos, unit_team, observer_team, active_smoke_clouds, active_recon_sensors),
 			"callsign": str(slot["callsign"]),
 		})
 
 	return units
+
+
+func _is_unit_concealed_on_minimap_cached(
+	mech: Node,
+	world_pos: Vector3,
+	unit_team: int,
+	observer_team: int,
+	smoke_clouds: Array[Node],
+	recon_sensors: Array[Node]
+) -> bool:
+	if smoke_clouds.is_empty():
+		return false
+	var check_pos: Vector3 = world_pos + Vector3(0.0, 1.5, 0.0)
+	var in_smoke: bool = false
+	for cloud: Node in smoke_clouds:
+		if cloud.has_method("is_point_obscured") and bool(cloud.call("is_point_obscured", check_pos)):
+			in_smoke = true
+			break
+	if not in_smoke:
+		return false
+	if mech != null and is_instance_valid(mech) and mech.has_method("is_muzzle_flash_revealed") and bool(mech.call("is_muzzle_flash_revealed")):
+		return false
+	if unit_team != observer_team:
+		for sensor: Node in recon_sensors:
+			if sensor.has_method("is_point_detected") and bool(sensor.call("is_point_detected", world_pos)):
+				return false
+	return true
 
 
 func _is_unit_concealed_on_minimap(mech: Node, world_pos: Vector3, unit_team: int, observer_team: int) -> bool:

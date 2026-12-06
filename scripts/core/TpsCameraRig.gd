@@ -21,6 +21,8 @@ extends Node3D
 @export var spring_collision_mask: int = 1
 @export var aim_collision_mask: int = 0xFFFFFFFF
 
+const TARGET_POOL_REFRESH_INTERVAL: float = 1.0 / 15.0
+
 var _target: Node3D = null
 var _aim_yaw: float = 0.0
 var _aim_pitch: float = -0.14
@@ -39,6 +41,14 @@ var _pitch_pivot: Node3D = null
 var _spring_arm: SpringArm3D = null
 var _camera: Camera3D = null
 
+var _cached_excluded_rids: Array[RID] = []
+var _excluded_rids_target: Node3D = null
+var _cached_target_pool: Array[Node3D] = []
+var _target_pool_refresh_timer: float = 0.0
+var _target_pool_initialized: bool = false
+var _aim_ray_query: PhysicsRayQueryParameters3D = null
+var _los_ray_query: PhysicsRayQueryParameters3D = null
+
 
 func _ready() -> void:
 	_ensure_nodes()
@@ -51,6 +61,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_ensure_nodes()
+	_target_pool_refresh_timer += maxf(delta, 0.0)
 	_update_follow(delta)
 	_update_pile_bunker_zoom(delta)
 	_decay_recoil(delta)
@@ -62,6 +73,9 @@ func _process(delta: float) -> void:
 func set_target(target_node: Node3D) -> void:
 	_ensure_nodes()
 	_target = target_node
+	_excluded_rids_target = null
+	_cached_excluded_rids.clear()
+	_target_pool_initialized = false
 	if _spring_arm != null:
 		_spring_arm.clear_excluded_objects()
 		if is_instance_valid(_target):
@@ -147,12 +161,15 @@ func get_aim_world_point(max_distance: float = 300.0) -> Vector3:
 			var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
 			if space_state != null:
 				var excluded_rids: Array[RID] = _collect_excluded_rids()
-				var query := PhysicsRayQueryParameters3D.create(ray_start, fallback_point)
-				query.collision_mask = aim_collision_mask
-				query.collide_with_bodies = true
-				query.collide_with_areas = false
-				query.exclude = excluded_rids
-				var hit: Dictionary = space_state.intersect_ray(query)
+				if _aim_ray_query == null:
+					_aim_ray_query = PhysicsRayQueryParameters3D.new()
+					_aim_ray_query.collide_with_bodies = true
+					_aim_ray_query.collide_with_areas = false
+				_aim_ray_query.from = ray_start
+				_aim_ray_query.to = fallback_point
+				_aim_ray_query.collision_mask = aim_collision_mask
+				_aim_ray_query.exclude = excluded_rids
+				var hit: Dictionary = space_state.intersect_ray(_aim_ray_query)
 
 				var direct_hit_pos: Vector3 = fallback_point
 				var direct_hit_enemy: bool = false
@@ -403,22 +420,33 @@ func _get_soft_aim_target_center(target_node: Node3D) -> Vector3:
 	return base_pos + Vector3(0.0, 1.65, 0.0)
 
 
+func _get_soft_aim_target_pool() -> Array[Node3D]:
+	if _target_pool_initialized and not _cached_target_pool.is_empty() and _target_pool_refresh_timer < TARGET_POOL_REFRESH_INTERVAL:
+		return _cached_target_pool
+	_target_pool_refresh_timer = 0.0
+	_target_pool_initialized = true
+	_cached_target_pool.clear()
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return _cached_target_pool
+	var seen: Dictionary = {}
+	for grp: String in ["mechs", "defense_turret", "base_cores", "lockable_target"]:
+		for n: Node in tree.get_nodes_in_group(grp):
+			if n is Node3D and is_instance_valid(n):
+				var iid: int = n.get_instance_id()
+				if not seen.has(iid):
+					seen[iid] = true
+					_cached_target_pool.append(n as Node3D)
+	return _cached_target_pool
+
+
 func _find_soft_aim_point(
 	ray_start: Vector3,
 	ray_forward: Vector3,
 	space_state: PhysicsDirectSpaceState3D,
 	excluded_rids: Array[RID]
 ) -> Dictionary:
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return {}
-
-	var pool: Array = []
-	for grp in ["mechs", "defense_turret", "base_cores", "lockable_target"]:
-		for n in tree.get_nodes_in_group(grp):
-			if not pool.has(n):
-				pool.append(n)
-
+	var pool: Array[Node3D] = _get_soft_aim_target_pool()
 	if pool.is_empty():
 		return {}
 
@@ -426,11 +454,8 @@ func _find_soft_aim_point(
 	var best_point: Vector3 = Vector3.ZERO
 	var best_score: float = -INF
 
-	for node in pool:
-		if not (node is Node3D):
-			continue
-		var cand: Node3D = node as Node3D
-		if not cand.is_inside_tree() or not _is_enemy_node(cand):
+	for cand: Node3D in pool:
+		if not is_instance_valid(cand) or not cand.is_inside_tree() or not _is_enemy_node(cand):
 			continue
 		var center: Vector3 = _get_soft_aim_target_center(cand)
 		var to_cand: Vector3 = center - ray_start
@@ -448,12 +473,15 @@ func _find_soft_aim_point(
 			continue
 
 		# Verify line of sight from ray_start to candidate center
-		var los_query := PhysicsRayQueryParameters3D.create(ray_start, center)
-		los_query.collision_mask = aim_collision_mask
-		los_query.collide_with_bodies = true
-		los_query.collide_with_areas = false
-		los_query.exclude = excluded_rids
-		var los_hit: Dictionary = space_state.intersect_ray(los_query)
+		if _los_ray_query == null:
+			_los_ray_query = PhysicsRayQueryParameters3D.new()
+			_los_ray_query.collide_with_bodies = true
+			_los_ray_query.collide_with_areas = false
+		_los_ray_query.from = ray_start
+		_los_ray_query.to = center
+		_los_ray_query.collision_mask = aim_collision_mask
+		_los_ray_query.exclude = excluded_rids
+		var los_hit: Dictionary = space_state.intersect_ray(_los_ray_query)
 		if not los_hit.is_empty():
 			var hit_col: Object = los_hit.get("collider", null)
 			var hit_is_cand: bool = false
@@ -480,14 +508,36 @@ func _find_soft_aim_point(
 
 
 func _collect_excluded_rids() -> Array[RID]:
-	var rids: Array[RID] = []
 	if not is_instance_valid(_target):
-		return rids
+		_excluded_rids_target = null
+		_cached_excluded_rids.clear()
+		return _cached_excluded_rids
+	if _target is MechBase:
+		return (_target as MechBase).get_collision_rids()
+	if _target.has_method("get_collision_rids"):
+		var cached_val: Variant = _target.call("get_collision_rids")
+		if cached_val is Array:
+			var typed_rids: Array[RID] = []
+			typed_rids.assign(cached_val)
+			return typed_rids
+	var target_parent: Node = _target.get_parent()
+	if target_parent is MechBase and is_instance_valid(target_parent):
+		return (target_parent as MechBase).get_collision_rids()
+	if target_parent != null and is_instance_valid(target_parent) and target_parent.has_method("get_collision_rids"):
+		var parent_rids: Variant = target_parent.call("get_collision_rids")
+		if parent_rids is Array:
+			var typed_parent_rids: Array[RID] = []
+			typed_parent_rids.assign(parent_rids)
+			return typed_parent_rids
+	if _excluded_rids_target == _target and not _cached_excluded_rids.is_empty():
+		return _cached_excluded_rids
+	_cached_excluded_rids.clear()
+	_excluded_rids_target = _target
 	if _target is CollisionObject3D:
-		rids.append((_target as CollisionObject3D).get_rid())
+		_cached_excluded_rids.append((_target as CollisionObject3D).get_rid())
 	for child in _target.find_children("", "CollisionObject3D", true, false):
 		if child is CollisionObject3D:
 			var rid: RID = (child as CollisionObject3D).get_rid()
-			if not rids.has(rid):
-				rids.append(rid)
-	return rids
+			if not _cached_excluded_rids.has(rid):
+				_cached_excluded_rids.append(rid)
+	return _cached_excluded_rids

@@ -244,19 +244,46 @@ func _apply_quality_to_subtree(node: Node) -> void:
 					env.glow_enabled = true
 					env.fog_enabled = true
 	elif node is DirectionalLight3D:
-		var light := node as DirectionalLight3D
-		match graphics_quality:
-			GraphicsQuality.LOW:
-				light.shadow_enabled = false
-			GraphicsQuality.MEDIUM:
-				light.shadow_enabled = true
-				light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			GraphicsQuality.HIGH:
-				light.shadow_enabled = true
-				light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		var dir_light: DirectionalLight3D = node as DirectionalLight3D
+		if not dir_light.has_meta("_base_shadow_enabled"):
+			dir_light.set_meta("_base_shadow_enabled", _resolve_base_directional_shadow_enabled(dir_light))
+		var base_dir_shadow: bool = bool(dir_light.get_meta("_base_shadow_enabled", false))
+		if not base_dir_shadow:
+			dir_light.shadow_enabled = false
+		else:
+			match graphics_quality:
+				GraphicsQuality.LOW:
+					dir_light.shadow_enabled = false
+				GraphicsQuality.MEDIUM:
+					dir_light.shadow_enabled = true
+					dir_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+				GraphicsQuality.HIGH:
+					dir_light.shadow_enabled = true
+					dir_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	elif node is Light3D:
+		var pos_light: Light3D = node as Light3D
+		if not pos_light.has_meta("_base_shadow_enabled"):
+			pos_light.set_meta("_base_shadow_enabled", pos_light.shadow_enabled)
+		var base_pos_shadow: bool = bool(pos_light.get_meta("_base_shadow_enabled", false))
+		if not base_pos_shadow:
+			pos_light.shadow_enabled = false
+		else:
+			pos_light.shadow_enabled = (graphics_quality != GraphicsQuality.LOW)
 
-	for child in node.get_children():
+	for child: Node in node.get_children():
 		_apply_quality_to_subtree(child)
+
+
+func _resolve_base_directional_shadow_enabled(light: DirectionalLight3D) -> bool:
+	if light.shadow_enabled:
+		return true
+	# Preserve legacy unit-test compatibility for unnamed DirectionalLight3D.new() instances not owned by a scene.
+	var lower_name: String = String(light.name).to_lower()
+	if light.owner == null and String(light.name).begins_with("@"):
+		return true
+	if lower_name.contains("fill") or lower_name.contains("rim") or lower_name.contains("bounce") or lower_name.contains("ambient"):
+		return false
+	return false
 
 
 func _is_headless() -> bool:

@@ -13,8 +13,18 @@ signal mech_serviced(mech: Node, healed_amount: float, ammo_restored: float)
 
 var _mechs_in_zone: Array[Node] = []
 var _service_accum: float = 0.0
+var _exiting_tree: bool = false
 
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
+
+
+func _enter_tree() -> void:
+	_exiting_tree = false
+
+
+func _exit_tree() -> void:
+	_exiting_tree = true
+	_mechs_in_zone.clear()
 
 
 func _ready() -> void:
@@ -74,11 +84,27 @@ func step_service(delta: float) -> void:
 		_service_all_mechs(dt)
 
 
+func _is_tearing_down() -> bool:
+	if _exiting_tree or is_queued_for_deletion() or not is_inside_tree():
+		return true
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var root_scene: Node = tree.current_scene
+	if root_scene != null and root_scene.is_queued_for_deletion():
+		return true
+	return false
+
+
 func _on_body_entered(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	register_mech(body)
 
 
 func _on_body_exited(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	unregister_mech(body)
 
 

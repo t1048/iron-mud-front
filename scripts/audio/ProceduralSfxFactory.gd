@@ -4,9 +4,18 @@ extends RefCounted
 const SAMPLE_RATE := 22050
 const MAX_AMPLITUDE := 0.7
 
+static var _wav_cache: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_wav_cache.clear()
+
 
 static func create_gunshot(weapon_id: String = "heavy_mg") -> AudioStreamWAV:
 	var id := weapon_id.to_lower()
+	var cache_key: String = "gunshot:" + id
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.17
 	var freq_start := 185.0
 	var freq_end := 58.0
@@ -82,10 +91,15 @@ static func create_gunshot(weapon_id: String = "heavy_mg") -> AudioStreamWAV:
 		var mixed := (body + crack + blast + bolt) * attack
 		samples[i] = tanh(mixed * 1.45)
 
-	return _samples_to_wav(samples, target_peak, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, target_peak, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_shell_clink() -> AudioStreamWAV:
+	var cache_key: String = "shell_clink"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.16
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -118,10 +132,15 @@ static func create_shell_clink() -> AudioStreamWAV:
 				val += (ring * 0.45 + ping_noise) * env * gain
 		samples[i] = val
 
-	return _samples_to_wav(samples, 0.45, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.45, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_impact(is_metal: bool = false) -> AudioStreamWAV:
+	var cache_key: String = "impact:metal" if is_metal else "impact:dirt"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.26 if is_metal else 0.20
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -160,10 +179,15 @@ static func create_impact(is_metal: bool = false) -> AudioStreamWAV:
 			var dirt := lp_state * exp(-t * 12.0) * 0.85
 			samples[i] = tanh((thud + dirt) * attack * 1.25)
 
-	return _samples_to_wav(samples, 0.62 if is_metal else 0.58, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.62 if is_metal else 0.58, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_roller_loop() -> AudioStreamWAV:
+	var cache_key: String = "roller_loop"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 1.0
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -192,10 +216,15 @@ static func create_roller_loop() -> AudioStreamWAV:
 		samples[i] = tanh((hum * mod * 0.62 + grit * 0.72) * 1.15)
 
 	_apply_loop_crossfade(samples, 600)
-	return _samples_to_wav(samples, 0.48, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.48, true)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_drift_screech_loop() -> AudioStreamWAV:
+	var cache_key: String = "drift_screech_loop"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.8
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -225,10 +254,15 @@ static func create_drift_screech_loop() -> AudioStreamWAV:
 		samples[i] = tanh((band_grit * 0.90 + scrape * 0.55) * 1.25)
 
 	_apply_loop_crossfade(samples, 500)
-	return _samples_to_wav(samples, 0.50, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.50, true)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_radio_chirp() -> AudioStreamWAV:
+	var cache_key: String = "radio_chirp"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.14
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -258,10 +292,15 @@ static func create_radio_chirp() -> AudioStreamWAV:
 
 		samples[i] = tanh((static_band * 0.75 + tone) * env * 1.2)
 
-	return _samples_to_wav(samples, 0.52, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.52, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_alarm() -> AudioStreamWAV:
+	var cache_key: String = "alarm"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 0.32
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -284,10 +323,15 @@ static func create_alarm() -> AudioStreamWAV:
 		)
 		samples[i] = tanh(base_wave * 1.35) * pulse_env
 
-	return _samples_to_wav(samples, 0.55, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.55, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_battlefield_ambience() -> AudioStreamWAV:
+	var cache_key: String = "battlefield_ambience"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	var duration := 1.5
 	var count := int(round(duration * float(SAMPLE_RATE)))
 	var samples := PackedFloat32Array()
@@ -312,10 +356,15 @@ static func create_battlefield_ambience() -> AudioStreamWAV:
 		samples[i] = tanh((wind + distant_rumble + low_drone) * 1.1)
 
 	_apply_loop_crossfade(samples, 900)
-	return _samples_to_wav(samples, 0.38, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.38, true)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_turnpick_plant() -> AudioStreamWAV:
+	var cache_key: String = "turnpick_plant"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Dry heavy steel spike slamming into asphalt/concrete ("ガツン！")
 	# Built from broadband impact crunch + short damped inharmonic steel ring + ground thud.
 	var duration := 0.28
@@ -373,10 +422,15 @@ static func create_turnpick_plant() -> AudioStreamWAV:
 		var mixed := (steel_strike + crack_burst + shard + ground_thud) * attack
 		samples[i] = tanh(mixed * 1.65)
 
-	return _samples_to_wav(samples, 0.66, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.66, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_turnpick_grind_loop() -> AudioStreamWAV:
+	var cache_key: String = "turnpick_grind_loop"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Heavy excavator claw / bulldozer blade gouging dry asphalt & concrete.
 	# Purely physical noise + resonant metal scrape + irregular aggregate stone fractures.
 	# Zero sine oscillators or periodic LFO wobble.
@@ -494,10 +548,15 @@ static func create_turnpick_grind_loop() -> AudioStreamWAV:
 		samples[i] = tanh(mixed * 1.45)
 
 	_apply_loop_crossfade(samples, 1100)
-	return _samples_to_wav(samples, 0.64, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.64, true)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_turnpick_retract() -> AudioStreamWAV:
+	var cache_key: String = "turnpick_retract"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Subtle dry mechanical metal click/clack when spike pulls free ("カチャッ")
 	var duration := 0.16
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -538,10 +597,15 @@ static func create_turnpick_retract() -> AudioStreamWAV:
 		var latch_clack := (b1_b * 0.75 + b2_b * 0.55) + lp_low * (exp(-maxf(0.0, t - 0.042) * 55.0) if t >= 0.042 else 0.0) * 0.45
 		samples[i] = tanh((unseat + latch_clack) * 1.35)
 
-	return _samples_to_wav(samples, 0.42, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.42, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_javelin_lock() -> AudioStreamWAV:
+	var cache_key: String = "javelin_lock"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Crisp military IR seeker lock-on tone (chirp-beep)
 	var duration := 0.14
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -558,10 +622,15 @@ static func create_javelin_lock() -> AudioStreamWAV:
 		)
 		samples[i] = tanh(wave * 1.2) * env
 
-	return _samples_to_wav(samples, 0.48, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.48, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_javelin_launch() -> AudioStreamWAV:
+	var cache_key: String = "javelin_launch"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Soft-launch tube pop + roaring rocket booster ignition whoosh
 	var duration := 0.65
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -592,10 +661,15 @@ static func create_javelin_launch() -> AudioStreamWAV:
 
 		samples[i] = tanh((pop + roar + hiss) * 1.45)
 
-	return _samples_to_wav(samples, 0.66, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.66, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_missile_warning() -> AudioStreamWAV:
+	var cache_key: String = "missile_warning"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Urgent rapid triple-beep cockpit RWR missile incoming warning
 	var duration := 0.36
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -618,10 +692,15 @@ static func create_missile_warning() -> AudioStreamWAV:
 		var tone := sin(TAU * freq * t) * 0.72 + sin(TAU * freq * 2.0 * t) * 0.22
 		samples[i] = tanh(tone * 1.35) * pulse
 
-	return _samples_to_wav(samples, 0.56, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.56, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_flare_launch() -> AudioStreamWAV:
+	var cache_key: String = "flare_launch"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Rapid pyrotechnic dispenser pops + sizzling magnesium flare hiss
 	var duration := 0.42
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -652,10 +731,15 @@ static func create_flare_launch() -> AudioStreamWAV:
 		var sizzle := (raw_noise - lp_high) * sizzle_env * 0.85
 		samples[i] = tanh((pops + sizzle) * 1.4)
 
-	return _samples_to_wav(samples, 0.60, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.60, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_core_alert() -> AudioStreamWAV:
+	var cache_key: String = "core_alert"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Deep industrial klaxon siren for base core under attack
 	var duration := 0.72
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -676,10 +760,15 @@ static func create_core_alert() -> AudioStreamWAV:
 		)
 		samples[i] = tanh(klaxon * 1.65) * env
 
-	return _samples_to_wav(samples, 0.58, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.58, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_pile_bunker_dash() -> AudioStreamWAV:
+	var cache_key: String = "pile_bunker_dash"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Heavy hydraulic/roller surge whoosh
 	var duration := 0.42
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -719,10 +808,15 @@ static func create_pile_bunker_dash() -> AudioStreamWAV:
 
 		samples[i] = tanh((kick + motor * 0.55 + whoosh) * 1.45)
 
-	return _samples_to_wav(samples, 0.64, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.64, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_pile_bunker_grab() -> AudioStreamWAV:
+	var cache_key: String = "pile_bunker_grab"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Heavy steel clamp/crunch lock
 	var duration := 0.34
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -775,10 +869,15 @@ static func create_pile_bunker_grab() -> AudioStreamWAV:
 
 		samples[i] = tanh((clamp_thud + steel_clamp + armor_crunch) * attack * 1.55)
 
-	return _samples_to_wav(samples, 0.66, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.66, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_pile_bunker_charge() -> AudioStreamWAV:
+	var cache_key: String = "pile_bunker_charge"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Hydraulic whine + pressurized build-up + breech lock click
 	var duration := 0.62
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -836,10 +935,15 @@ static func create_pile_bunker_charge() -> AudioStreamWAV:
 
 		samples[i] = tanh((whine + hiss + pump_hum + breech_lock) * 1.4)
 
-	return _samples_to_wav(samples, 0.60, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.60, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_pile_bunker_impact() -> AudioStreamWAV:
+	var cache_key: String = "pile_bunker_impact"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Massive sub-bass metallic pile drive punch
 	var duration := 0.58
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -899,10 +1003,15 @@ static func create_pile_bunker_impact() -> AudioStreamWAV:
 
 		samples[i] = tanh((sub_punch + crack + tear + steel_ring) * attack * 1.75)
 
-	return _samples_to_wav(samples, 0.70, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.70, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_pile_bunker_shatter() -> AudioStreamWAV:
+	var cache_key: String = "pile_bunker_shatter"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Layered big detonation + secondary cook-off + scattering metal debris
 	var duration := 1.35
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -985,7 +1094,9 @@ static func create_pile_bunker_shatter() -> AudioStreamWAV:
 
 		samples[i] = tanh((primary_boom + secondary + debris + shrapnel) * attack * 1.55)
 
-	return _samples_to_wav(samples, 0.70, false)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.70, false)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func _apply_loop_crossfade(samples: PackedFloat32Array, fade_len: int) -> void:
@@ -1047,6 +1158,9 @@ static func _samples_to_wav(samples: PackedFloat32Array, target_peak: float = 0.
 
 
 static func create_hangar_ambient() -> AudioStreamWAV:
+	var cache_key: String = "hangar_ambient"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Seamless loopable low-frequency hangar ventilation & distant machinery hum
 	var duration := 2.0
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -1082,10 +1196,15 @@ static func create_hangar_ambient() -> AudioStreamWAV:
 		samples[i] = tanh((transformer_hum + duct_rumble + soft_air) * 0.95)
 
 	_apply_loop_crossfade(samples, 1400)
-	return _samples_to_wav(samples, 0.30, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.30, true)
+	_wav_cache[cache_key] = wav
+	return wav
 
 
 static func create_welding_arc() -> AudioStreamWAV:
+	var cache_key: String = "welding_arc"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
 	# Loopable electric arc welding crackle, molten sizzle, and AC transformer buzz
 	var duration := 1.2
 	var count := int(round(duration * float(SAMPLE_RATE)))
@@ -1139,4 +1258,6 @@ static func create_welding_arc() -> AudioStreamWAV:
 		samples[i] = tanh((buzz * 0.62 + sizzle * 0.78 + crackle * 0.92) * 1.35)
 
 	_apply_loop_crossfade(samples, 900)
-	return _samples_to_wav(samples, 0.52, true)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.52, true)
+	_wav_cache[cache_key] = wav
+	return wav

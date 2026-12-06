@@ -32,12 +32,24 @@ var _gadget_ratio_accum: float = 0.0
 
 var _status_materials: Array[StandardMaterial3D] = []
 var _accent_materials: Array[StandardMaterial3D] = []
+var _exiting_tree: bool = false
 
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
 @onready var _status_ring: MeshInstance3D = get_node_or_null("StatusRing") as MeshInstance3D
 @onready var _status_light: OmniLight3D = get_node_or_null("StatusLight") as OmniLight3D
 @onready var _ammo_icon: Node3D = get_node_or_null("Visuals/AmmoIcon") as Node3D
 @onready var _repair_icon: Node3D = get_node_or_null("Visuals/RepairIcon") as Node3D
+
+
+func _enter_tree() -> void:
+	_exiting_tree = false
+
+
+func _exit_tree() -> void:
+	_exiting_tree = true
+	_disconnect_linked_plant()
+	_mechs_in_zone.clear()
+	_occupant = null
 
 
 func _ready() -> void:
@@ -170,11 +182,27 @@ func step_station(delta: float) -> void:
 		_service_ammo_loadout(_occupant, dt)
 
 
+func _is_tearing_down() -> bool:
+	if _exiting_tree or is_queued_for_deletion() or not is_inside_tree():
+		return true
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var root_scene: Node = tree.current_scene
+	if root_scene != null and root_scene.is_queued_for_deletion():
+		return true
+	return false
+
+
 func _on_body_entered(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	register_mech(body)
 
 
 func _on_body_exited(body: Node3D) -> void:
+	if _is_tearing_down():
+		return
 	unregister_mech(body)
 
 
@@ -209,11 +237,15 @@ func _disconnect_linked_plant() -> void:
 
 
 func _on_plant_owner_changed(_plant_id: String, _new_owner: int) -> void:
+	if _is_tearing_down():
+		return
 	_sync_owner_change()
 	_refresh_occupant()
 
 
 func _on_plant_capture_changed(_plant_id: String, _owner_team: int, _progress: float, _contested: bool) -> void:
+	if _is_tearing_down():
+		return
 	_sync_owner_change()
 	_refresh_occupant()
 

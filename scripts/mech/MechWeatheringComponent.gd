@@ -30,6 +30,10 @@ const MAX_SCORCH_MARKS: int = 8
 @export var soot_per_damage: float = 0.0020
 @export var soot_on_part_broken: float = 0.14
 
+@export_group("Sync Throttling")
+@export var uniform_update_interval: float = 0.2
+@export var significant_level_delta: float = 0.015
+
 var rust_level: float = 0.0
 var mud_level: float = 0.0
 var soot_level: float = 0.0
@@ -46,9 +50,23 @@ var _turn_pick: TurnPickComponent = null
 var _tracked_materials: Array[Dictionary] = []
 var _scorch_upper: Array[Vector4] = []
 var _scorch_lower: Array[Vector4] = []
+var _scorch_upper_padded: Array[Vector4] = []
+var _scorch_lower_padded: Array[Vector4] = []
 var _scorch_upper_cursor: int = 0
 var _scorch_lower_cursor: int = 0
 var _materials_dirty: bool = true
+var _uniform_sync_accum: float = 0.0
+var _last_synced_rust: float = -1.0
+var _last_synced_mud: float = -1.0
+var _last_synced_soot: float = -1.0
+
+
+func _init() -> void:
+	_scorch_upper_padded.resize(MAX_SCORCH_MARKS)
+	_scorch_lower_padded.resize(MAX_SCORCH_MARKS)
+	for idx: int in range(MAX_SCORCH_MARKS):
+		_scorch_upper_padded[idx] = Vector4.ZERO
+		_scorch_lower_padded[idx] = Vector4.ZERO
 
 
 func bind_to_mech(mech: Node3D) -> void:
@@ -164,7 +182,10 @@ func step_weathering(delta: float, speed_mps: float, is_grounded: bool, is_drift
 		return
 
 	if _part_damage != null and _part_damage.is_destroyed():
-		_update_spatial_uniforms()
+		_uniform_sync_accum += delta
+		if _uniform_sync_accum >= uniform_update_interval:
+			_uniform_sync_accum = 0.0
+			_update_spatial_uniforms()
 		return
 
 	var prev_rust: float = rust_level
@@ -182,9 +203,20 @@ func step_weathering(delta: float, speed_mps: float, is_grounded: bool, is_drift
 	var changed: bool = not is_equal_approx(prev_rust, rust_level) or not is_equal_approx(prev_mud, mud_level)
 	if changed:
 		_materials_dirty = true
-		weathering_changed.emit(rust_level, mud_level, soot_level)
 
-	_apply_weathering_to_materials(false)
+	_uniform_sync_accum += delta
+	var has_significant_delta: bool = (
+		absf(rust_level - _last_synced_rust) >= significant_level_delta
+		or absf(mud_level - _last_synced_mud) >= significant_level_delta
+		or absf(soot_level - _last_synced_soot) >= significant_level_delta
+	)
+	if _uniform_sync_accum >= uniform_update_interval or has_significant_delta:
+		_uniform_sync_accum = 0.0
+		if _materials_dirty or has_significant_delta:
+			weathering_changed.emit(rust_level, mud_level, soot_level)
+			_apply_weathering_to_materials(true)
+		else:
+			_update_spatial_uniforms()
 
 
 func record_weapon_fired(recoil_strength: float = 1.0) -> void:
@@ -193,8 +225,10 @@ func record_weapon_fired(recoil_strength: float = 1.0) -> void:
 	soot_level = clampf(soot_level + soot_per_shot * scale, 0.0, 1.0)
 	if not is_equal_approx(prev_soot, soot_level):
 		_materials_dirty = true
-		weathering_changed.emit(rust_level, mud_level, soot_level)
-		_apply_weathering_to_materials(true)
+		if absf(soot_level - _last_synced_soot) >= significant_level_delta:
+			_uniform_sync_accum = 0.0
+			weathering_changed.emit(rust_level, mud_level, soot_level)
+			_apply_weathering_to_materials(true)
 
 
 func record_turnpick_impact() -> void:
@@ -202,6 +236,7 @@ func record_turnpick_impact() -> void:
 	mud_level = clampf(mud_level + turnpick_mud_burst, 0.0, 1.0)
 	if not is_equal_approx(prev_mud, mud_level):
 		_materials_dirty = true
+		_uniform_sync_accum = 0.0
 		weathering_changed.emit(rust_level, mud_level, soot_level)
 		_apply_weathering_to_materials(true)
 
@@ -215,6 +250,7 @@ func record_damage(_part_name: String, damage_amount: float) -> void:
 	soot_level = clampf(soot_level + damage_amount * soot_per_damage, 0.0, 1.0)
 	if not is_equal_approx(prev_rust, rust_level) or not is_equal_approx(prev_soot, soot_level):
 		_materials_dirty = true
+		_uniform_sync_accum = 0.0
 		weathering_changed.emit(rust_level, mud_level, soot_level)
 		_apply_weathering_to_materials(true)
 
@@ -226,6 +262,7 @@ func record_part_broken(_part_name: String) -> void:
 	soot_level = clampf(soot_level + soot_on_part_broken, 0.0, 1.0)
 	if not is_equal_approx(prev_rust, rust_level) or not is_equal_approx(prev_soot, soot_level):
 		_materials_dirty = true
+		_uniform_sync_accum = 0.0
 		weathering_changed.emit(rust_level, mud_level, soot_level)
 		_apply_weathering_to_materials(true)
 
@@ -261,6 +298,7 @@ func record_impact_scorch(part_name: String, damage_amount: float, hit_world_pos
 			_scorch_upper_cursor = (_scorch_upper_cursor + 1) % MAX_SCORCH_MARKS
 
 	_materials_dirty = true
+	_uniform_sync_accum = 0.0
 	_apply_weathering_to_materials(true)
 
 
@@ -273,6 +311,7 @@ func reset_weathering() -> void:
 	_scorch_upper_cursor = 0
 	_scorch_lower_cursor = 0
 	_materials_dirty = true
+	_uniform_sync_accum = 0.0
 	weathering_changed.emit(rust_level, mud_level, soot_level)
 	_apply_weathering_to_materials(true)
 
@@ -303,13 +342,16 @@ func _apply_weathering_to_materials(force_levels: bool) -> void:
 
 	var update_levels: bool = force_levels or _materials_dirty
 	_materials_dirty = false
+	if update_levels:
+		_last_synced_rust = rust_level
+		_last_synced_mud = mud_level
+		_last_synced_soot = soot_level
+		_fill_scorch_padded_array(_scorch_upper, _scorch_upper_padded)
+		_fill_scorch_padded_array(_scorch_lower, _scorch_lower_padded)
 
 	var ground_y: float = _get_mech_ground_y()
 	var lower_inv: Transform3D = _get_body_inv_transform(_lower_body)
 	var upper_inv: Transform3D = _get_body_inv_transform(_upper_body)
-
-	var upper_scorch_array: Array = _pad_scorch_array(_scorch_upper) if update_levels else []
-	var lower_scorch_array: Array = _pad_scorch_array(_scorch_lower) if update_levels else []
 
 	var combined_grime: float = clampf((soot_level + mud_level * 0.5 + rust_level * 0.5) * 0.55, 0.0, 1.0)
 	var grime_val: float = lerpf(base_grime_strength, max_grime_strength, combined_grime)
@@ -350,10 +392,10 @@ func _apply_weathering_to_materials(force_levels: bool) -> void:
 			mat.set_shader_parameter("grime_strength", grime_val)
 			if body_group == "lower":
 				mat.set_shader_parameter("scorch_count", _scorch_lower.size())
-				mat.set_shader_parameter("scorch_points", lower_scorch_array)
+				mat.set_shader_parameter("scorch_points", _scorch_lower_padded)
 			else:
 				mat.set_shader_parameter("scorch_count", _scorch_upper.size())
-				mat.set_shader_parameter("scorch_points", upper_scorch_array)
+				mat.set_shader_parameter("scorch_points", _scorch_upper_padded)
 
 		i -= 1
 
@@ -387,15 +429,15 @@ func _get_body_inv_transform(body_node: Node3D) -> Transform3D:
 	return tf.affine_inverse()
 
 
-func _pad_scorch_array(source: Array[Vector4]) -> Array:
-	var padded: Array = []
-	padded.resize(MAX_SCORCH_MARKS)
-	for idx in range(MAX_SCORCH_MARKS):
-		if idx < source.size():
-			padded[idx] = source[idx]
+func _fill_scorch_padded_array(source: Array[Vector4], dest: Array[Vector4]) -> void:
+	if dest.size() != MAX_SCORCH_MARKS:
+		dest.resize(MAX_SCORCH_MARKS)
+	var src_size: int = source.size()
+	for idx: int in range(MAX_SCORCH_MARKS):
+		if idx < src_size:
+			dest[idx] = source[idx]
 		else:
-			padded[idx] = Vector4(0.0, 0.0, 0.0, 0.0)
-	return padded
+			dest[idx] = Vector4.ZERO
 
 
 func _on_weapon_fired(recoil_strength: float) -> void:
