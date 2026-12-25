@@ -32,6 +32,21 @@ uv1_scale = Vector3(0.65, 0.65, 0.65)
 uv1_triplanar = true
 uv1_world_triplanar = true
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rust"]
+resource_name = "mat_env_rust"
+albedo_color = Color(0.56, 0.38, 0.28, 1)
+metallic = 0.34
+roughness = 0.84
+uv1_scale = Vector3(0.42, 0.42, 0.42)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chrome"]
+resource_name = "mat_mech_chrome"
+albedo_color = Color(0.76, 0.80, 0.84, 1)
+metallic = 0.88
+roughness = 0.24
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_status"]
 albedo_color = Color(0.55, 0.58, 0.60, 1)
 roughness = 0.35
@@ -107,6 +122,41 @@ size = Vector3(2.1, 0.04, 0.46)
 [sub_resource type="BoxMesh" id="BoxMesh_cross_floor_v"]
 material = SubResource("StandardMaterial3D_status")
 size = Vector3(0.46, 0.04, 2.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_knee_brace"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.24, 1.85, 0.30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_top_truss_chord"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(2.4, 0.18, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_truss_strut"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.18, 0.48, 0.28)
+
+[sub_resource type="BoxMesh" id="BoxMesh_overhead_rail"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(6.6, 0.16, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_control_cabinet"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(0.48, 1.35, 0.72)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cable_duct"]
+material = SubResource("StandardMaterial3D_rust")
+size = Vector3(0.16, 4.9, 0.20)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hydraulic_strut"]
+material = SubResource("StandardMaterial3D_chrome")
+top_radius = 0.06
+bottom_radius = 0.06
+height = 1.65
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="BoxMesh_deck_trench"]
+material = SubResource("StandardMaterial3D_steel")
+size = Vector3(0.42, 0.05, 4.2)
 
 [node name="PlantSupplyStation" type="Area3D"]
 monitoring = true
@@ -217,3 +267,71 @@ mesh = SubResource("BoxMesh_cross_floor_h")
 [node name="CrossFloorV" type="MeshInstance3D" parent="Visuals/RepairIcon"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.19, 0)
 mesh = SubResource("BoxMesh_cross_floor_v")
+
+[node name="KneeBraceL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 0, 0, 1, -2.78, 5.02, 0)
+mesh = SubResource("BoxMesh_knee_brace")
+
+[node name="KneeBraceR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(0.707107, -0.707107, 0, 0.707107, 0.707107, 0, 0, 0, 1, 2.78, 5.02, 0)
+mesh = SubResource("BoxMesh_knee_brace")
+
+[node name="TopTrussChordL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.15, 6.20, 0)
+mesh = SubResource("BoxMesh_top_truss_chord")
+
+[node name="TopTrussChordR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.15, 6.20, 0)
+mesh = SubResource("BoxMesh_top_truss_chord")
+
+[node name="TrussStrutL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 5.98, 0)
+mesh = SubResource("BoxMesh_truss_strut")
+
+[node name="TrussStrutCL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.25, 5.98, 0)
+mesh = SubResource("BoxMesh_truss_strut")
+
+[node name="TrussStrutCR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.25, 5.98, 0)
+mesh = SubResource("BoxMesh_truss_strut")
+
+[node name="TrussStrutR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 5.98, 0)
+mesh = SubResource("BoxMesh_truss_strut")
+
+[node name="OverheadRail" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.36, 0)
+mesh = SubResource("BoxMesh_overhead_rail")
+
+[node name="ControlCabinetL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.88, 1.18, 0)
+mesh = SubResource("BoxMesh_control_cabinet")
+
+[node name="ControlCabinetR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.88, 1.18, 0)
+mesh = SubResource("BoxMesh_control_cabinet")
+
+[node name="CableDuctL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.70, 3.05, -0.22)
+mesh = SubResource("BoxMesh_cable_duct")
+
+[node name="CableDuctR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.70, 3.05, -0.22)
+mesh = SubResource("BoxMesh_cable_duct")
+
+[node name="HydraulicStrutL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 0, 0, 1, -3.56, 1.12, 0.25)
+mesh = SubResource("CylinderMesh_hydraulic_strut")
+
+[node name="HydraulicStrutR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(0.939693, -0.34202, 0, 0.34202, 0.939693, 0, 0, 0, 1, 3.56, 1.12, 0.25)
+mesh = SubResource("CylinderMesh_hydraulic_strut")
+
+[node name="DeckTrenchL" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.55, 0.155, 0)
+mesh = SubResource("BoxMesh_deck_trench")
+
+[node name="DeckTrenchR" type="MeshInstance3D" parent="Visuals"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 0.155, 0)
+mesh = SubResource("BoxMesh_deck_trench")

@@ -1261,3 +1261,156 @@ static func create_welding_arc() -> AudioStreamWAV:
 	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.52, true)
 	_wav_cache[cache_key] = wav
 	return wav
+
+
+static func create_mech_loader_loop() -> AudioStreamWAV:
+	var cache_key: String = "mech_loader_loop"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
+	# Loopable heavy ammo conveyor drive, intermittent 6-chamber drum ratchet, and pneumatic hiss
+	var duration := 1.2
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 953
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_mid := 0.0
+	var lp_hi := 0.0
+
+	# 2-pole SVF bandpass resonators for metallic drum ratchet clacks
+	var f1 := 2.0 * sin(PI * 1080.0 / sr)
+	var f2 := 2.0 * sin(PI * 2140.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+
+	# Integer multiples of 1 / 1.2s (= 5/6 Hz): 60Hz, 120Hz, 180Hz, 2.5Hz wrap seamlessly
+	for i in range(count):
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.055 * (raw - lp_sub)
+		lp_mid += 0.30 * (raw - lp_mid)
+		lp_hi += 0.72 * (raw - lp_hi)
+
+		# Conveyor electric drive & gear train rumble
+		var belt_mod := 0.84 + 0.16 * sin(TAU * 2.5 * t)
+		var motor := (
+			sin(TAU * 60.0 * t) * 0.28 +
+			sin(TAU * 120.0 * t) * 0.22 +
+			sin(TAU * 180.0 * t) * 0.12
+		) * belt_mod
+		var chain_grit := ((lp_mid - lp_sub) * 0.65 + lp_sub * 0.90) * belt_mod
+
+		# Ratchet click impulses every 0.30s (4 steps per 1.2s loop)
+		var step_t := fmod(t, 0.30)
+		var ratchet_exc := 0.0
+		var ratchet_thud := 0.0
+		if step_t < 0.045:
+			ratchet_exc = raw * exp(-step_t * 95.0) * 1.65
+			ratchet_thud = sin(TAU * 135.0 * step_t) * exp(-step_t * 36.0) * 0.55
+		elif step_t >= 0.095 and step_t < 0.135:
+			var lock_t := step_t - 0.095
+			ratchet_exc = raw * exp(-lock_t * 125.0) * 1.25
+
+		b1_l += f1 * b1_b
+		b1_b += f1 * (ratchet_exc - b1_l - 0.16 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (ratchet_exc - b2_l - 0.20 * b2_b)
+		var ratchet := b1_b * 0.95 + b2_b * 0.65 + ratchet_thud
+
+		# Pneumatic feeder air purge puff every 0.60s (2 puffs per 1.2s loop)
+		var puff_t := fmod(t + 0.15, 0.60)
+		var puff_env := 0.0
+		if puff_t < 0.18:
+			puff_env = clampf(puff_t / 0.015, 0.0, 1.0) * exp(-puff_t * 16.0)
+		var air_puff := ((raw - lp_hi) * 0.75 + (lp_hi - lp_mid) * 0.55) * puff_env * 0.85
+
+		samples[i] = tanh((motor * 0.52 + chain_grit * 0.58 + ratchet * 0.85 + air_puff) * 1.30)
+
+	_apply_loop_crossfade(samples, 900)
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.50, true)
+	_wav_cache[cache_key] = wav
+	return wav
+
+
+static func create_hydraulic_clamp() -> AudioStreamWAV:
+	var cache_key: String = "hydraulic_clamp"
+	if _wav_cache.has(cache_key):
+		return _wav_cache[cache_key] as AudioStreamWAV
+	# One-shot heavy hydraulic clamp slide, steel jaw lock impact, and pressurized air bleed
+	var duration := 0.42
+	var count := int(round(duration * float(SAMPLE_RATE)))
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 959
+	var sr := float(SAMPLE_RATE)
+	var lp_sub := 0.0
+	var lp_mid := 0.0
+	var lp_hi := 0.0
+	var hyd_phase := 0.0
+	var thud_phase := 0.0
+
+	var f1 := 2.0 * sin(PI * 860.0 / sr)
+	var f2 := 2.0 * sin(PI * 1640.0 / sr)
+	var f3 := 2.0 * sin(PI * 2720.0 / sr)
+	var b1_l := 0.0
+	var b1_b := 0.0
+	var b2_l := 0.0
+	var b2_b := 0.0
+	var b3_l := 0.0
+	var b3_b := 0.0
+
+	for i in range(count):
+		var t := float(i) / sr
+		var raw := rng.randf_range(-1.0, 1.0)
+		lp_sub += 0.055 * (raw - lp_sub)
+		lp_mid += 0.36 * (raw - lp_mid)
+		lp_hi += 0.74 * (raw - lp_hi)
+
+		# Initial hydraulic cylinder actuation whine (0.0s - 0.11s)
+		var hyd_prog := clampf(t / 0.11, 0.0, 1.0)
+		var hyd_freq := lerpf(195.0, 96.0, hyd_prog)
+		hyd_phase += TAU * hyd_freq / sr
+		var hyd_env := clampf(t / 0.008, 0.0, 1.0) * (1.0 if t < 0.095 else exp(-(t - 0.095) * 30.0))
+		var hyd_slide := (sin(hyd_phase) * 0.48 + sin(hyd_phase * 2.0) * 0.22 + lp_mid * 0.45) * hyd_env
+
+		# Heavy steel clamp jaws slamming shut at t = 0.085s
+		var clamp_exc := 0.0
+		var clamp_thud := 0.0
+		if t >= 0.085:
+			var ct := t - 0.085
+			clamp_exc = raw * exp(-ct * 88.0) * 1.75
+			if ct >= 0.032:
+				var pin_t := ct - 0.032
+				clamp_exc += raw * exp(-pin_t * 140.0) * 1.10
+			var thud_freq := lerpf(118.0, 40.0, clampf(ct / 0.10, 0.0, 1.0))
+			thud_phase += TAU * thud_freq / sr
+			clamp_thud = (sin(thud_phase) * 0.92 + lp_sub * 1.35) * exp(-ct * 17.0)
+
+		b1_l += f1 * b1_b
+		b1_b += f1 * (clamp_exc - b1_l - 0.15 * b1_b)
+		b2_l += f2 * b2_b
+		b2_b += f2 * (clamp_exc - b2_l - 0.17 * b2_b)
+		b3_l += f3 * b3_b
+		b3_b += f3 * (clamp_exc - b3_l - 0.21 * b3_b)
+		var steel_lock := b1_b * 1.05 + b2_b * 0.80 + b3_b * 0.52
+
+		# High-pressure pneumatic exhaust bleed (0.14s - 0.42s)
+		var exhaust := 0.0
+		if t >= 0.14:
+			var et := t - 0.14
+			var ex_env := clampf(et / 0.018, 0.0, 1.0) * exp(-et * 10.5)
+			exhaust = ((raw - lp_hi) * 0.95 + (lp_hi - lp_mid) * 0.65) * ex_env * 0.82
+
+		var mixed := hyd_slide * 0.72 + clamp_thud + steel_lock + exhaust
+		samples[i] = tanh(mixed * 1.48)
+
+	var wav: AudioStreamWAV = _samples_to_wav(samples, 0.58, false)
+	_wav_cache[cache_key] = wav
+	return wav

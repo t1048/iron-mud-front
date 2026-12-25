@@ -1,6 +1,8 @@
 class_name SupplyRepairZone
 extends Area3D
 
+const SupplyZoneMechRigScript = preload("res://scripts/battlefield/SupplyZoneMechRig.gd")
+
 signal mech_entered_zone(mech: Node)
 signal mech_exited_zone(mech: Node)
 signal mech_serviced(mech: Node, healed_amount: float, ammo_restored: float)
@@ -14,6 +16,7 @@ signal mech_serviced(mech: Node, healed_amount: float, ammo_restored: float)
 var _mechs_in_zone: Array[Node] = []
 var _service_accum: float = 0.0
 var _exiting_tree: bool = false
+var _mech_rig: SupplyZoneMechRigScript = null
 
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
 
@@ -25,19 +28,37 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	_exiting_tree = true
 	_mechs_in_zone.clear()
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_active_mechs(_mechs_in_zone)
+		_mech_rig.stop_all_effects()
 
 
 func _ready() -> void:
 	add_to_group("supply_repair_zones")
 	_sync_zone_radius()
+	_ensure_mech_rig()
+	_sync_mech_rig_targets()
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 	if not body_exited.is_connected(_on_body_exited):
 		body_exited.connect(_on_body_exited)
 
 
+func _process(delta: float) -> void:
+	if _exiting_tree:
+		return
+	_prune_invalid_mechs()
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_active_mechs(_mechs_in_zone)
+		_mech_rig.step_animation(minf(maxf(0.0, delta), 0.1))
+
+
 func _physics_process(delta: float) -> void:
 	step_service(delta)
+
+
+func get_mech_rig() -> SupplyZoneMechRigScript:
+	return _mech_rig
 
 
 func register_mech(mech: Node) -> bool:
@@ -46,6 +67,7 @@ func register_mech(mech: Node) -> bool:
 	if _mechs_in_zone.has(mech):
 		return false
 	_mechs_in_zone.append(mech)
+	_sync_mech_rig_targets()
 	mech_entered_zone.emit(mech)
 	return true
 
@@ -54,6 +76,7 @@ func unregister_mech(mech: Node) -> void:
 	var idx: int = _mechs_in_zone.find(mech)
 	if idx >= 0:
 		_mechs_in_zone.remove_at(idx)
+		_sync_mech_rig_targets()
 		mech_exited_zone.emit(mech)
 
 
@@ -202,12 +225,37 @@ func _is_mech_eligible(mech: Node) -> bool:
 
 
 func _prune_invalid_mechs() -> void:
+	var pruned: bool = false
 	for i in range(_mechs_in_zone.size() - 1, -1, -1):
 		if _mechs_in_zone[i] == null or not is_instance_valid(_mechs_in_zone[i]):
 			_mechs_in_zone.remove_at(i)
+			pruned = true
+	if pruned:
+		_sync_mech_rig_targets()
 
 
 func _sync_zone_radius() -> void:
 	if _collision_shape != null and _collision_shape.shape is CylinderShape3D:
 		var cyl: CylinderShape3D = _collision_shape.shape as CylinderShape3D
 		cyl.radius = zone_radius
+
+
+func _ensure_mech_rig() -> void:
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		return
+	var existing: Node = get_node_or_null("MechRig")
+	if existing is SupplyZoneMechRigScript:
+		_mech_rig = existing as SupplyZoneMechRigScript
+	else:
+		_mech_rig = SupplyZoneMechRigScript.new()
+		_mech_rig.name = "MechRig"
+		_mech_rig.auto_process = false
+		add_child(_mech_rig)
+	_mech_rig.auto_process = false
+	_mech_rig.set_process(false)
+	_mech_rig.ensure_built()
+
+
+func _sync_mech_rig_targets() -> void:
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_active_mechs(_mechs_in_zone)

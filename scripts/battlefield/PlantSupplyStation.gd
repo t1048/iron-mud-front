@@ -15,6 +15,7 @@ const COLOR_ENEMY := Color(0.90, 0.24, 0.18, 1.0)
 
 const AMMO_TICK_INTERVAL := 0.20
 const GADGET_CHARGE_RATIO_THRESHOLD := 0.35
+const PlantStationMechRigScript = preload("res://scripts/battlefield/PlantStationMechRig.gd")
 
 @export_enum("ammo_loadout", "repair") var station_type: String = TYPE_AMMO_LOADOUT
 @export var linked_plant_path: NodePath = NodePath()
@@ -32,6 +33,9 @@ var _gadget_ratio_accum: float = 0.0
 
 var _status_materials: Array[StandardMaterial3D] = []
 var _accent_materials: Array[StandardMaterial3D] = []
+var _ammo_bar_materials: Array[StandardMaterial3D] = []
+var _mech_rig: PlantStationMechRig = null
+var _pulse_time: float = 0.0
 var _exiting_tree: bool = false
 
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
@@ -47,6 +51,8 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_exiting_tree = true
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.stop_all_effects()
 	_disconnect_linked_plant()
 	_mechs_in_zone.clear()
 	_occupant = null
@@ -58,6 +64,7 @@ func _ready() -> void:
 	_resolve_linked_plant()
 	_cached_owner_team = get_owner_team()
 	_setup_visual_materials()
+	_ensure_mech_rig()
 	_sync_type_icon_visibility()
 	_update_visuals()
 
@@ -67,8 +74,27 @@ func _ready() -> void:
 		body_exited.connect(_on_body_exited)
 
 
+func _process(delta: float) -> void:
+	if _exiting_tree:
+		return
+	step_visuals(delta)
+
+
 func _physics_process(delta: float) -> void:
 	step_station(delta)
+
+
+func get_mech_rig() -> PlantStationMechRig:
+	return _mech_rig
+
+
+func step_visuals(delta: float) -> void:
+	var dt: float = maxf(0.0, delta)
+	_pulse_time += dt
+	_apply_dynamic_visual_pulse()
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_station_type(station_type)
+		_mech_rig.update_rig(dt, get_owner_team(), _occupant, _get_status_color())
 
 
 func set_linked_plant(plant: RelayPlant) -> void:
@@ -473,6 +499,7 @@ func _sync_station_radius() -> void:
 func _setup_visual_materials() -> void:
 	_status_materials.clear()
 	_accent_materials.clear()
+	_ammo_bar_materials.clear()
 
 	var status_nodes: Array[Node] = []
 	if _status_ring != null:
@@ -495,6 +522,7 @@ func _setup_visual_materials() -> void:
 			mi.material_override = mat
 			_status_materials.append(mat)
 
+	var ammo_bar_map: Dictionary = {}
 	for icon_root in [_ammo_icon, _repair_icon]:
 		if icon_root == null:
 			continue
@@ -507,6 +535,30 @@ func _setup_visual_materials() -> void:
 				mat.emission_enabled = true
 				mi.material_override = mat
 				_accent_materials.append(mat)
+				if icon_root == _ammo_icon and (mi.name == "ShellBarL" or mi.name == "ShellBarC" or mi.name == "ShellBarR"):
+					ammo_bar_map[String(mi.name)] = mat
+
+	for bar_name in ["ShellBarL", "ShellBarC", "ShellBarR"]:
+		if ammo_bar_map.has(bar_name):
+			var bar_mat: StandardMaterial3D = ammo_bar_map[bar_name] as StandardMaterial3D
+			if bar_mat != null:
+				_ammo_bar_materials.append(bar_mat)
+
+
+func _ensure_mech_rig() -> void:
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_station_type(station_type)
+		return
+	var existing: Node = get_node_or_null("MechRig")
+	if existing is PlantStationMechRig:
+		_mech_rig = existing as PlantStationMechRig
+		_mech_rig.setup(station_type)
+		return
+	var rig: PlantStationMechRig = PlantStationMechRigScript.new() as PlantStationMechRig
+	rig.name = "MechRig"
+	add_child(rig)
+	rig.setup(station_type)
+	_mech_rig = rig
 
 
 func _sync_type_icon_visibility() -> void:
@@ -531,25 +583,58 @@ func _get_type_accent_color() -> Color:
 	return COLOR_REPAIR_FREE if station_type == TYPE_REPAIR else COLOR_AMMO_FREE
 
 
-func _update_visuals() -> void:
-	_sync_type_icon_visibility()
+func _apply_dynamic_visual_pulse() -> void:
 	var color: Color = _get_status_color()
-	var is_occ: bool = _occupant != null and is_instance_valid(_occupant)
-	var energy: float = 1.8 if is_occ else 1.1
+	var owner: int = get_owner_team()
+	var is_occ: bool = owner >= 0 and _occupant != null and is_instance_valid(_occupant)
+
+	var idle_pulse: float = 0.5 + 0.5 * sin(_pulse_time * 2.2)
+	var active_pulse: float = 0.5 + 0.5 * sin(_pulse_time * 6.5)
+
+	var status_energy: float = 0.85
+	var light_energy: float = 0.90
+	if owner >= 0:
+		if is_occ:
+			status_energy = lerpf(1.55, 2.55, active_pulse)
+			light_energy = lerpf(1.75, 2.65, active_pulse)
+		else:
+			status_energy = lerpf(0.95, 1.35, idle_pulse)
+			light_energy = lerpf(1.10, 1.45, idle_pulse)
 
 	for mat in _status_materials:
 		mat.albedo_color = color
 		mat.emission = color
-		mat.emission_energy_multiplier = energy
+		mat.emission_energy_multiplier = status_energy
 
 	var accent: Color = _get_type_accent_color()
-	var owner: int = get_owner_team()
-	var accent_energy: float = 0.35 if owner < 0 else (1.4 if is_occ else 0.9)
+	var accent_col: Color = accent if owner >= 0 else COLOR_NEUTRAL
+	var accent_energy: float = 0.35
+	if owner >= 0:
+		accent_energy = lerpf(1.25, 2.05, active_pulse) if is_occ else lerpf(0.80, 1.15, idle_pulse)
+
 	for mat in _accent_materials:
-		mat.albedo_color = accent if owner >= 0 else COLOR_NEUTRAL
-		mat.emission = accent if owner >= 0 else COLOR_NEUTRAL
+		mat.albedo_color = accent_col
+		mat.emission = accent_col
 		mat.emission_energy_multiplier = accent_energy
+
+	if station_type == TYPE_AMMO_LOADOUT and is_occ and _ammo_bar_materials.size() == 3:
+		var chase_step: int = int(floor(_pulse_time * 4.5)) % 4
+		var highlight_col: Color = accent.lerp(COLOR_OCCUPIED, 0.55)
+		for idx in range(3):
+			var bar_mat: StandardMaterial3D = _ammo_bar_materials[idx]
+			var lit: bool = (chase_step == idx) or (chase_step == 3)
+			bar_mat.albedo_color = highlight_col if lit else accent
+			bar_mat.emission = highlight_col if lit else accent
+			bar_mat.emission_energy_multiplier = 3.2 if lit else 0.55
 
 	if _status_light != null:
 		_status_light.light_color = color
-		_status_light.light_energy = 2.0 if is_occ else 1.25
+		_status_light.light_energy = light_energy
+
+
+func _update_visuals() -> void:
+	_sync_type_icon_visibility()
+	_apply_dynamic_visual_pulse()
+	if _mech_rig != null and is_instance_valid(_mech_rig):
+		_mech_rig.set_station_type(station_type)
+		_mech_rig.update_rig(0.0, get_owner_team(), _occupant, _get_status_color())

@@ -24,6 +24,15 @@ uv1_scale = Vector3(0.45, 0.45, 0.45)
 uv1_triplanar = true
 uv1_world_triplanar = true
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_steel_dark"]
+resource_name = "mat_env_steel"
+albedo_color = Color(0.15, 0.17, 0.19, 1)
+metallic = 0.68
+roughness = 0.54
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_crate"]
 resource_name = "mat_env_rust"
 albedo_color = Color(0.27, 0.32, 0.22, 1)
@@ -74,9 +83,33 @@ size = Vector3(5.2, 0.16, 0.42)
 material = SubResource("StandardMaterial3D_steel")
 size = Vector3(0.45, 7.2, 0.45)
 
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_foot"]
+material = SubResource("StandardMaterial3D_pad")
+size = Vector3(1.15, 0.52, 1.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_brace"]
+material = SubResource("StandardMaterial3D_steel_dark")
+size = Vector3(0.28, 1.95, 0.32)
+
 [sub_resource type="BoxMesh" id="BoxMesh_gantry_beam"]
 material = SubResource("StandardMaterial3D_steel")
 size = Vector3(11.6, 0.55, 0.55)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_top_chord"]
+material = SubResource("StandardMaterial3D_steel_dark")
+size = Vector3(11.8, 0.28, 0.42)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry_strut"]
+material = SubResource("StandardMaterial3D_steel_dark")
+size = Vector3(0.22, 0.62, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crane_rail"]
+material = SubResource("StandardMaterial3D_steel_dark")
+size = Vector3(10.8, 0.14, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_warning_fascia"]
+material = SubResource("StandardMaterial3D_hazard")
+size = Vector3(1.6, 0.36, 0.08)
 
 [sub_resource type="BoxMesh" id="BoxMesh_lamp_head"]
 material = SubResource("StandardMaterial3D_lamp")
@@ -86,12 +119,23 @@ size = Vector3(1.1, 0.16, 0.42)
 material = SubResource("StandardMaterial3D_crate")
 size = Vector3(2.2, 1.15, 1.1)
 
+[sub_resource type="BoxMesh" id="BoxMesh_equip_pad"]
+material = SubResource("StandardMaterial3D_pad")
+size = Vector3(3.6, 0.18, 2.4)
+
 [sub_resource type="CylinderMesh" id="CylinderMesh_fuel_tank"]
 material = SubResource("StandardMaterial3D_steel")
 top_radius = 0.52
 bottom_radius = 0.52
 height = 2.1
 radial_segments = 10
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_conduit_pipe"]
+material = SubResource("StandardMaterial3D_steel_dark")
+top_radius = 0.11
+bottom_radius = 0.11
+height = 3.2
+radial_segments = 8
 
 [node name="SupplyRepairZone" type="Area3D"]
 monitoring = true
@@ -156,25 +200,89 @@ mesh = SubResource("BoxMesh_gantry_post")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 3.6, 0)
 mesh = SubResource("BoxMesh_gantry_post")
 
+[node name="GantryFootW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 0.26, 0)
+mesh = SubResource("BoxMesh_gantry_foot")
+
+[node name="GantryFootE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 0.26, 0)
+mesh = SubResource("BoxMesh_gantry_foot")
+
+[node name="GantryBraceW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 0, 0, 1, -4.85, 6.45, 0)
+mesh = SubResource("BoxMesh_gantry_brace")
+
+[node name="GantryBraceE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(0.707107, -0.707107, 0, 0.707107, 0.707107, 0, 0, 0, 1, 4.85, 6.45, 0)
+mesh = SubResource("BoxMesh_gantry_brace")
+
 [node name="RepairGantryBeam" type="MeshInstance3D" parent="IndustrialDetails"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.2, 0)
 mesh = SubResource("BoxMesh_gantry_beam")
 
+[node name="RepairGantryTopChord" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.82, 0)
+mesh = SubResource("BoxMesh_gantry_top_chord")
+
+[node name="GantryStrutW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 7.52, 0)
+mesh = SubResource("BoxMesh_gantry_strut")
+
+[node name="GantryStrutC" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.52, 0)
+mesh = SubResource("BoxMesh_gantry_strut")
+
+[node name="GantryStrutE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 7.52, 0)
+mesh = SubResource("BoxMesh_gantry_strut")
+
+[node name="CraneRailFront" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.9, 0.28)
+mesh = SubResource("BoxMesh_crane_rail")
+
+[node name="CraneRailRear" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.9, -0.28)
+mesh = SubResource("BoxMesh_crane_rail")
+
+[node name="GantryWarningSignW" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.3, 7.22, 0.32)
+mesh = SubResource("BoxMesh_warning_fascia")
+
+[node name="GantryWarningSignE" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 7.22, 0.32)
+mesh = SubResource("BoxMesh_warning_fascia")
+
 [node name="WorkLampW" type="MeshInstance3D" parent="IndustrialDetails"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 6.85, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 7.3, 0.48)
 mesh = SubResource("BoxMesh_lamp_head")
 
 [node name="WorkLampE" type="MeshInstance3D" parent="IndustrialDetails"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 6.85, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 7.3, 0.48)
 mesh = SubResource("BoxMesh_lamp_head")
 
 [node name="AmmoSupplyRack" type="MeshInstance3D" parent="IndustrialDetails"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0.72, -3.4)
 mesh = SubResource("BoxMesh_ammo_rack")
 
+[node name="AmmoBayPad" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.0, 0.09, -3.4)
+mesh = SubResource("BoxMesh_equip_pad")
+
+[node name="AmmoConduitPipe" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -5.85, 0.34, -1.7)
+mesh = SubResource("CylinderMesh_conduit_pipe")
+
 [node name="HydraulicTank" type="MeshInstance3D" parent="IndustrialDetails"]
 transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 6.2, 0.72, -3.4)
 mesh = SubResource("CylinderMesh_fuel_tank")
+
+[node name="HydraulicPlantPad" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.0, 0.09, -3.4)
+mesh = SubResource("BoxMesh_equip_pad")
+
+[node name="HydraulicManifoldPipe" type="MeshInstance3D" parent="IndustrialDetails"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 5.85, 0.34, -1.7)
+mesh = SubResource("CylinderMesh_conduit_pipe")
 
 [node name="ServiceLight" type="OmniLight3D" parent="IndustrialDetails"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.5, 0)
