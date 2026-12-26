@@ -187,12 +187,18 @@ func _apply_mount_orientation() -> void:
 func _setup_audio() -> void:
 	if _arc_audio == null:
 		return
-	_arc_audio.bus = &"Master"
+	_arc_audio.bus = _resolve_audio_bus(&"SFX")
 	_arc_audio.volume_db = audio_volume_db
 	_arc_audio.unit_size = 6.0
 	_arc_audio.max_distance = 18.0
 	if enable_audio and not _is_headless:
 		_arc_audio.stream = ProceduralSfxFactory.create_welding_arc()
+
+
+func _resolve_audio_bus(preferred_bus: StringName) -> StringName:
+	if AudioServer.get_bus_index(String(preferred_bus)) >= 0:
+		return preferred_bus
+	return &"Master"
 
 
 func _refresh_targets() -> void:

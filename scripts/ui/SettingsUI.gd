@@ -32,6 +32,10 @@ var _syncing_controls: bool = false
 
 var _master_volume_slider: HSlider = null
 var _master_volume_value: Label = null
+var _sfx_volume_slider: HSlider = null
+var _sfx_volume_value: Label = null
+var _ambient_volume_slider: HSlider = null
+var _ambient_volume_value: Label = null
 var _fullscreen_check: CheckButton = null
 var _graphics_quality_option: OptionButton = null
 var _vsync_check: CheckButton = null
@@ -128,10 +132,23 @@ func _sync_from_settings() -> void:
 
 	_syncing_controls = true
 
-	var master_vol: float = clampf(float(manager.get("master_volume")), 0.0, 1.0)
+	var raw_master: Variant = manager.get("master_volume")
+	var master_vol: float = clampf(float(raw_master) if raw_master != null else 0.6, 0.0, 1.0)
 	if _master_volume_slider != null:
 		_master_volume_slider.value = master_vol
 	_update_master_volume_label(master_vol)
+
+	var raw_sfx: Variant = manager.get("sfx_volume")
+	var sfx_vol: float = clampf(float(raw_sfx) if raw_sfx != null else 0.6, 0.0, 1.0)
+	if _sfx_volume_slider != null:
+		_sfx_volume_slider.value = sfx_vol
+	_update_sfx_volume_label(sfx_vol)
+
+	var raw_ambient: Variant = manager.get("ambient_volume")
+	var ambient_vol: float = clampf(float(raw_ambient) if raw_ambient != null else 0.6, 0.0, 1.0)
+	if _ambient_volume_slider != null:
+		_ambient_volume_slider.value = ambient_vol
+	_update_ambient_volume_label(ambient_vol)
 
 	var is_fullscreen: bool = bool(manager.get("fullscreen"))
 	if _fullscreen_check != null:
@@ -172,16 +189,28 @@ func _update_context_ui() -> void:
 		_quit_button.visible = true
 
 
-func _update_master_volume_label(volume: float) -> void:
-	if _master_volume_value == null:
+func _update_volume_label(label: Label, volume: float) -> void:
+	if label == null:
 		return
 	var pct: int = int(round(clampf(volume, 0.0, 1.0) * 100.0))
 	if volume <= 0.001 or pct <= 0:
-		_master_volume_value.text = "MUTE"
-		_master_volume_value.add_theme_color_override("font_color", COLOR_MUTED)
+		label.text = "MUTE"
+		label.add_theme_color_override("font_color", COLOR_MUTED)
 	else:
-		_master_volume_value.text = "%d%%" % pct
-		_master_volume_value.add_theme_color_override("font_color", COLOR_AMBER)
+		label.text = "%d%%" % pct
+		label.add_theme_color_override("font_color", COLOR_AMBER)
+
+
+func _update_master_volume_label(volume: float) -> void:
+	_update_volume_label(_master_volume_value, volume)
+
+
+func _update_sfx_volume_label(volume: float) -> void:
+	_update_volume_label(_sfx_volume_value, volume)
+
+
+func _update_ambient_volume_label(volume: float) -> void:
+	_update_volume_label(_ambient_volume_value, volume)
 
 
 func _update_mouse_sensitivity_label(multiplier: float) -> void:
@@ -226,6 +255,24 @@ func _on_master_volume_changed(value: float) -> void:
 	var manager := _get_settings_manager()
 	if manager != null and manager.has_method("set_master_volume"):
 		manager.call("set_master_volume", value)
+
+
+func _on_sfx_volume_changed(value: float) -> void:
+	_update_sfx_volume_label(value)
+	if _syncing_controls:
+		return
+	var manager := _get_settings_manager()
+	if manager != null and manager.has_method("set_sfx_volume"):
+		manager.call("set_sfx_volume", value)
+
+
+func _on_ambient_volume_changed(value: float) -> void:
+	_update_ambient_volume_label(value)
+	if _syncing_controls:
+		return
+	var manager := _get_settings_manager()
+	if manager != null and manager.has_method("set_ambient_volume"):
+		manager.call("set_ambient_volume", value)
 
 
 func _on_fullscreen_toggled(toggled_on: bool) -> void:
@@ -315,6 +362,10 @@ func _ensure_quality_options() -> void:
 func _connect_controls() -> void:
 	if _master_volume_slider != null and not _master_volume_slider.value_changed.is_connected(_on_master_volume_changed):
 		_master_volume_slider.value_changed.connect(_on_master_volume_changed)
+	if _sfx_volume_slider != null and not _sfx_volume_slider.value_changed.is_connected(_on_sfx_volume_changed):
+		_sfx_volume_slider.value_changed.connect(_on_sfx_volume_changed)
+	if _ambient_volume_slider != null and not _ambient_volume_slider.value_changed.is_connected(_on_ambient_volume_changed):
+		_ambient_volume_slider.value_changed.connect(_on_ambient_volume_changed)
 	if _fullscreen_check != null and not _fullscreen_check.toggled.is_connected(_on_fullscreen_toggled):
 		_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 	if _graphics_quality_option != null and not _graphics_quality_option.item_selected.is_connected(_on_graphics_quality_selected):
@@ -344,6 +395,14 @@ func _ensure_nodes() -> void:
 		_master_volume_slider = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow/MasterVolumeSlider") as HSlider
 	if _master_volume_value == null:
 		_master_volume_value = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow/MasterVolumeValue") as Label
+	if _sfx_volume_slider == null:
+		_sfx_volume_slider = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow/SfxVolumeSlider") as HSlider
+	if _sfx_volume_value == null:
+		_sfx_volume_value = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow/SfxVolumeValue") as Label
+	if _ambient_volume_slider == null:
+		_ambient_volume_slider = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow/AmbientVolumeSlider") as HSlider
+	if _ambient_volume_value == null:
+		_ambient_volume_value = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow/AmbientVolumeValue") as Label
 	if _fullscreen_check == null:
 		_fullscreen_check = get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/FullscreenRow/FullscreenCheck") as CheckButton
 	if _graphics_quality_option == null:

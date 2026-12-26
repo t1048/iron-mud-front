@@ -13,7 +13,15 @@ const SECTION_AUDIO: String = "audio"
 const SECTION_VIDEO: String = "video"
 const SECTION_CONTROLS: String = "controls"
 
-const DEFAULT_MASTER_VOLUME: float = 0.8
+const BUS_MASTER: String = "Master"
+const BUS_SFX: String = "SFX"
+const BUS_AMBIENT: String = "Ambient"
+const MASTER_LIMITER_CEILING_DB: float = -1.0
+const MASTER_LIMITER_THRESHOLD_DB: float = -4.0
+
+const DEFAULT_MASTER_VOLUME: float = 0.6
+const DEFAULT_SFX_VOLUME: float = 0.6
+const DEFAULT_AMBIENT_VOLUME: float = 0.6
 const DEFAULT_FULLSCREEN: bool = false
 const DEFAULT_GRAPHICS_QUALITY: int = GraphicsQuality.MEDIUM
 const DEFAULT_VSYNC_ENABLED: bool = true
@@ -25,6 +33,8 @@ const MAX_MOUSE_SENSITIVITY: float = 0.0075
 var config_path: String = DEFAULT_CONFIG_PATH
 
 var master_volume: float = DEFAULT_MASTER_VOLUME
+var sfx_volume: float = DEFAULT_SFX_VOLUME
+var ambient_volume: float = DEFAULT_AMBIENT_VOLUME
 var fullscreen: bool = DEFAULT_FULLSCREEN
 var graphics_quality: int = DEFAULT_GRAPHICS_QUALITY
 var vsync_enabled: bool = DEFAULT_VSYNC_ENABLED
@@ -35,8 +45,32 @@ var pending_open_loadout_on_match_start: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	ensure_audio_buses()
 	load_settings()
 	apply_all_settings()
+
+
+func ensure_audio_buses() -> void:
+	for bus_name: String in [BUS_SFX, BUS_AMBIENT]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			var idx: int = AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, BUS_MASTER)
+
+	var master_idx: int = AudioServer.get_bus_index(BUS_MASTER)
+	if master_idx >= 0:
+		var has_limiter: bool = false
+		var effect_count: int = AudioServer.get_bus_effect_count(master_idx)
+		for i: int in range(effect_count):
+			if AudioServer.get_bus_effect(master_idx, i) is AudioEffectLimiter:
+				has_limiter = true
+				break
+		if not has_limiter:
+			var limiter := AudioEffectLimiter.new()
+			limiter.ceiling_db = MASTER_LIMITER_CEILING_DB
+			limiter.threshold_db = MASTER_LIMITER_THRESHOLD_DB
+			AudioServer.add_bus_effect(master_idx, limiter)
 
 
 func load_settings(path_override: String = "") -> bool:
@@ -47,6 +81,8 @@ func load_settings(path_override: String = "") -> bool:
 		return false
 
 	master_volume = clampf(float(cfg.get_value(SECTION_AUDIO, "master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
+	sfx_volume = clampf(float(cfg.get_value(SECTION_AUDIO, "sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
+	ambient_volume = clampf(float(cfg.get_value(SECTION_AUDIO, "ambient_volume", DEFAULT_AMBIENT_VOLUME)), 0.0, 1.0)
 	fullscreen = bool(cfg.get_value(SECTION_VIDEO, "fullscreen", DEFAULT_FULLSCREEN))
 	graphics_quality = clampi(int(cfg.get_value(SECTION_VIDEO, "graphics_quality", DEFAULT_GRAPHICS_QUALITY)), GraphicsQuality.LOW, GraphicsQuality.HIGH)
 	vsync_enabled = bool(cfg.get_value(SECTION_VIDEO, "vsync_enabled", DEFAULT_VSYNC_ENABLED))
@@ -58,6 +94,8 @@ func save_settings(path_override: String = "") -> Error:
 	var target_path: String = path_override if not path_override.is_empty() else config_path
 	var cfg := ConfigFile.new()
 	cfg.set_value(SECTION_AUDIO, "master_volume", master_volume)
+	cfg.set_value(SECTION_AUDIO, "sfx_volume", sfx_volume)
+	cfg.set_value(SECTION_AUDIO, "ambient_volume", ambient_volume)
 	cfg.set_value(SECTION_VIDEO, "fullscreen", fullscreen)
 	cfg.set_value(SECTION_VIDEO, "graphics_quality", graphics_quality)
 	cfg.set_value(SECTION_VIDEO, "vsync_enabled", vsync_enabled)
@@ -67,6 +105,8 @@ func save_settings(path_override: String = "") -> Error:
 
 func reset_to_defaults(auto_save: bool = true) -> void:
 	master_volume = DEFAULT_MASTER_VOLUME
+	sfx_volume = DEFAULT_SFX_VOLUME
+	ambient_volume = DEFAULT_AMBIENT_VOLUME
 	fullscreen = DEFAULT_FULLSCREEN
 	graphics_quality = DEFAULT_GRAPHICS_QUALITY
 	vsync_enabled = DEFAULT_VSYNC_ENABLED
@@ -80,6 +120,22 @@ func reset_to_defaults(auto_save: bool = true) -> void:
 func set_master_volume(volume: float, auto_save: bool = true) -> void:
 	master_volume = clampf(volume, 0.0, 1.0)
 	apply_master_volume()
+	if auto_save:
+		save_settings()
+	settings_changed.emit(get_snapshot())
+
+
+func set_sfx_volume(volume: float, auto_save: bool = true) -> void:
+	sfx_volume = clampf(volume, 0.0, 1.0)
+	apply_sfx_volume()
+	if auto_save:
+		save_settings()
+	settings_changed.emit(get_snapshot())
+
+
+func set_ambient_volume(volume: float, auto_save: bool = true) -> void:
+	ambient_volume = clampf(volume, 0.0, 1.0)
+	apply_ambient_volume()
 	if auto_save:
 		save_settings()
 	settings_changed.emit(get_snapshot())
@@ -127,6 +183,8 @@ func set_mouse_sensitivity_multiplier(multiplier: float, auto_save: bool = true)
 func get_snapshot() -> Dictionary:
 	return {
 		"master_volume": master_volume,
+		"sfx_volume": sfx_volume,
+		"ambient_volume": ambient_volume,
 		"fullscreen": fullscreen,
 		"graphics_quality": graphics_quality,
 		"vsync_enabled": vsync_enabled,
@@ -154,19 +212,42 @@ func consume_pending_open_loadout() -> bool:
 
 
 func apply_all_settings(scene_root: Node = null) -> void:
-	apply_master_volume()
+	apply_all_audio_volumes()
 	apply_display_settings()
 	apply_graphics_quality(scene_root)
 
 
+func apply_all_audio_volumes() -> void:
+	ensure_audio_buses()
+	apply_master_volume()
+	apply_sfx_volume()
+	apply_ambient_volume()
+
+
 func apply_master_volume() -> void:
-	var bus_idx: int = AudioServer.get_bus_index("Master")
+	_apply_bus_volume(BUS_MASTER, master_volume)
+
+
+func apply_sfx_volume() -> void:
+	_apply_bus_volume(BUS_SFX, sfx_volume)
+
+
+func apply_ambient_volume() -> void:
+	_apply_bus_volume(BUS_AMBIENT, ambient_volume)
+
+
+func _apply_bus_volume(bus_name: String, linear_volume: float) -> void:
+	var bus_idx: int = AudioServer.get_bus_index(bus_name)
 	if bus_idx < 0:
-		return
-	var is_muted: bool = master_volume <= 0.001
+		ensure_audio_buses()
+		bus_idx = AudioServer.get_bus_index(bus_name)
+		if bus_idx < 0:
+			return
+	var clamped: float = clampf(linear_volume, 0.0, 1.0)
+	var is_muted: bool = clamped <= 0.001
 	AudioServer.set_bus_mute(bus_idx, is_muted)
 	if not is_muted:
-		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(master_volume))
+		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(clamped))
 	else:
 		AudioServer.set_bus_volume_db(bus_idx, -80.0)
 

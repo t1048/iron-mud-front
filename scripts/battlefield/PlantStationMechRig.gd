@@ -813,7 +813,7 @@ func _make_audio_player(player_name: String, pos: Vector3, vol_db: float) -> Aud
 	var player := AudioStreamPlayer3D.new()
 	player.name = player_name
 	player.position = pos
-	player.bus = &"Master"
+	player.bus = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
 	player.volume_db = vol_db
 	player.unit_size = 6.0
 	player.max_distance = 18.0

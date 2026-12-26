@@ -234,7 +234,7 @@ func _setup_hangar_ambient_audio() -> void:
 		_hangar_ambient_player = AudioStreamPlayer.new()
 		_hangar_ambient_player.name = "HangarAmbientPlayer"
 		add_child(_hangar_ambient_player)
-	_hangar_ambient_player.bus = &"Master"
+	_hangar_ambient_player.bus = _resolve_audio_bus(&"Ambient")
 	_hangar_ambient_player.volume_db = hangar_ambient_volume_db
 	if DisplayServer.get_name() == "headless":
 		return
@@ -242,6 +242,12 @@ func _setup_hangar_ambient_audio() -> void:
 		_hangar_ambient_player.stream = ProceduralSfxFactory.create_hangar_ambient()
 	if not _hangar_ambient_player.playing:
 		_hangar_ambient_player.play()
+
+
+func _resolve_audio_bus(preferred_bus: StringName) -> StringName:
+	if AudioServer.get_bus_index(String(preferred_bus)) >= 0:
+		return preferred_bus
+	return &"Master"
 
 
 func _update_camera_orbit() -> void:

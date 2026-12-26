@@ -65,7 +65,9 @@ func _release_settings_manager(ctx: Dictionary) -> void:
 		sm.set("config_path", str(ctx.get("prev_path", "user://settings.cfg")))
 		var snap: Dictionary = ctx.get("prev_snapshot", {})
 		if not snap.is_empty():
-			sm.call("set_master_volume", float(snap.get("master_volume", 0.8)), false)
+			sm.call("set_master_volume", float(snap.get("master_volume", 0.6)), false)
+			sm.call("set_sfx_volume", float(snap.get("sfx_volume", 0.6)), false)
+			sm.call("set_ambient_volume", float(snap.get("ambient_volume", 0.6)), false)
 			sm.call("set_fullscreen", bool(snap.get("fullscreen", false)), false)
 			sm.call("set_graphics_quality", int(snap.get("graphics_quality", 1)), false)
 			sm.call("set_vsync_enabled", bool(snap.get("vsync_enabled", true)), false)
@@ -88,9 +90,55 @@ func test_settings_manager_roundtrip_audio_graphics_and_defaults(check: Callable
 	tree.root.add_child(sm)
 	await tree.process_frame
 
-	# 1. Master volume -> AudioServer Master bus + mute at 0.0
+	# 1. Audio buses, Master limiter, default 60% (0.6), clamping & mute
 	var bus_idx: int = AudioServer.get_bus_index("Master")
+	var sfx_bus_idx: int = AudioServer.get_bus_index("SFX")
+	var ambient_bus_idx: int = AudioServer.get_bus_index("Ambient")
 	check.call(bus_idx >= 0, "AudioServer has Master bus")
+	check.call(sfx_bus_idx >= 0, "SettingsManager auto-creates SFX bus")
+	check.call(ambient_bus_idx >= 0, "SettingsManager auto-creates Ambient bus")
+	if sfx_bus_idx >= 0:
+		check.call(String(AudioServer.get_bus_send(sfx_bus_idx)) == "Master", "SFX bus sends to Master")
+	if ambient_bus_idx >= 0:
+		check.call(String(AudioServer.get_bus_send(ambient_bus_idx)) == "Master", "Ambient bus sends to Master")
+
+	var limiter_count: int = 0
+	var limiter_params_ok: bool = false
+	if bus_idx >= 0:
+		for i: int in range(AudioServer.get_bus_effect_count(bus_idx)):
+			var eff: AudioEffect = AudioServer.get_bus_effect(bus_idx, i)
+			if eff is AudioEffectLimiter:
+				limiter_count += 1
+				var lim: AudioEffectLimiter = eff as AudioEffectLimiter
+				if absf(lim.ceiling_db - (-1.0)) < 0.01 and absf(lim.threshold_db - (-4.0)) < 0.01:
+					limiter_params_ok = true
+	check.call(limiter_count == 1 and limiter_params_ok, "Master bus has AudioEffectLimiter (ceiling=-1.0dB, threshold=-4.0dB)")
+
+	# Idempotent ensure_audio_buses does not duplicate buses or limiters
+	var bus_count_before: int = AudioServer.bus_count
+	sm.call("ensure_audio_buses")
+	check.call(AudioServer.bus_count == bus_count_before, "ensure_audio_buses is idempotent for bus count")
+	if bus_idx >= 0:
+		var limiter_count_after: int = 0
+		for i: int in range(AudioServer.get_bus_effect_count(bus_idx)):
+			if AudioServer.get_bus_effect(bus_idx, i) is AudioEffectLimiter:
+				limiter_count_after += 1
+		check.call(limiter_count_after == 1, "ensure_audio_buses does not duplicate Master limiter")
+
+	# Default 60% (0.6) across all 3 channels
+	check.call(absf(float(sm.get("master_volume")) - 0.6) < 0.001, "Default master_volume is 0.6 (60%)")
+	check.call(absf(float(sm.get("sfx_volume")) - 0.6) < 0.001, "Default sfx_volume is 0.6 (60%)")
+	check.call(absf(float(sm.get("ambient_volume")) - 0.6) < 0.001, "Default ambient_volume is 0.6 (60%)")
+	if bus_idx >= 0:
+		check.call(not AudioServer.is_bus_mute(bus_idx), "Master bus unmuted at default 0.6")
+		check.call(absf(AudioServer.get_bus_volume_db(bus_idx) - linear_to_db(0.6)) < 0.1, "Master bus dB matches linear_to_db(0.6)")
+	if sfx_bus_idx >= 0:
+		check.call(not AudioServer.is_bus_mute(sfx_bus_idx), "SFX bus unmuted at default 0.6")
+		check.call(absf(AudioServer.get_bus_volume_db(sfx_bus_idx) - linear_to_db(0.6)) < 0.1, "SFX bus dB matches linear_to_db(0.6)")
+	if ambient_bus_idx >= 0:
+		check.call(not AudioServer.is_bus_mute(ambient_bus_idx), "Ambient bus unmuted at default 0.6")
+		check.call(absf(AudioServer.get_bus_volume_db(ambient_bus_idx) - linear_to_db(0.6)) < 0.1, "Ambient bus dB matches linear_to_db(0.6)")
+
 	sm.call("set_master_volume", 0.5, false)
 	check.call(absf(float(sm.get("master_volume")) - 0.5) < 0.001, "master_volume updated to 0.5")
 	if bus_idx >= 0:
@@ -100,6 +148,23 @@ func test_settings_manager_roundtrip_audio_graphics_and_defaults(check: Callable
 	sm.call("set_master_volume", 0.0, false)
 	if bus_idx >= 0:
 		check.call(AudioServer.is_bus_mute(bus_idx), "Master bus muted at 0.0")
+
+	sm.call("set_sfx_volume", 1.8, false)
+	check.call(absf(float(sm.get("sfx_volume")) - 1.0) < 0.001, "sfx_volume clamps upper bound to 1.0")
+	sm.call("set_sfx_volume", -0.5, false)
+	check.call(absf(float(sm.get("sfx_volume")) - 0.0) < 0.001, "sfx_volume clamps lower bound to 0.0")
+	if sfx_bus_idx >= 0:
+		check.call(AudioServer.is_bus_mute(sfx_bus_idx), "SFX bus muted at 0.0")
+
+	sm.call("set_ambient_volume", 0.4, false)
+	check.call(absf(float(sm.get("ambient_volume")) - 0.4) < 0.001, "ambient_volume updated to 0.4")
+	if ambient_bus_idx >= 0:
+		check.call(not AudioServer.is_bus_mute(ambient_bus_idx), "Ambient bus unmuted at 0.4")
+		check.call(absf(AudioServer.get_bus_volume_db(ambient_bus_idx) - linear_to_db(0.4)) < 0.1, "Ambient bus dB matches linear_to_db(0.4)")
+	sm.call("set_ambient_volume", -0.2, false)
+	check.call(absf(float(sm.get("ambient_volume")) - 0.0) < 0.001, "ambient_volume clamps lower bound to 0.0")
+	if ambient_bus_idx >= 0:
+		check.call(AudioServer.is_bus_mute(ambient_bus_idx), "Ambient bus muted at 0.0")
 
 	# 2. Mouse sensitivity clamping & multiplier
 	sm.call("set_mouse_sensitivity", 99.0, false)
@@ -144,6 +209,8 @@ func test_settings_manager_roundtrip_audio_graphics_and_defaults(check: Callable
 
 	# 4. Save / Load round-trip using TMP_CFG_PATH
 	sm.call("set_master_volume", 0.35, false)
+	sm.call("set_sfx_volume", 0.25, false)
+	sm.call("set_ambient_volume", 0.70, false)
 	sm.call("set_fullscreen", true, false)
 	sm.call("set_graphics_quality", 2, false)
 	sm.call("set_vsync_enabled", false, false)
@@ -156,6 +223,8 @@ func test_settings_manager_roundtrip_audio_graphics_and_defaults(check: Callable
 	tree.root.add_child(sm2)
 	await tree.process_frame
 	check.call(absf(float(sm2.get("master_volume")) - 0.35) < 0.001, "Loaded master_volume matches saved 0.35")
+	check.call(absf(float(sm2.get("sfx_volume")) - 0.25) < 0.001, "Loaded sfx_volume matches saved 0.25")
+	check.call(absf(float(sm2.get("ambient_volume")) - 0.70) < 0.001, "Loaded ambient_volume matches saved 0.70")
 	check.call(bool(sm2.get("fullscreen")) == true, "Loaded fullscreen matches saved true")
 	check.call(int(sm2.get("graphics_quality")) == 2, "Loaded graphics_quality matches saved HIGH (2)")
 	check.call(bool(sm2.get("vsync_enabled")) == false, "Loaded vsync_enabled matches saved false")
@@ -163,7 +232,13 @@ func test_settings_manager_roundtrip_audio_graphics_and_defaults(check: Callable
 
 	# 5. reset_to_defaults()
 	sm2.call("reset_to_defaults", false)
-	check.call(absf(float(sm2.get("master_volume")) - 0.8) < 0.001, "reset_to_defaults restores master_volume to 0.8")
+	check.call(absf(float(sm2.get("master_volume")) - 0.6) < 0.001, "reset_to_defaults restores master_volume to 0.6")
+	check.call(absf(float(sm2.get("sfx_volume")) - 0.6) < 0.001, "reset_to_defaults restores sfx_volume to 0.6")
+	check.call(absf(float(sm2.get("ambient_volume")) - 0.6) < 0.001, "reset_to_defaults restores ambient_volume to 0.6")
+	if bus_idx >= 0 and sfx_bus_idx >= 0 and ambient_bus_idx >= 0:
+		check.call(absf(AudioServer.get_bus_volume_db(bus_idx) - linear_to_db(0.6)) < 0.1, "reset_to_defaults restores Master bus dB to 0.6")
+		check.call(absf(AudioServer.get_bus_volume_db(sfx_bus_idx) - linear_to_db(0.6)) < 0.1, "reset_to_defaults restores SFX bus dB to 0.6")
+		check.call(absf(AudioServer.get_bus_volume_db(ambient_bus_idx) - linear_to_db(0.6)) < 0.1, "reset_to_defaults restores Ambient bus dB to 0.6")
 	check.call(bool(sm2.get("fullscreen")) == false, "reset_to_defaults restores fullscreen to false")
 	check.call(int(sm2.get("graphics_quality")) == 1, "reset_to_defaults restores graphics_quality to MEDIUM (1)")
 	check.call(bool(sm2.get("vsync_enabled")) == true, "reset_to_defaults restores vsync_enabled to true")
@@ -204,21 +279,39 @@ func test_settings_ui_modes_controls_and_confirm_dialog(check: Callable) -> void
 	check.call(ui.process_mode == Node.PROCESS_MODE_ALWAYS, "SettingsUI process_mode is PROCESS_MODE_ALWAYS")
 	check.call(not ui.is_menu_open(), "SettingsUI starts closed")
 
+	sm.call("reset_to_defaults", false)
+
+	var center_panel := ui.get_node_or_null("CenterPanel") as Control
 	var return_btn := ui.get_node_or_null("CenterPanel/Margin/MainVBox/ActionVBox/SecondaryRow/ReturnToTitleButton") as Button
 	var quit_btn := ui.get_node_or_null("CenterPanel/Margin/MainVBox/ActionVBox/QuitButton") as Button
 	var reset_btn := ui.get_node_or_null("CenterPanel/Margin/MainVBox/ActionVBox/SecondaryRow/ResetButton") as Button
 	var confirm_accept_btn := ui.get_node_or_null("ConfirmOverlay/ConfirmPanel/ConfirmMargin/ConfirmVBox/ConfirmButtonsRow/ConfirmButton") as Button
 	var vol_slider := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow/MasterVolumeSlider") as HSlider
+	var vol_label := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow/MasterVolumeValue") as Label
+	var sfx_slider := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow/SfxVolumeSlider") as HSlider
+	var sfx_label := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow/SfxVolumeValue") as Label
+	var ambient_slider := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow/AmbientVolumeSlider") as HSlider
+	var ambient_label := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow/AmbientVolumeValue") as Label
 	var fs_check := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/FullscreenRow/FullscreenCheck") as CheckButton
 	var quality_opt := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/GraphicsQualityRow/GraphicsQualityOption") as OptionButton
 	var vsync_check := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/VSyncRow/VSyncCheck") as CheckButton
 	var sens_slider := ui.get_node_or_null("CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MouseSensitivityRow/MouseSensitivitySlider") as HSlider
+
+	check.call(center_panel != null and center_panel.size.x <= 1280.0 and center_panel.size.y <= 720.0, "SettingsUI CenterPanel fits within 1280x720")
+	check.call(sfx_slider != null and sfx_label != null, "SettingsUI has SfxVolumeSlider and SfxVolumeValue")
+	check.call(ambient_slider != null and ambient_label != null, "SettingsUI has AmbientVolumeSlider and AmbientVolumeValue")
 
 	# TITLE mode hides Return to Title button
 	ui.open_menu(SettingsUI.ContextMode.TITLE)
 	check.call(ui.is_menu_open(), "SettingsUI opens in TITLE mode")
 	check.call(ui.get_context_mode() == SettingsUI.ContextMode.TITLE, "Context mode is TITLE")
 	check.call(return_btn != null and not return_btn.visible, "Return to Title button hidden in TITLE mode")
+	if vol_slider != null and vol_label != null:
+		check.call(absf(vol_slider.value - 0.6) < 0.01 and vol_label.text == "60%", "MasterVolumeSlider initializes to 0.6 / 60%")
+	if sfx_slider != null and sfx_label != null:
+		check.call(absf(sfx_slider.value - 0.6) < 0.01 and sfx_label.text == "60%", "SfxVolumeSlider initializes to 0.6 / 60%")
+	if ambient_slider != null and ambient_label != null:
+		check.call(absf(ambient_slider.value - 0.6) < 0.01 and ambient_label.text == "60%", "AmbientVolumeSlider initializes to 0.6 / 60%")
 
 	# MATCH mode shows Return to Title button
 	ui.open_menu(SettingsUI.ContextMode.MATCH)
@@ -229,6 +322,21 @@ func test_settings_ui_modes_controls_and_confirm_dialog(check: Callable) -> void
 	if vol_slider != null:
 		vol_slider.value = 0.45
 		check.call(absf(float(sm.get("master_volume")) - 0.45) < 0.01, "Volume slider updates SettingsManager.master_volume")
+		if vol_label != null:
+			check.call(vol_label.text == "45%", "MasterVolumeValue displays 45%")
+	if sfx_slider != null:
+		sfx_slider.value = 0.30
+		check.call(absf(float(sm.get("sfx_volume")) - 0.30) < 0.01, "SFX slider updates SettingsManager.sfx_volume")
+		if sfx_label != null:
+			check.call(sfx_label.text == "30%", "SfxVolumeValue displays 30%")
+		sfx_slider.value = 0.0
+		if sfx_label != null:
+			check.call(sfx_label.text == "MUTE", "SfxVolumeValue displays MUTE at 0.0")
+	if ambient_slider != null:
+		ambient_slider.value = 0.85
+		check.call(absf(float(sm.get("ambient_volume")) - 0.85) < 0.01, "Ambient slider updates SettingsManager.ambient_volume")
+		if ambient_label != null:
+			check.call(ambient_label.text == "85%", "AmbientVolumeValue displays 85%")
 	if fs_check != null:
 		fs_check.button_pressed = true
 		check.call(bool(sm.get("fullscreen")) == true, "Fullscreen CheckButton updates SettingsManager.fullscreen")
@@ -243,10 +351,18 @@ func test_settings_ui_modes_controls_and_confirm_dialog(check: Callable) -> void
 		sens_slider.value = 1.75
 		check.call(absf(float(sm.call("get_mouse_sensitivity_multiplier")) - 1.75) < 0.01, "Sensitivity slider updates SettingsManager mouse_sensitivity multiplier")
 
-	# Reset button restores defaults
+	# Reset button restores defaults (all 3 audio channels -> 0.6 / 60%)
 	if reset_btn != null:
 		reset_btn.pressed.emit()
-		check.call(absf(float(sm.get("master_volume")) - 0.8) < 0.01, "Reset button restores default master_volume")
+		check.call(absf(float(sm.get("master_volume")) - 0.6) < 0.01, "Reset button restores default master_volume (0.6)")
+		check.call(absf(float(sm.get("sfx_volume")) - 0.6) < 0.01, "Reset button restores default sfx_volume (0.6)")
+		check.call(absf(float(sm.get("ambient_volume")) - 0.6) < 0.01, "Reset button restores default ambient_volume (0.6)")
+		if vol_slider != null and vol_label != null:
+			check.call(absf(vol_slider.value - 0.6) < 0.01 and vol_label.text == "60%", "Reset button restores Master slider and label to 60%")
+		if sfx_slider != null and sfx_label != null:
+			check.call(absf(sfx_slider.value - 0.6) < 0.01 and sfx_label.text == "60%", "Reset button restores SFX slider and label to 60%")
+		if ambient_slider != null and ambient_label != null:
+			check.call(absf(ambient_slider.value - 0.6) < 0.01 and ambient_label.text == "60%", "Reset button restores Ambient slider and label to 60%")
 		check.call(int(sm.get("graphics_quality")) == 1, "Reset button restores default graphics_quality (MEDIUM)")
 
 	# Confirm dialog opens on Quit; ESC closes confirm dialog first, then second ESC closes menu
@@ -317,6 +433,16 @@ func test_title_screen_scene_overlays_and_sortie(check: Callable) -> void:
 	check.call(robot_arms_root != null and title.get_robot_arms().size() == 3, "TitleScreen has World3D/RobotArms with 3 MaintenanceRobotArm instances")
 	check.call(cam != null and cam.current, "TitleScreen has active TitleCamera")
 	check.call(title.get_settings_ui() != null, "TitleScreen instantiates SettingsUI")
+
+	# Verify TitleScreen audio bus routing (HangarAmbientPlayer -> Ambient, RobotArm ArcAudioPlayer -> SFX)
+	var hangar_ambient := title.get_node_or_null("HangarAmbientPlayer") as AudioStreamPlayer
+	check.call(hangar_ambient != null and hangar_ambient.bus == &"Ambient", "TitleScreen HangarAmbientPlayer routes to Ambient bus")
+	var arms_routed_sfx: bool = true
+	for arm: MaintenanceRobotArm in title.get_robot_arms():
+		var arc_audio := arm.get_node_or_null("BasePivot/YawTurret/ShoulderJoint/ElbowJoint/WristJoint/NozzleTip/ArcAudioPlayer") as AudioStreamPlayer3D
+		if arc_audio == null or arc_audio.bus != &"SFX":
+			arms_routed_sfx = false
+	check.call(arms_routed_sfx, "All MaintenanceRobotArm ArcAudioPlayer nodes route to SFX bus")
 
 	# ESC opens and closes SettingsUI
 	check.call(not title.is_settings_open(), "SettingsUI starts closed on TitleScreen")

@@ -174,9 +174,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -320.0
-offset_top = -290.0
+offset_top = -320.0
 offset_right = 320.0
-offset_bottom = 290.0
+offset_bottom = 320.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_main_panel")
@@ -189,13 +189,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
+theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 22
+theme_override_constants/margin_bottom = 18
 
 [node name="MainVBox" type="VBoxContainer" parent="CenterPanel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="HeaderTag" type="Label" parent="CenterPanel/Margin/MainVBox"]
 layout_mode = 2
@@ -227,13 +227,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 16
+theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_bottom = 14
 
 [node name="SettingsVBox" type="VBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="MasterVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
 layout_mode = 2
@@ -252,14 +252,68 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 1.0
 step = 0.01
-value = 0.8
+value = 0.6
 
 [node name="MasterVolumeValue" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/MasterVolumeRow"]
 custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
 theme_override_font_sizes/font_size = 13
-text = "80%"
+text = "60%"
+horizontal_alignment = 2
+
+[node name="SfxVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SfxVolumeLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "効果音 / SFX VOLUME"
+
+[node name="SfxVolumeSlider" type="HSlider" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.01
+value = 0.6
+
+[node name="SfxVolumeValue" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/SfxVolumeRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "60%"
+horizontal_alignment = 2
+
+[node name="AmbientVolumeRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AmbientVolumeLabel" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.9, 0.8, 1)
+theme_override_font_sizes/font_size = 13
+text = "環境音 / AMBIENT VOLUME"
+
+[node name="AmbientVolumeSlider" type="HSlider" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.01
+value = 0.6
+
+[node name="AmbientVolumeValue" type="Label" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox/AmbientVolumeRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.68, 0.18, 1)
+theme_override_font_sizes/font_size = 13
+text = "60%"
 horizontal_alignment = 2
 
 [node name="FullscreenRow" type="HBoxContainer" parent="CenterPanel/Margin/MainVBox/SettingsPanel/SettingsMargin/SettingsVBox"]

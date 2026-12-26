@@ -7,6 +7,10 @@ const POOL_3D_SIZE := 14
 const MIN_SAFE_DB := -36.0
 const MAX_SAFE_DB := -2.0
 
+const BUS_SFX: StringName = &"SFX"
+const BUS_AMBIENT: StringName = &"Ambient"
+const BUS_MASTER: StringName = &"Master"
+
 static var instance: AudioManager = null
 
 var _initialized: bool = false
@@ -81,10 +85,14 @@ func _ensure_initialized() -> void:
 	_streams["pile_bunker_impact"] = ProceduralSfxFactory.create_pile_bunker_impact()
 	_streams["pile_bunker_shatter"] = ProceduralSfxFactory.create_pile_bunker_shatter()
 
+	var sfx_bus: StringName = _resolve_audio_bus(BUS_SFX)
+	var ambient_bus: StringName = _resolve_audio_bus(BUS_AMBIENT)
+
 	# 2D one-shot pool (cockpit/HUD/origin fallback)
 	for i in range(POOL_2D_SIZE):
 		var p2d := AudioStreamPlayer.new()
 		p2d.name = "Sfx2D_%02d" % i
+		p2d.bus = sfx_bus
 		p2d.volume_db = -8.0
 		add_child(p2d)
 		_pool_2d.append(p2d)
@@ -93,6 +101,7 @@ func _ensure_initialized() -> void:
 	for i in range(POOL_3D_SIZE):
 		var p3d := AudioStreamPlayer3D.new()
 		p3d.name = "Sfx3D_%02d" % i
+		p3d.bus = sfx_bus
 		p3d.volume_db = -6.0
 		p3d.unit_size = 18.0
 		p3d.max_distance = 160.0
@@ -103,27 +112,37 @@ func _ensure_initialized() -> void:
 	# Dedicated loop players
 	_roller_player = AudioStreamPlayer.new()
 	_roller_player.name = "RollerLoopPlayer"
+	_roller_player.bus = sfx_bus
 	_roller_player.stream = _streams["roller_loop"]
 	_roller_player.volume_db = -18.0
 	add_child(_roller_player)
 
 	_drift_player = AudioStreamPlayer.new()
 	_drift_player.name = "DriftScreechLoopPlayer"
+	_drift_player.bus = sfx_bus
 	_drift_player.stream = _streams["drift_loop"]
 	_drift_player.volume_db = -15.0
 	add_child(_drift_player)
 
 	_ambience_player = AudioStreamPlayer.new()
 	_ambience_player.name = "BattlefieldAmbiencePlayer"
+	_ambience_player.bus = ambient_bus
 	_ambience_player.stream = _streams["ambience"]
 	_ambience_player.volume_db = -16.0
 	add_child(_ambience_player)
 
 	_turnpick_grind_player = AudioStreamPlayer.new()
 	_turnpick_grind_player.name = "TurnPickGrindLoopPlayer"
+	_turnpick_grind_player.bus = sfx_bus
 	_turnpick_grind_player.stream = _streams["turnpick_grind_loop"]
 	_turnpick_grind_player.volume_db = -11.0
 	add_child(_turnpick_grind_player)
+
+
+func _resolve_audio_bus(preferred_bus: StringName) -> StringName:
+	if AudioServer.get_bus_index(String(preferred_bus)) >= 0:
+		return preferred_bus
+	return BUS_MASTER
 
 
 func _reset_counts_dict() -> void:

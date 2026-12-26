@@ -53,7 +53,9 @@ func _release_settings_manager(ctx: Dictionary) -> void:
 		sm.set("config_path", str(ctx.get("prev_path", "user://settings.cfg")))
 		var snap: Dictionary = ctx.get("prev_snapshot", {})
 		if not snap.is_empty():
-			sm.call("set_master_volume", float(snap.get("master_volume", 0.8)), false)
+			sm.call("set_master_volume", float(snap.get("master_volume", 0.6)), false)
+			sm.call("set_sfx_volume", float(snap.get("sfx_volume", 0.6)), false)
+			sm.call("set_ambient_volume", float(snap.get("ambient_volume", 0.6)), false)
 			sm.call("set_fullscreen", bool(snap.get("fullscreen", false)), false)
 			sm.call("set_graphics_quality", int(snap.get("graphics_quality", 1)), false)
 			sm.call("set_vsync_enabled", bool(snap.get("vsync_enabled", true)), false)

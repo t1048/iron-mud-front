@@ -171,3 +171,38 @@ func test_audio_manager_roller_drift_and_ambience_modulation(check: Callable) ->
 
 	mgr.queue_free()
 	await tree.process_frame
+
+
+func test_audio_manager_bus_routing_and_safe_fallback(check: Callable) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var settings_script := ResourceLoader.load("res://scripts/core/SettingsManager.gd") as GDScript
+	check.call(settings_script != null, "SettingsManager.gd loads for audio bus routing check")
+	if settings_script == null:
+		return
+
+	var sm: Node = settings_script.new()
+	sm.set("config_path", "user://test_phase5_audio_settings_tmp.cfg")
+	tree.root.add_child(sm)
+	await tree.process_frame
+
+	var mgr := AudioManager.new()
+	tree.root.add_child(mgr)
+	await tree.process_frame
+
+	check.call(mgr._resolve_audio_bus(&"NonExistentBusForTest") == &"Master", "AudioManager safely falls back to Master for missing bus")
+
+	var all_sfx_routed := true
+	for child in mgr.get_children():
+		if child.name == "BattlefieldAmbiencePlayer":
+			check.call((child as AudioStreamPlayer).bus == &"Ambient", "BattlefieldAmbiencePlayer routes to Ambient bus")
+		elif child is AudioStreamPlayer:
+			if (child as AudioStreamPlayer).bus != &"SFX":
+				all_sfx_routed = false
+		elif child is AudioStreamPlayer3D:
+			if (child as AudioStreamPlayer3D).bus != &"SFX":
+				all_sfx_routed = false
+	check.call(all_sfx_routed, "All 2D/3D SE pools and roller/drift/turnpick loops route to SFX bus")
+
+	mgr.queue_free()
+	sm.queue_free()
+	await tree.process_frame

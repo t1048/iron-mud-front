@@ -1280,7 +1280,7 @@ func _create_welding_arm(
 	# 3D positional welding audio (disabled in headless mode)
 	var arc_audio := AudioStreamPlayer3D.new()
 	arc_audio.name = "ArcAudioPlayer"
-	arc_audio.bus = &"Master"
+	arc_audio.bus = &"SFX" if AudioServer.get_bus_index("SFX") >= 0 else &"Master"
 	arc_audio.volume_db = -14.0
 	arc_audio.unit_size = 6.0
 	arc_audio.max_distance = 22.0
